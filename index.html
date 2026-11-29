@@ -3032,13 +3032,19 @@ select.num { width: auto; }
   const roundTick = p => Math.round(p / tick()) * tick();
 
   let suppressClickUntil = 0;
+  let lastPick = { id: null, t: 0 };
   function onChartClick(param) {
     if (Date.now() < suppressClickUntil) return;
     if (state.tool === 'brush') return;
     const pt = pointFromParam(param);
     if (state.tool === 'cursor') {
       if (state.ruler && state.ruler.b) state.ruler = null;
-      state.selected = param.point ? hitTest(param.point.x, param.point.y) : null;
+      const sel = param.point ? hitTest(param.point.x, param.point.y) : null, now = Date.now();
+      // a position: one tap selects it (to move it), a double tap opens its calculator
+      const dbl = sel && lastPick.id === sel && now - lastPick.t < 450;
+      lastPick = { id: sel, t: now };
+      state.selected = sel;
+      state.calcFor = dbl ? sel : sel && sel === state.calcFor ? sel : null;
       updateSelUI();
       return;
     }
@@ -3233,6 +3239,7 @@ select.num { width: auto; }
       drawSim(paneW);
       drawPreview();
       drawRuler();
+      drawAim();
       ctx.restore();
       ctx.save();
       ctx.beginPath(); ctx.rect(0, 0, paneW, paneH); ctx.clip();
@@ -3835,13 +3842,22 @@ select.num { width: auto; }
     if (!key) return;
     block();
     const d = selectedDrawing();
-    Object.assign(drag, { on: true, key, d, touch, startPt: pointFromXY(x, y, false), startD: JSON.parse(JSON.stringify(d)) });
+    Object.assign(drag, { on: true, key, d, touch, sx: cx, sy: cy, moved: false, ox: 0, oy: 0, startPt: pointFromXY(x, y, false), startD: JSON.parse(JSON.stringify(d)) });
+    if (touch && key !== 'body') {
+      // a finger moves the handle by how much it moves, so the handle can be pulled from just beside it and stays visible
+      const hp = key === 'p1' || key === 'p2' ? [xOfTime(d[key].t), yOf(d[key].p)]
+        : key === 'entry' || key === 'stop' || key === 'target' ? [x, yOf(d[key])]
+        : key === 'h' ? [x, yOf(d.p1.p)] : null;
+      if (hp && hp[0] != null && hp[1] != null) { drag.ox = hp[0] - x; drag.oy = hp[1] - y; }
+    }
     renderHint();
   }
   function moveDrag(cx, cy) {
     if (!drag.on) return;
+    if (!drag.moved && Math.hypot(cx - drag.sx, cy - drag.sy) < 4) return;   // a tap is not a drag
+    drag.moved = true;
     const r = chartEl.getBoundingClientRect();
-    const x = cx - r.left, y = cy - r.top;
+    const x = cx - r.left + (drag.ox || 0), y = cy - r.top + (drag.oy || 0);
     const d = drag.d, s = drag.startD, key = drag.key;
     const pt = pointFromXY(x, y, key !== 'body');
     if (!pt) return;
@@ -3879,10 +3895,62 @@ select.num { width: auto; }
     drag.on = false;
     if (drag.touch && chart.clearCrosshairPosition) chart.clearCrosshairPosition();
     renderHint();
+    if (!drag.moved) {
+      // pressed and let go without moving: a tap on the selected drawing; a second quick tap on a position opens its calculator
+      const id = drag.d && drag.d.id, now = Date.now();
+      if (id && lastPick.id === id && now - lastPick.t < 450 && isPos(drag.d)) state.calcFor = id;
+      lastPick = { id, t: now };
+      suppressClickUntil = Date.now() + 350;
+      renderCalc();
+      return;
+    }
     saveDrawings(true);
     renderCalc();
     suppressClickUntil = Date.now() + 350;
   }
+  // ---------- touch aiming: on a phone the point being placed sits above the finger, so the finger never covers it ----------
+  // Press, slide to aim (crosshair and a dot show where the point goes), let go to place it.
+  const AIM_OFF = 80;
+  const AIM_TOOLS = new Set(['h', 'hray', 'trend', 'ray', 'channel', 'fib', 'rect', 'vprof', 'long', 'short', 'ruler', 'ai', 'frsel', 'rpick']);
+  const aim = { on: false, x: 0, y: 0 };
+  function aimAt(cx, cy) {
+    const r = chartEl.getBoundingClientRect();
+    const x = Math.max(0, Math.min(paneWidth() - 1, cx - r.left)), y = Math.max(0, cy - r.top - AIM_OFF);
+    aim.x = x; aim.y = y;
+    state.hoverXY = { x, y };
+    state.hover = pointFromXY(x, y);
+    const price = series.coordinateToPrice(y), l = chart.timeScale().coordinateToLogical(x);
+    const t = l == null ? null : logicalToTime(Math.round(l));
+    if (price != null && t != null && chart.setCrosshairPosition) chart.setCrosshairPosition(price, t, series);
+  }
+  function aimEnd() {
+    if (!aim.on) return;
+    aim.on = false;
+    onChartClick({ point: { x: aim.x, y: aim.y } });
+  }
+  chartEl.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch' || !AIM_TOOLS.has(state.tool)) return;
+    e.stopPropagation();
+    aim.on = true;
+    aimAt(e.clientX, e.clientY);
+  }, true);
+  chartEl.addEventListener('touchstart', e => {
+    if (!aim.on) return;
+    e.stopPropagation(); if (e.cancelable) e.preventDefault();
+  }, { capture: true, passive: false });
+  window.addEventListener('pointermove', e => { if (aim.on && e.pointerType === 'touch') aimAt(e.clientX, e.clientY); });
+  window.addEventListener('touchmove', e => { if (!aim.on) return; if (e.cancelable) e.preventDefault(); const t = e.touches[0]; if (t) aimAt(t.clientX, t.clientY); }, { passive: false });
+  for (const ev of ['pointerup', 'touchend']) window.addEventListener(ev, aimEnd);
+  window.addEventListener('pointercancel', () => { aim.on = false; });
+  function drawAim() {
+    if (!aim.on) return;
+    ctx.save();
+    ctx.strokeStyle = css('--accent'); ctx.fillStyle = css('--accent'); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(aim.x, aim.y, 9, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(aim.x, aim.y, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
   chartEl.addEventListener('pointerdown', e => tryStartDrag(e, e.clientX, e.clientY, e.pointerType === 'touch'), true);
   chartEl.addEventListener('mousedown', e => tryStartDrag(e, e.clientX, e.clientY, false), true);
   chartEl.addEventListener('touchstart', e => { const t = e.touches[0]; if (t) tryStartDrag(e, t.clientX, t.clientY, true); }, { capture: true, passive: false });
@@ -4027,7 +4095,13 @@ select.num { width: auto; }
   function renderCalc() {
     const d = selectedDrawing();
     const card = $('calc');
-    if (!isPos(d)) { card.hidden = true; return; }
+    if (!isPos(d) || state.calcFor !== d.id) {
+      card.hidden = true;
+      if (isPos(d) && !drag.on) setHint('Тяните позицию за рамку и уголки · двойное нажатие — калькулятор и цвета');
+      else if (state.baseHint && state.baseHint.startsWith('Тяните позицию')) setHint('');
+      return;
+    }
+    if (state.baseHint && state.baseHint.startsWith('Тяните позицию')) setHint('');
     card.hidden = false;
     const prec = precisionFor(d.entry);
     const side = $('calcSide');
@@ -4088,7 +4162,7 @@ select.num { width: auto; }
     saveDrawings(); renderCalc();
   });
   $('calcDel').addEventListener('click', () => deleteSelected());
-  $('calcClose').addEventListener('click', () => { state.selected = null; updateSelUI(); });
+  $('calcClose').addEventListener('click', () => { state.calcFor = null; renderCalc(); });
 
   function drawPreview() {
     if (brush.on && brush.pts.length) {
@@ -4148,6 +4222,8 @@ select.num { width: auto; }
     const active = state.tool !== 'cursor' || drag.on;
     if (active && mods.ctrl) parts.push('✓ магнит Ctrl');
     if (active && mods.shift) parts.push('✓ горизонтально Shift');
+    // phones: the point is placed above the finger (see touch aiming)
+    if (state.tool !== 'cursor' && state.tool !== 'brush' && matchMedia('(pointer: coarse)').matches) parts.push('ведите пальцем, точка над ним; отпустите, чтобы поставить');
     const h = $('hint');
     h.textContent = parts.join(' · ');
     h.hidden = !parts.length;
