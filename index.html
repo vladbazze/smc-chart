@@ -4447,25 +4447,52 @@ select.num { width: auto; }
       if (ys != null) tagBox(L.st.text, L.st.color, xr, ys);
       if (yt != null) tagBox(L.tk.text, L.tk.color, xr, yt);
     }
-    // finished trades on this coin: entry triangle, exit dot, dotted path
-    const hist = curAcc().hist;
+    // executions like on TradingView: «Sell» above the candle with an arrow down, «Buy» below it with an arrow up;
+    // a small dot marks the exact fill price, a dotted line joins the entry and the exit of a finished trade
+    const stack = new Map();
+    const exec = (time, price, buy, text, sub, subColor) => {
+      const x = xOfTime(time);
+      if (x == null || x < -20 || x > paneW + 20) return;
+      const yp = yOf(price);
+      const li = Math.round(timeToLogical(time));
+      const bar = state.bars[li];
+      const key = li + (buy ? 'b' : 's'), k = stack.get(key) || 0;
+      stack.set(key, k + 1);
+      const col = buy ? css('--accent') : css('--bear');
+      if (yp != null) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, yp, 2.5, 0, Math.PI * 2); ctx.fill(); }
+      const edge = bar ? yOf(buy ? bar.low : bar.high) : yp;
+      if (edge == null) return;
+      const off = 6 + k * 34;
+      const tip = buy ? edge + off : edge - off;            // arrow tip next to the candle
+      const dir = buy ? 1 : -1;                              // away from the candle
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(x, tip); ctx.lineTo(x - 5, tip + dir * 7); ctx.lineTo(x - 1.8, tip + dir * 7);
+      ctx.lineTo(x - 1.8, tip + dir * 13); ctx.lineTo(x + 1.8, tip + dir * 13); ctx.lineTo(x + 1.8, tip + dir * 7); ctx.lineTo(x + 5, tip + dir * 7);
+      ctx.closePath(); ctx.fill();
+      ctx.font = `600 10.5px ${css('--font-num')}`;
+      const w1 = ctx.measureText(text).width, w2 = sub ? ctx.measureText(sub).width + 5 : 0;
+      const bw = w1 + w2 + 10, by = buy ? tip + 15 : tip - 15 - 15;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - bw / 2, by, bw, 15, 3) : ctx.rect(x - bw / 2, by, bw, 15); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(text, x - bw / 2 + 5, by + 11);
+      if (sub) {
+        ctx.fillStyle = subColor || '#fff';
+        ctx.fillText(sub, x - bw / 2 + 5 + w1 + 5, by + 11);
+      }
+    };
+    for (const t of curAcc().trades) if (t.sym === state.symbol && t.status === 'open') exec(t.opened, t.entry, t.side > 0, t.side > 0 ? 'Buy' : 'Sell');
     let shown = 0;
-    for (const h of hist) {
+    for (const h of curAcc().hist) {
       if (h.sym !== state.symbol) continue;
       if (++shown > 80) break;
       const xa = xOfTime(h.opened), ya = yOf(h.entry), xb = xOfTime(h.closed), yb = yOf(h.exit);
-      if (xa == null || xb == null || ya == null || yb == null) continue;
-      const col = h.pnl >= 0 ? css('--bull') : css('--bear');
-      ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.setLineDash([2, 3]);
-      ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = h.side > 0 ? css('--bull') : css('--bear');
-      ctx.beginPath();
-      if (h.side > 0) { ctx.moveTo(xa, ya - 1); ctx.lineTo(xa - 5, ya + 8); ctx.lineTo(xa + 5, ya + 8); }
-      else { ctx.moveTo(xa, ya + 1); ctx.lineTo(xa - 5, ya - 8); ctx.lineTo(xa + 5, ya - 8); }
-      ctx.fill();
-      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(xb, yb, 3.5, 0, Math.PI * 2); ctx.fill();
-      ctx.font = `600 10px ${css('--font-num')}`;
-      ctx.fillText(`${h.r >= 0 ? '+' : '−'}${Math.abs(h.r).toFixed(1)}R`, xb + 6, yb + 3.5);
+      if (xa != null && xb != null && ya != null && yb != null) {
+        ctx.strokeStyle = h.pnl >= 0 ? css('--bull') : css('--bear'); ctx.lineWidth = 1.2; ctx.setLineDash([2, 3]);
+        ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.stroke(); ctx.setLineDash([]);
+      }
+      exec(h.opened, h.entry, h.side > 0, h.side > 0 ? 'Buy' : 'Sell');
+      const rTxt = `${h.r >= 0 ? '+' : '−'}${Math.abs(h.r).toFixed(1)}R`;
+      exec(h.closed, h.exit, h.side < 0, h.side < 0 ? 'Buy' : 'Sell', rTxt, h.pnl >= 0 ? '#b9f6ca' : '#ffd6d6');
     }
   }
   function drawSimTags(paneW, w) {
