@@ -3143,7 +3143,8 @@ select.num { width: auto; }
   }
   function hitTest(x, y) {
     let best = null, bestD = 8;
-    for (const d of state.drawings) {
+    // newest first: where drawings overlap (a position over a volume profile), the one on top is picked
+    for (const d of [...state.drawings].reverse()) {
       let dist = Infinity;
       if (d.type === 'h') { const yy = yOf(d.p1.p); if (yy != null) dist = Math.abs(y - yy); }
       else if (d.type === 'hray') { const yy = yOf(d.p1.p), x0 = xOfTime(d.p1.t); if (yy != null && x0 != null && x >= x0 - 4) dist = Math.abs(y - yy); }
@@ -3247,6 +3248,7 @@ select.num { width: auto; }
       if (vzCfg.osc) drawVZO(paneW);
       drawDivs();
       drawBandLabels(paneW, paneH);
+      drawBandGrips(paneW, paneH);
       ctx.restore();
       drawLevelLabels(paneW, w);
       drawSimTags(paneW, w);
@@ -4594,13 +4596,28 @@ select.num { width: auto; }
 
   // ---------- resizing the bottom panels: drag a panel's top edge, double-click it to restore ----------
   let bandDrag = null;
-  function bandHit(cx, cy) {
+  function bandHit(cx, cy, touch) {
     if (!state.bands) return null;
     const r = chartEl.getBoundingClientRect(), x = cx - r.left, y = cy - r.top;
     const paneH = r.height - chart.timeScale().height();
     if (x < 0 || x > paneWidth() || y < 0 || y > paneH) return null;
-    for (const [id, b] of Object.entries(state.bands)) if (Math.abs(b.top * paneH - y) <= 5) return { id, paneH, bottom: b.top + b.h };
+    const tol = touch ? 14 : 5;
+    for (const [id, b] of Object.entries(state.bands)) if (Math.abs(b.top * paneH - y) <= tol) return { id, paneH, bottom: b.top + b.h };
     return null;
+  }
+  // a small grip on each panel's top edge shows where to pull
+  function drawBandGrips(paneW, paneH) {
+    if (!state.bands) return;
+    ctx.save();
+    for (const [id, b] of Object.entries(state.bands)) {
+      const y = Math.round(b.top * paneH), x = paneW / 2;
+      const on = bandDrag && bandDrag.id === id;
+      ctx.fillStyle = css('--panel'); ctx.strokeStyle = on ? css('--accent') : css('--line'); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - 22, y - 5, 44, 10, 5) : ctx.rect(x - 22, y - 5, 44, 10); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = on ? css('--accent') : css('--muted'); ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(x - 9, y - 1.5); ctx.lineTo(x + 9, y - 1.5); ctx.moveTo(x - 9, y + 1.5); ctx.lineTo(x + 9, y + 1.5); ctx.stroke();
+    }
+    ctx.restore();
   }
   function bandMove(cy) {
     const r = chartEl.getBoundingClientRect();
@@ -4611,7 +4628,7 @@ select.num { width: auto; }
   }
   window.addEventListener('pointerdown', e => {
     if (e.button > 0 || state.tool !== 'cursor' || brush.on || simDrag) return;
-    const h = bandHit(e.clientX, e.clientY);
+    const h = bandHit(e.clientX, e.clientY, e.pointerType !== 'mouse');
     if (!h) return;
     bandDrag = h;
     e.stopImmediatePropagation(); e.stopPropagation();
