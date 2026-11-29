@@ -54,8 +54,8 @@
   --bull: #089981; --bear: #f23645;
   --bull-zone: rgba(8, 153, 129, 0.36); --bear-zone: rgba(242, 54, 69, 0.32);
   --draw: #a35f00;
-  --candle-up: #089981; --candle-down: #f23645; --border-up: #089981; --border-down: #f23645;
-  --wick-up: #000000; --wick-down: #000000;
+  --candle-up: #089981; --candle-down: #f23645; --border-up: #000000; --border-down: #000000;
+  --wick-up: #000000; --wick-down: #000000; --price-line: #000000;
   color-scheme: light;
 }
 /* «Графит»: darker grey canvas, black-and-white candles */
@@ -66,7 +66,7 @@
   --bull-zone: rgba(8, 153, 129, 0.36); --bear-zone: rgba(242, 54, 69, 0.32);
   --draw: #7a4700;
   --candle-up: #dbdbdb; --candle-down: #000000; --border-up: #000000; --border-down: #000000;
-  --wick-up: #000000; --wick-down: #000000;
+  --wick-up: #000000; --wick-down: #000000; --price-line: #000000;
   color-scheme: light;
 }
 
@@ -165,11 +165,13 @@ select.num { width: auto; }
 }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--fg); }
 .sw-more {
-  width: 20px; height: 20px; border-radius: 50%; padding: 0; cursor: pointer; font: 700 12px/1 var(--font-ui); color: var(--fg);
+  position: relative; width: 24px; height: 24px; border-radius: 50%; padding: 0; cursor: pointer; font: 700 12px/1 var(--font-ui); color: var(--fg);
   border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--line);
   background: conic-gradient(#f23645, #ff9800, #ffeb3b, #4caf50, #00bcd4, #2962ff, #9c27b0, #f23645);
 }
 .sw-more[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--fg); }
+/* the colour button: a rainbow ring around the drawing's current colour */
+.sw-more::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--cur, transparent); box-shadow: 0 0 0 1.5px var(--panel); }
 .palette { flex-basis: 100%; display: grid; gap: 6px; }
 .pal-grid { display: grid; grid-template-columns: repeat(10, 20px); gap: 5px; }
 .pal-grid .swatch { width: 20px; height: 20px; border-radius: 5px; }
@@ -550,8 +552,8 @@ select.num { width: auto; }
     <div class="legend" id="legend" aria-live="off"></div>
     <div class="hint" id="hint" hidden></div>
     <div class="stylebar" id="stylebar" hidden>
-      <div class="swatches" id="swColors" role="group" aria-label="Цвет"></div>
-      <button class="sw-more" id="swMore" aria-expanded="false" title="Больше цветов"></button>
+      <div class="swatches" id="swColors" role="group" aria-label="Цвет" hidden></div>
+      <button class="sw-more" id="swMore" aria-expanded="false" title="Цвет"></button>
       <div class="palette" id="swPalette" hidden>
         <div class="pal-grid" id="swGrid" role="group" aria-label="Палитра"></div>
         <div class="pal-row">
@@ -852,6 +854,8 @@ select.num { width: auto; }
       upColor: css('--candle-up'), downColor: css('--candle-down'),
       borderVisible: true, borderUpColor: css('--border-up'), borderDownColor: css('--border-down'),
       wickUpColor: css('--wick-up'), wickDownColor: css('--wick-down'),
+      // grey looks: the current-price line and its label are black instead of the candle's colour
+      priceLineColor: css('--price-line') || '',
     });
     const acc = css('--accent');
     fitSeries.applyOptions({ color: hexA(acc, 0.45) });
@@ -1168,7 +1172,7 @@ select.num { width: auto; }
     }
     const y = yOf(last.close);
     if (y == null || y < 0 || y > paneH) return;
-    ctx.fillStyle = last.close >= last.open ? css('--bull') : css('--bear');
+    ctx.fillStyle = css('--price-line') || (last.close >= last.open ? css('--bull') : css('--bear'));
     ctx.fillRect(paneW, y + 10, w - paneW, 17);
     ctx.fillStyle = '#fff';
     ctx.font = `600 11px ${css('--font-num')}`;
@@ -3942,10 +3946,10 @@ select.num { width: auto; }
     $('swRecentL').hidden = !r.length;
   }
   renderRecent();
-  // a colour outside the quick six is remembered as recent (up to 8)
+  // every picked colour is remembered as recent (up to 8)
   function pickColor(c) {
     c = String(c).toLowerCase();
-    if (!COLORS.includes(c)) {
+    {
       styleCfg.recent = [c, ...(styleCfg.recent || []).filter(x => x !== c)].slice(0, 8);
       renderRecent();
     }
@@ -3959,6 +3963,7 @@ select.num { width: auto; }
     const st = styleOf(d);
     for (const b of [...$('swColors').children, ...$('swGrid').children, ...$('swRecent').children]) b.setAttribute('aria-pressed', b.dataset.color === st.color);
     if (/^#[0-9a-f]{6}$/i.test(st.color)) $('swCustom').value = st.color;
+    $('swMore').style.setProperty('--cur', st.color);
     for (const b of $('swWidth').children) b.setAttribute('aria-pressed', +b.dataset.w === st.width);
     for (const b of $('swDash').children) b.setAttribute('aria-pressed', b.dataset.dash === st.dash);
     // options that only some shapes have
@@ -4016,8 +4021,11 @@ select.num { width: auto; }
   $('swExtL').addEventListener('click', () => toggle('extL'));
   $('swExtR').addEventListener('click', () => toggle('extR'));
   $('swColors').addEventListener('click', e => { const b = e.target.closest('button'); if (b) applyStyle({ color: b.dataset.color }); });
-  for (const id of ['swGrid', 'swRecent']) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) pickColor(b.dataset.color); });
+  // a colour picked from the palette closes it
+  const closePalette = () => { $('swPalette').hidden = true; $('swMore').setAttribute('aria-expanded', false); };
+  for (const id of ['swGrid', 'swRecent']) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pickColor(b.dataset.color); closePalette(); } });
   $('swCustom').addEventListener('input', e => pickColor(e.target.value));
+  $('swCustom').addEventListener('change', closePalette);
   $('swMore').addEventListener('click', () => {
     const open = $('swPalette').hidden;
     $('swPalette').hidden = !open; $('swMore').setAttribute('aria-expanded', open);
