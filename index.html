@@ -3147,6 +3147,7 @@ select.num { width: auto; }
       const bandTops = state.bands ? Object.values(state.bands).map(x => x.top) : [];
       const priceH = paneH * Math.min(1, ...bandTops);
       ctx.beginPath(); ctx.rect(0, 0, paneW, priceH); ctx.clip();
+      if (fvgCfg.on) drawFvgLabels(); else fvgLabels = [];
       drawFractalBand(priceH);
       drawAiBand(priceH);
       if (vzCfg.chan) drawVZ(paneW, priceH);
@@ -3186,7 +3187,21 @@ select.num { width: auto; }
     ctx.fillText(`ОКНО ${c.N}`, Math.max(4, x1 + 4), 14);
   }
 
+  let fvgLabels = [];
+  // volume labels of FVG zones: above the chart's grid lines, with a thin halo of the background so lines never cut the digits
+  function drawFvgLabels() {
+    if (!fvgLabels.length) return;
+    ctx.font = `600 10px ${css('--font-num')}`;
+    ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = css('--bg');
+    for (const l of fvgLabels) {
+      ctx.globalAlpha = l.alpha;
+      ctx.strokeText(l.text, l.x, l.y);
+      ctx.fillStyle = l.color; ctx.fillText(l.text, l.x, l.y);
+    }
+    ctx.globalAlpha = 1;
+  }
   function drawFvgs(paneW) {
+    fvgLabels = [];
     const ts = chart.timeScale();
     const range = ts.getVisibleLogicalRange();
     if (!range) return;
@@ -3208,19 +3223,30 @@ select.num { width: auto; }
       ctx.fillStyle = z.dir === 1 ? bullFill : bearFill;
       ctx.fillRect(x1, yt, x2 - x1, yb - yt);
       const ym = (yt + yb) / 2;
-      // only the traded volume, in the middle of the zone's height: «Vol 20.6K  2.4x»; the 0.5 line starts after it
-      const lab = fvgCfg.vol && z.vol && x2 - x1 > 90 && Math.abs(yb - yt) > 10 ? `Vol ${fmtVol(z.vol)}${z.volX ? '  ' + z.volX.toFixed(1) + 'x' : ''}` : '';
-      const lx = lab ? x1 + 6 + ctx.measureText(lab).width + 6 : x1;
+      // only the traded volume, in the middle of the zone's height: «Vol 20.6K  2.4x». It goes in the first free spot
+      // after the gap where no candle crosses it, and is drawn later above the chart's grid (drawFvgLabels)
+      let lab = fvgCfg.vol && z.vol && x2 - x1 > 90 && Math.abs(yb - yt) > 10 ? `Vol ${fmtVol(z.vol)}${z.volX ? '  ' + z.volX.toFixed(1) + 'x' : ''}` : '';
+      let lx = x1 + 6, lw = 0;
+      if (lab) {
+        lw = ctx.measureText(lab).width;
+        const sp = ts.options().barSpacing, top = ym - 7, bot = ym + 7;
+        for (let k = z.start + 1; k < state.bars.length; k++) {
+          const xk = ts.logicalToCoordinate(k);
+          if (xk == null) continue;
+          if (xk - sp / 2 > lx + lw) break;
+          const b = state.bars[k], yh = yOf(b.high), yl = yOf(b.low);
+          if (yh != null && yl != null && yh < bot && yl > top && xk + sp / 2 > lx) lx = xk + sp / 2 + 4;
+        }
+        if (lx + lw > x2 - 4) lab = '';
+        else fvgLabels.push({ text: lab, x: lx, y: ym + 3.5, color: css('--fvg-text') || (z.dir === 1 ? bull : bear), alpha: faded ? 0.6 : 1 });
+      }
       ctx.strokeStyle = z.dir === 1 ? bull : bear;
       ctx.globalAlpha = (faded ? 0.3 : 0.6) * Math.max(0.4, A);
       ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
-      if (x2 > lx) { ctx.beginPath(); ctx.moveTo(lx, ym); ctx.lineTo(x2, ym); ctx.stroke(); }
+      ctx.beginPath();
+      if (lab) { ctx.moveTo(x1, ym); ctx.lineTo(lx - 4, ym); ctx.moveTo(lx + lw + 6, ym); } else ctx.moveTo(x1, ym);
+      ctx.lineTo(x2, ym); ctx.stroke();
       ctx.setLineDash([]);
-      if (lab) {
-        ctx.globalAlpha = faded ? 0.55 : 0.95;
-        ctx.fillStyle = css('--fvg-text') || (z.dir === 1 ? bull : bear);
-        ctx.fillText(lab, x1 + 6, ym + 3.5);
-      }
       ctx.globalAlpha = 1;
     }
   }
