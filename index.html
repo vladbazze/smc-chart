@@ -214,6 +214,8 @@ select.num { width: auto; }
 .pill { font: 700 11px var(--font-ui); letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; color: #fff; }
 .pill.long { background: var(--bull); } .pill.short { background: var(--bear); }
 .calc-head .push { margin-left: auto; }
+.calc-mode { display: flex; align-items: center; gap: 8px; padding: 8px 10px 0; font-size: 10.5px; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; }
+.calc-mode .seg button { text-transform: none; letter-spacing: 0; }
 .calc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px; }
 .calc-grid label { display: grid; gap: 3px; font-size: 10.5px; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; min-width: 0; }
 .calc-grid input {
@@ -650,12 +652,20 @@ select.num { width: auto; }
         <button class="btn sm push" id="calcDel">Удалить</button>
         <button class="btn sm" id="calcClose" aria-label="Скрыть калькулятор">✕</button>
       </div>
+      <div class="calc-mode">
+        <span>Размер</span>
+        <div class="seg" id="cMode" role="group" aria-label="Как задавать размер позиции">
+          <button data-m="risk" title="Риск в процентах от депозита: объём считается от стопа">Риск %</button>
+          <button data-m="riskusd" title="Риск в долларах (USDT): сколько потерять на стопе">Риск $</button>
+          <button data-m="usd" title="Объём позиции в долларах (USDT)">Объём $</button>
+        </div>
+      </div>
       <div class="calc-grid">
         <label for="cEntry">Вход<input id="cEntry" inputmode="decimal" autocomplete="off"></label>
         <label for="cStop">Стоп<input id="cStop" inputmode="decimal" autocomplete="off"></label>
         <label for="cTarget">Тейк<input id="cTarget" inputmode="decimal" autocomplete="off"></label>
         <label for="cDep">Депозит $<input id="cDep" inputmode="decimal" autocomplete="off"></label>
-        <label for="cRisk">Риск %<input id="cRisk" inputmode="decimal" autocomplete="off"></label>
+        <label for="cRisk"><span id="cRiskL">Риск %</span><input id="cRisk" inputmode="decimal" autocomplete="off"></label>
         <label for="cLev">Плечо x<input id="cLev" inputmode="decimal" autocomplete="off"></label>
       </div>
       <div class="calc-out" id="calcOut"></div>
@@ -836,7 +846,7 @@ select.num { width: auto; }
     open24: null,
     ruler: null        // { a: {t,p}, b: {t,p} | null }
   };
-  const calcCfg = store.get('smc.calc', { dep: 1000, risk: 1, lev: 10 });
+  const calcCfg = Object.assign({ dep: 1000, risk: 1, lev: 10, mode: 'risk', riskUsd: 10, vol: 1000 }, store.get('smc.calc', {}));
   const isPos = d => d && (d.type === 'long' || d.type === 'short');
   const baseAsset = () => state.symbol.replace(/(USDT|USDC|BUSD)$/, '') || state.symbol;
   // A first visit gets a clean chart: no volume, no indicators; everything is switched on in ⚙ Индикаторы.
@@ -3636,8 +3646,10 @@ select.num { width: auto; }
     const dir = d.type === 'long' ? 1 : -1;
     const riskDist = (d.entry - d.stop) * dir;
     const rewDist = (d.target - d.entry) * dir;
-    const riskUsd = calcCfg.dep * calcCfg.risk / 100;
-    const size = riskDist > 0 ? riskUsd / riskDist : NaN;
+    // size: from the risk in % of the deposit, from the risk in $, or straight from the volume in $ (USDT)
+    let riskUsd, size;
+    if (calcCfg.mode === 'usd') { size = d.entry > 0 ? calcCfg.vol / d.entry : NaN; riskUsd = riskDist > 0 ? size * riskDist : NaN; }
+    else { riskUsd = calcCfg.mode === 'riskusd' ? calcCfg.riskUsd : calcCfg.dep * calcCfg.risk / 100; size = riskDist > 0 ? riskUsd / riskDist : NaN; }
     const notional = size * d.entry;
     return {
       dir, riskUsd, size, notional,
@@ -4110,7 +4122,10 @@ select.num { width: auto; }
     side.textContent = d.type === 'long' ? 'Лонг' : 'Шорт';
     side.className = 'pill ' + d.type;
     setIn('cEntry', d.entry.toFixed(prec)); setIn('cStop', d.stop.toFixed(prec)); setIn('cTarget', d.target.toFixed(prec));
-    setIn('cDep', calcCfg.dep); setIn('cRisk', calcCfg.risk); setIn('cLev', calcCfg.lev);
+    const cm = calcCfg.mode || 'risk';
+    for (const b of $('cMode').children) b.setAttribute('aria-pressed', b.dataset.m === cm);
+    $('cRiskL').textContent = cm === 'usd' ? 'Объём $' : cm === 'riskusd' ? 'Риск $' : 'Риск %';
+    setIn('cDep', calcCfg.dep); setIn('cRisk', cm === 'usd' ? calcCfg.vol : cm === 'riskusd' ? calcCfg.riskUsd : calcCfg.risk); setIn('cLev', calcCfg.lev);
     const L = posLook(d), toHex = c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#000000';
     if (document.activeElement !== $('cUp')) $('cUp').value = toHex(L.up);
     if (document.activeElement !== $('cDown')) $('cDown').value = toHex(L.down);
@@ -4149,7 +4164,15 @@ select.num { width: auto; }
       d[key] = v; saveDrawings(); renderCalc();
     });
   }
-  for (const [id, key, min] of [['cDep', 'dep', 0], ['cRisk', 'risk', 0], ['cLev', 'lev', 1]]) {
+  for (const b of $('cMode').children) b.addEventListener('click', () => { calcCfg.mode = b.dataset.m; store.set('smc.calc', calcCfg); $('cRisk').blur(); renderCalc(); });
+  $('cRisk').addEventListener('input', e => {
+    const v = num(e.target.value);
+    if (!(v > 0)) return;
+    const m = calcCfg.mode || 'risk';
+    calcCfg[m === 'usd' ? 'vol' : m === 'riskusd' ? 'riskUsd' : 'risk'] = v;
+    store.set('smc.calc', calcCfg); renderCalc();
+  });
+  for (const [id, key, min] of [['cDep', 'dep', 0], ['cLev', 'lev', 1]]) {
     $(id).addEventListener('input', e => {
       const v = num(e.target.value);
       if (!(v >= min)) return;
