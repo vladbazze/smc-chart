@@ -131,6 +131,17 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px;
 }
 .btn { border: 1px solid var(--line); background: var(--raise); }
+/* number fields: the browser's white spinner box is replaced by two plain arrows in the text colour */
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.num-wrap { position: relative; display: inline-block; width: fit-content; justify-self: start; }
+.num-wrap > input { padding-right: 18px; }
+.num-spin { position: absolute; top: 1px; bottom: 1px; right: 2px; width: 14px; display: grid; grid-template-rows: 1fr 1fr; }
+.num-spin button {
+  padding: 0; margin: 0; border: 0; background: transparent; color: var(--fg); cursor: pointer;
+  font-size: 8px; line-height: 1; display: grid; place-items: center; opacity: .75;
+}
+.num-spin button:hover { opacity: 1; }
 .btn:disabled { opacity: .4; cursor: default; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn.primary:hover { color: #fff; filter: brightness(1.08); }
@@ -4222,6 +4233,35 @@ select.num { width: auto; }
     const map = { KeyH: 'h', KeyT: 'trend', KeyC: 'channel', KeyF: 'fib', KeyR: 'rect', KeyP: 'vprof', KeyL: 'long', KeyS: 'short', KeyM: 'ruler', KeyA: 'ai', KeyB: 'brush' };
     if (map[e.code] && !ctrl && !e.altKey) setTool(map[e.code]);
   });
+
+  // ---------- number fields: own up/down arrows ----------
+  for (const inp of document.querySelectorAll('input[type="number"]')) {
+    const wrap = document.createElement('span');
+    wrap.className = 'num-wrap';
+    inp.replaceWith(wrap);
+    wrap.append(inp);
+    const spin = document.createElement('span'); spin.className = 'num-spin';
+    for (const [txt, dir] of [['▲', 1], ['▼', -1]]) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = txt; b.tabIndex = -1;
+      b.setAttribute('aria-label', dir > 0 ? 'Больше' : 'Меньше');
+      let hold = null;
+      const once = () => {
+        if (inp.disabled) return;
+        try { dir > 0 ? inp.stepUp() : inp.stepDown(); } catch { inp.value = (+inp.value || 0) + dir * (+inp.step || 1); }
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      const stop = () => { clearTimeout(hold); clearInterval(hold); hold = null; };
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault(); once();
+        hold = setTimeout(() => { hold = setInterval(once, 70); }, 400);   // keep pressing: keeps counting
+      });
+      for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stop);
+      spin.append(b);
+    }
+    wrap.append(spin);
+  }
 
   // ---------- look menu ----------
   function setThemePop(open) {
