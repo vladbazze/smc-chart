@@ -547,17 +547,24 @@ select.num { width: auto; }
         <label class="check" title="Цена обновляет хай, а RSI нет (и наоборот для лоёв). Сплошная линия на графике и на RSI"><input type="checkbox" id="rdOn" checked> дивергенции</label>
       </div>
       <div class="group">
-        <span class="label">VZ канал и осциллятор</span>
-        <label class="check"><input type="checkbox" id="vzChan" checked> канал</label>
-        <label class="check"><input type="checkbox" id="vzOsc" checked> осциллятор</label>
-        <label class="check" title="Точки при выходе в крайние зоны"><input type="checkbox" id="vzDots" checked> точки</label>
-        <label class="check" title="Подсветка свечей с сигналами"><input type="checkbox" id="vzBg" checked> подсветка сигналов</label>
+        <span class="label">VZ канал</span>
+        <label class="check"><input type="checkbox" id="vzChan" checked> показать</label>
+        <label class="check" title="Точки, когда свеча вышла за внутреннюю полосу и закрылась обратно"><input type="checkbox" id="vzDots" checked> точки</label>
         <label class="check"><input type="checkbox" id="vzLines"> средняя и EMA 21/100</label>
         <label class="check"><input type="checkbox" id="vzNeutral"> нейтральная заливка</label>
+      </div>
+      <div class="group" title="У 1H, 4H и 1D свои настройки канала: переключили таймфрейм — включились его настройки">
+        <span class="check">настройки для <b id="vzTfName" style="margin-left:4px"></b></span>
         <label class="check" title="Длина средней линии">средняя <input class="num" id="vzBase" type="number" min="5" step="1"></label>
         <label class="check" title="Длина волатильности (ATR)">ATR <input class="num" id="vzAtr" type="number" min="5" step="1"></label>
         <label class="check" title="Ширина внутренней зоны (× ATR)">внутр. × <input class="num" id="vzIn" type="number" min="0.1" step="0.1"></label>
         <label class="check" title="Ширина внешней зоны (× ATR)">внешн. × <input class="num" id="vzOut" type="number" min="0.1" step="0.1"></label>
+        <button class="btn sm" id="vzReset" title="Вернуть стандартные настройки для этого таймфрейма">по умолчанию</button>
+      </div>
+      <div class="group">
+        <span class="label">VZ осциллятор</span>
+        <label class="check"><input type="checkbox" id="vzOsc" checked> показать</label>
+        <label class="check" title="Подсветка свечей, где осциллятор развернулся из крайней зоны у полосы канала"><input type="checkbox" id="vzBg" checked> подсветка сигналов</label>
         <label class="check">перекуп. <input class="num" id="vzOb" type="number" min="50" max="100" step="1"></label>
         <label class="check">перепрод. <input class="num" id="vzOs" type="number" min="0" max="50" step="1"></label>
       </div>
@@ -853,6 +860,17 @@ select.num { width: auto; }
   });
   const rsiLines = [70, 50, 30].map(v => rsiSeries.createPriceLine({ price: v, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: false, title: '' }));
   const vzCfg = Object.assign({ chan: true, osc: true, dots: true, bg: true, lines: false, neutral: false, base: 50, atr: 50, inner: 1.5, outer: 2.5, ob: 80, os: 20 }, store.get('smc.vz', {}));
+  // channel settings of their own for 1H, 4H and 1D (other timeframes use the common ones):
+  // older timeframes get a shorter average and ATR and narrower bands, so the channel keeps up with the price
+  const VZ_TF_DEF = {
+    '1h': { base: 50, atr: 50, inner: 1.5, outer: 2.5 },
+    '4h': { base: 34, atr: 20, inner: 1.2, outer: 2.2 },
+    '1d': { base: 20, atr: 14, inner: 1.0, outer: 2.0 },
+  };
+  // first run with per-timeframe settings: 1H keeps the numbers that were set before for all timeframes
+  if (!vzCfg.tfs) vzCfg.tfs = { '1h': { base: vzCfg.base, atr: vzCfg.atr, inner: vzCfg.inner, outer: vzCfg.outer } };
+  vzCfg.tfs = Object.fromEntries(Object.entries(VZ_TF_DEF).map(([tf, d]) => [tf, { ...d, ...(vzCfg.tfs[tf] || {}) }]));
+  const vzP = () => vzCfg.tfs[state.tf] || vzCfg;
   const vzOpts = { priceScaleId: 'vzo', lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false };
   const vzHistS = chart.addHistogramSeries({ ...vzOpts, priceFormat: { type: 'price', precision: 1, minMove: 0.1 } });
   const vzDS = chart.addLineSeries({ ...vzOpts, lineWidth: 1, color: 'rgba(255,224,130,0.7)' });
@@ -1436,12 +1454,13 @@ select.num { width: auto; }
     if (!n || (!vzCfg.chan && !vzCfg.osc)) {
       vz = null; vzKS.setData([]); vzDS.setData([]); vzHistS.setData([]); layoutBands(); return;
     }
-    const base = Math.max(5, Math.round(vzCfg.base)), atrLen = Math.max(5, Math.round(vzCfg.atr));
+    const VP = vzP();
+    const base = Math.max(5, Math.round(VP.base)), atrLen = Math.max(5, Math.round(VP.atr));
     const basis = pSma(pEma(b.map(x => (x.high + x.low + x.close) / 3), base), 5);
     const tr = b.map((x, i) => i ? Math.max(x.high - x.low, Math.abs(x.high - b[i - 1].close), Math.abs(x.low - b[i - 1].close)) : x.high - x.low);
     const atr = pRma(tr, atrLen);
     const band = m => basis.map((v, i) => v == null || atr[i] == null ? null : v + atr[i] * m);
-    const up1 = band(vzCfg.inner), up2 = band(vzCfg.outer), dn1 = band(-vzCfg.inner), dn2 = band(-vzCfg.outer);
+    const up1 = band(VP.inner), up2 = band(VP.outer), dn1 = band(-VP.inner), dn2 = band(-VP.outer);
     const closes = b.map(x => x.close);
     const fast = pEma(closes, 21), slow = pEma(closes, 100);
     // Stoch RSI: rsi 14, stoch 14, K 3, D 3
@@ -3986,6 +4005,12 @@ select.num { width: auto; }
   function setTf(tf) {
     state.tf = tf; store.set('smc.tf', tf);
     for (const b of $('tf').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.tf === tf);
+    vzSyncInputs();
+  }
+  function vzSyncInputs() {
+    const P = vzP();
+    $('vzTfName').textContent = vzCfg.tfs[state.tf] ? state.tf.toUpperCase() : 'остальных ТФ';
+    for (const [id, key] of [['vzBase', 'base'], ['vzAtr', 'atr'], ['vzIn', 'inner'], ['vzOut', 'outer']]) if (document.activeElement !== $(id)) $(id).value = P[key];
   }
   function updateSelUI() { $('del').disabled = !state.selected; renderCalc(); renderStyleBar(); }
 
@@ -4238,10 +4263,19 @@ select.num { width: auto; }
     $(id).checked = !!vzCfg[key];
     $(id).addEventListener('change', e => { vzCfg[key] = e.target.checked; saveVz(); computeVZ(true); });
   }
-  for (const [id, key, min, max] of [['vzBase', 'base', 5, 500], ['vzAtr', 'atr', 5, 500], ['vzIn', 'inner', 0.1, 10], ['vzOut', 'outer', 0.1, 10], ['vzOb', 'ob', 50, 100], ['vzOs', 'os', 0, 50]]) {
+  for (const [id, key, min, max] of [['vzOb', 'ob', 50, 100], ['vzOs', 'os', 0, 50]]) {
     $(id).value = vzCfg[key];
     $(id).addEventListener('input', e => { const v = num(e.target.value); if (!(v >= min && v <= max)) return; vzCfg[key] = v; saveVz(); computeVZ(true); });
   }
+  // the channel's numbers belong to the timeframe on screen
+  for (const [id, key, min, max] of [['vzBase', 'base', 5, 500], ['vzAtr', 'atr', 5, 500], ['vzIn', 'inner', 0.1, 10], ['vzOut', 'outer', 0.1, 10]]) {
+    $(id).addEventListener('input', e => { const v = num(e.target.value); if (!(v >= min && v <= max)) return; vzP()[key] = v; saveVz(); computeVZ(true); });
+  }
+  $('vzReset').addEventListener('click', () => {
+    const d = VZ_TF_DEF[state.tf] || { base: 50, atr: 50, inner: 1.5, outer: 2.5 };
+    Object.assign(vzP(), d); saveVz(); vzSyncInputs(); computeVZ(true);
+  });
+  vzSyncInputs();
   $('rsiOn').checked = rsiCfg.on; $('rsiLen').value = rsiCfg.len; $('rsiType').value = rsiCfg.type; $('rdOn').checked = rsiCfg.div;
   const saveRsi = () => store.set('smc.rsi', rsiCfg);
   $('rsiOn').addEventListener('change', e => { rsiCfg.on = e.target.checked; saveRsi(); refreshRsi(); });
