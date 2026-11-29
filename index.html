@@ -107,6 +107,11 @@ header.strip { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
 .seg button:hover, .btn:hover { color: var(--fg); }
 .seg button[aria-pressed="true"] { background: var(--panel); color: var(--fg); box-shadow: 0 0 0 1px var(--line); }
 .seg.tools button[aria-pressed="true"] { color: var(--accent); }
+/* tool icons: thin line pictograms */
+.seg.tools button { display: inline-grid; place-items: center; min-width: 34px; padding-inline: 6px; }
+.ti { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ti .tdot { fill: var(--raise); }
+.seg.tools button[aria-pressed="true"] .ti .tdot { fill: var(--panel); }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quote { display: flex; align-items: baseline; gap: 10px; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .quote .px { font-size: 17px; font-weight: 600; }
@@ -428,19 +433,20 @@ select.num { width: auto; }
 
 <div class="strip tools-bar" id="toolsBar">
   <div class="seg tools" id="tools" role="group" aria-label="Инструменты">
-    <button data-tool="cursor" title="Выбор (Esc)">Курсор</button>
-    <button data-tool="h" title="Горизонтальный уровень (H)">Уровень</button>
-    <button data-tool="trend" title="Линия по двум точкам (T)">Линия</button>
-    <button data-tool="ray" title="Луч: от первой точки через вторую до края графика">Луч</button>
-    <button data-tool="brush" title="Кисть: зажмите и рисуйте от руки (B)">Кисть</button>
-    <button data-tool="channel" title="Параллельный канал (C)">Канал</button>
-    <button data-tool="fib" title="Коррекция по Фибоначчи (F)">Фибо</button>
-    <button data-tool="rect" title="Зона по двум углам (R)">Зона</button>
-    <button data-tool="vprof" title="Профиль объёма на выбранном участке (P)">Профиль</button>
-    <button data-tool="long" title="Длинная позиция (L)">Лонг</button>
-    <button data-tool="short" title="Короткая позиция (S)">Шорт</button>
-    <button data-tool="ruler" title="Линейка (M)">Линейка</button>
-    <button data-tool="ai" title="Отметить участок для разбора Claude (A)">Claude</button>
+    <button data-tool="cursor" title="Выбор (Esc)" aria-label="Курсор"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5l11.5 8.6-5.2 1.1 3.2 6.5-2.4 1.1-3.1-6.5L6 18z" fill="currentColor" stroke="none"/></svg></button>
+    <button data-tool="h" title="Горизонтальный уровень (H)" aria-label="Уровень"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12h19"/><circle cx="12" cy="12" r="2.2" class="tdot"/></svg></button>
+    <button data-tool="hray" title="Горизонтальный луч: от точки вправо (J)" aria-label="Горизонтальный луч"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.2" class="tdot"/><path d="M7.2 12H21.5"/><path d="M18.5 9l3 3-3 3"/></svg></button>
+    <button data-tool="trend" title="Линия по двум точкам (T)" aria-label="Линия"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 17.4L17.4 6.6"/><circle cx="5" cy="19" r="2.2" class="tdot"/><circle cx="19" cy="5" r="2.2" class="tdot"/></svg></button>
+    <button data-tool="ray" title="Луч: от первой точки через вторую до края графика" aria-label="Луч"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="19" r="2.2" class="tdot"/><path d="M6.6 17.4L21 3"/><path d="M15.5 3H21v5.5"/></svg></button>
+    <button data-tool="brush" title="Кисть: зажмите и рисуйте от руки (B)" aria-label="Кисть"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17.5c2.5 0 2.8-4.5 5.6-4.5 2.6 0 2.2 4.5 5 4.5 3 0 3.4-7.5 6.4-10"/></svg></button>
+    <button data-tool="channel" title="Параллельный канал (C)" aria-label="Канал"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5L14.5 3M9.5 21L21 9.5"/><path d="M6.2 17.8L17.8 6.2" stroke-dasharray="2 2.4"/></svg></button>
+    <button data-tool="fib" title="Коррекция по Фибоначчи (F)" aria-label="Фибо"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4.5h18M3 9.5h13M3 14h16M3 19.5h18"/></svg></button>
+    <button data-tool="rect" title="Зона по двум углам (R)" aria-label="Зона"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="1.5"/></svg></button>
+    <button data-tool="vprof" title="Профиль объёма на выбранном участке (P)" aria-label="Профиль объёма"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3.5v17M4 6h9M4 10h15M4 14h7M4 18h4"/></svg></button>
+    <button data-tool="long" title="Длинная позиция (L)" aria-label="Лонг"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--bull)"><path d="M4 20.5h16"/><path d="M12 17V4.5M7 9.5l5-5 5 5"/></svg></button>
+    <button data-tool="short" title="Короткая позиция (S)" aria-label="Шорт"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--bear)"><path d="M4 3.5h16"/><path d="M12 7v12.5M7 14.5l5 5 5-5"/></svg></button>
+    <button data-tool="ruler" title="Линейка (M)" aria-label="Линейка"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="8" width="19" height="8" rx="1.2"/><path d="M6.5 8v3M10 8v4.5M13.5 8v3M17 8v4.5"/></svg></button>
+    <button data-tool="ai" title="Отметить участок для разбора Claude (A)" aria-label="Разбор Claude"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/><path d="M18.5 16.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></svg></button>
   </div>
   <label class="check"><input type="checkbox" id="magnet" checked> Магнит</label>
   <div class="group">
@@ -3064,8 +3070,8 @@ select.num { width: auto; }
       }
       return;
     }
-    if (state.tool === 'h') {
-      state.drawings.push({ id, type: 'h', p1: pt, style: newStyle('h') });
+    if (state.tool === 'h' || state.tool === 'hray') {
+      state.drawings.push({ id, type: state.tool, p1: pt, style: newStyle(state.tool) });
       finishDrawing(id);
     } else if (!state.pending) {
       state.pending = pt;
@@ -3113,6 +3119,7 @@ select.num { width: auto; }
     for (const d of state.drawings) {
       let dist = Infinity;
       if (d.type === 'h') { const yy = yOf(d.p1.p); if (yy != null) dist = Math.abs(y - yy); }
+      else if (d.type === 'hray') { const yy = yOf(d.p1.p), x0 = xOfTime(d.p1.t); if (yy != null && x0 != null && x >= x0 - 4) dist = Math.abs(y - yy); }
       else if (isPos(d)) { if (insidePos(d, x, y)) dist = 0; }
       else if (d.type === 'fib') {
         const x1 = xOfTime(d.p1.t), x2 = xOfTime(d.p2.t), y1 = yOf(d.p1.p), y2 = yOf(d.p2.p);
@@ -3439,6 +3446,13 @@ select.num { width: auto; }
       }
       return [[g.x1, g.y1], [g.x2, g.y2], [g.xm, g.ymo]];
     }
+    if (d.type === 'hray') {
+      let y = yOf(d.p1.p); const x0 = xOfTime(d.p1.t);
+      if (y == null || x0 == null) return [];
+      y = Math.round(y) + (Math.round(ctx.lineWidth) % 2 ? 0.5 : 0);
+      ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(chart.timeScale().width(), y); ctx.stroke();
+      return [[x0, y]];
+    }
     if (d.type === 'h') {
       let y = yOf(d.p1.p); if (y == null) return [];
       // on whole pixels, so a 1–3 px line stays solid instead of smearing into grey
@@ -3470,7 +3484,7 @@ select.num { width: auto; }
   // Where the text goes: labelV = top | mid | bot, labelH = left | center | right.
   // Lines, rays, levels: above / on / below the line, at its left end / middle / right end (along its slope).
   // Zones: inside, in the chosen corner or middle. Channels: above the upper line / on the 0.5 line / below the lower one.
-  const LABEL_DEF = { h: ['top', 'right'], trend: ['top', 'center'], ray: ['top', 'center'], rect: ['top', 'left'], channel: ['top', 'center'] };
+  const LABEL_DEF = { h: ['top', 'right'], hray: ['top', 'right'], trend: ['top', 'center'], ray: ['top', 'center'], rect: ['top', 'left'], channel: ['top', 'center'] };
   const labelPos = d => [d.labelV || (LABEL_DEF[d.type] || ['top'])[0], d.labelH || (LABEL_DEF[d.type] || [, 'center'])[1]];
   function drawLabel(d, color) {
     const txt = d.text, W = paneWidth();
@@ -3502,6 +3516,9 @@ select.num { width: auto; }
     if (d.type === 'h') {
       const y = yOf(d.p1.p);
       if (y != null) put(Hz === 'left' ? 10 : Hz === 'right' ? W - 10 : W / 2, y, 0, Hz, dyLine);
+    } else if (d.type === 'hray') {
+      const y = yOf(d.p1.p), x0 = xOfTime(d.p1.t);
+      if (y != null && x0 != null) along(x0, y, W, y, dyLine);
     } else if (d.type === 'trend' || d.type === 'ray') {
       const x1 = xOfTime(d.p1.t), x2 = xOfTime(d.p2.t), y1 = yOf(d.p1.p), y2 = yOf(d.p2.p);
       if (![x1, x2, y1, y2].some(v => v == null)) along(...lineSeg(d, x1, y1, x2, y2), dyLine);
@@ -3683,6 +3700,13 @@ select.num { width: auto; }
     if (d.type === 'h') {
       const yy = yOf(d.p1.p);
       return yy != null && Math.abs(y - yy) < tol && x < chart.timeScale().width() ? 'h' : null;
+    }
+    if (d.type === 'hray') {
+      // the start point moves the ray anywhere; the line itself only up and down
+      const yy = yOf(d.p1.p), x0 = xOfTime(d.p1.t);
+      if (yy == null || x0 == null) return null;
+      if (Math.hypot(x - x0, y - yy) < tol) return 'p1';
+      return Math.abs(y - yy) < tol && x >= x0 && x < chart.timeScale().width() ? 'h' : null;
     }
     if (isPos(d)) {
       for (const h of posHandles(d)) if (Math.hypot(h.x - x, h.y - y) < tol) return h.k;
@@ -3991,7 +4015,7 @@ select.num { width: auto; }
   }
 
   function drawLevelLabels(paneW, w) {
-    const levels = state.drawings.filter(d => d.type === 'h');
+    const levels = state.drawings.filter(d => d.type === 'h' || d.type === 'hray');
     if (!levels.length) return;
     const last = state.bars[state.bars.length - 1];
     const prec = precisionFor(last.close);
@@ -4026,6 +4050,7 @@ select.num { width: auto; }
     for (const b of $('tools').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.tool === tool);
     setHint({
       h: 'Кликните на графике, чтобы поставить уровень',
+      hray: 'Кликните начало луча: он пойдёт горизонтально вправо',
       trend: 'Кликните первую точку линии · Ctrl — магнит, Shift — горизонтально',
       ray: 'Кликните начало луча · Ctrl — магнит, Shift — горизонтально',
       rect: 'Кликните первый угол зоны · Ctrl — магнит к хаю, лою и телу',
@@ -4119,7 +4144,7 @@ select.num { width: auto; }
       }
       $('fibPrices').setAttribute('aria-pressed', !!st.prices);
     }
-    const canText = ['h', 'trend', 'ray', 'rect', 'channel'].includes(d.type);
+    const canText = ['h', 'hray', 'trend', 'ray', 'rect', 'channel'].includes(d.type);
     $('swText').hidden = !canText;
     if (canText && document.activeElement !== $('swText')) $('swText').value = d.text || '';
     // position buttons only once there is text to place
@@ -4350,7 +4375,7 @@ select.num { width: auto; }
     if (rp.on && e.code === 'ArrowRight' && !ctrl) { e.preventDefault(); rpPause(); rpStep(); return; }
     if (e.key === 'Escape') { setSettings(false); setSyncPop(false); setThemePop(false); setTool('cursor'); state.ruler = null; state.selected = null; updateSelUI(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
-    const map = { KeyH: 'h', KeyT: 'trend', KeyC: 'channel', KeyF: 'fib', KeyR: 'rect', KeyP: 'vprof', KeyL: 'long', KeyS: 'short', KeyM: 'ruler', KeyA: 'ai', KeyB: 'brush' };
+    const map = { KeyH: 'h', KeyT: 'trend', KeyC: 'channel', KeyF: 'fib', KeyR: 'rect', KeyP: 'vprof', KeyL: 'long', KeyS: 'short', KeyM: 'ruler', KeyA: 'ai', KeyB: 'brush', KeyJ: 'hray' };
     if (map[e.code] && !ctrl && !e.altKey) setTool(map[e.code]);
   });
 
