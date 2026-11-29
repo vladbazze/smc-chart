@@ -603,6 +603,18 @@ select.num { width: auto; }
   const lineOpts = { lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false };
   const fitSeries = chart.addLineSeries({ ...lineOpts, lineWidth: 2 });
   const projSeries = chart.addLineSeries({ ...lineOpts, lineWidth: 2, lineStyle: LightweightCharts.LineStyle.Dashed });
+  // Empty candles ahead of the last one: the time axis and the crosshair then show dates in the future,
+  // so a fractal projection or a drawing to the right can be read against a date.
+  const futureSeries = chart.addLineSeries({ ...lineOpts, priceScaleId: 'future' });
+  const FUTURE_BARS = 1000;
+  function setFuture() {
+    const last = state.bars[state.bars.length - 1];
+    if (!last) return;
+    const st = step(), pts = [];
+    for (let i = 1; i <= FUTURE_BARS; i++) pts.push({ time: last.time + i * st });
+    futureSeries.setData(pts);
+    state.futureLeft = FUTURE_BARS;
+  }
   const volSeries = chart.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
   chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
   const volCfg = Object.assign({ vol: true, vp: false, fp: false, step: 0, delta: true, fpMode: 'vol', dh: true, sp: true, spK: 2.5 }, store.get('smc.vol', {}));
@@ -715,6 +727,7 @@ select.num { width: auto; }
       fitSeries.applyOptions({ priceFormat: pf });
       projSeries.applyOptions({ priceFormat: pf });
       series.setData(state.bars);
+      setFuture();
       // a new coin or timeframe: the price scale fits the new candles again, even if it was dragged by hand before
       series.priceScale().applyOptions({ autoScale: true });
       refreshVolume();
@@ -798,7 +811,14 @@ select.num { width: auto; }
   function applyBar(bar) {
     const bars = state.bars, last = bars[bars.length - 1];
     if (last && bar.time === last.time) bars[bars.length - 1] = bar;
-    else if (!last || bar.time > last.time) { bars.push(bar); state.times.push(bar.time); }
+    else if (!last || bar.time > last.time) {
+      bars.push(bar); state.times.push(bar.time);
+      if (--state.futureLeft < FUTURE_BARS / 2) setFuture();
+      // with empty future candles the library no longer scrolls on a new candle by itself:
+      // keep following the latest candle when it was in view near the right edge
+      const ts = chart.timeScale(), r = ts.getVisibleLogicalRange(), li = bars.length - 2;
+      if (r && r.to >= li && r.to <= li + 60) ts.setVisibleLogicalRange({ from: r.from + 1, to: r.to + 1 });
+    }
     else return;
     series.update(bar);
     if (volCfg.vol) volSeries.update(volPoint(bar));
@@ -2193,7 +2213,10 @@ select.num { width: auto; }
       const line2 = document.createElement('div');
       line2.style.color = 'var(--muted)';
       line2.textContent = `История с ${from}, ${bars.length.toLocaleString('ru-RU')} свечей. Совпадение — корреляция формы.`;
-      sum.append(line1, line2);
+      const lineH = document.createElement('div');
+      lineH.append(`Горизонт ${H} свечей: до `);
+      const bH = document.createElement('b'); bH.textContent = fmtDate(bars[e0].time + H * step()); lineH.append(bH);
+      sum.append(line1, lineH, line2);
       // a stretch from the past: say what really happened after it, to judge the analogs
       if (e0 < bars.length - 1) {
         const k = Math.min(H, bars.length - 1 - e0), real = (bars[e0 + k].close / bars[e0].close - 1) * 100;
@@ -2286,7 +2309,13 @@ select.num { width: auto; }
     $('frN').value = Math.min(600, n); $('frN').disabled = true;
     runFractal();
   }
-  function clearProjection() { fitSeries.setData([]); projSeries.setData([]); fr.fit = fr.proj = null; const b = $('frPin'); if (b) b.disabled = true; }
+  function clearProjection() {
+    // keep the view where it is: removing the projection would otherwise pull the chart back by its length
+    const ts = chart.timeScale(), r = ts.getVisibleLogicalRange();
+    fitSeries.setData([]); projSeries.setData([]); fr.fit = fr.proj = null;
+    if (r) ts.setVisibleLogicalRange(r);
+    const b = $('frPin'); if (b) b.disabled = true;
+  }
   // keep the chosen projection on the chart as a drawing: it stays after the panel is closed, a reload or a timeframe switch
   function pinProjection() {
     const x = fr.results[fr.sel];
@@ -3007,7 +3036,12 @@ select.num { width: auto; }
       if (pr.length) {
         const [ex, ey] = pr[pr.length - 1];
         ctx.setLineDash([]); ctx.font = `600 10px ${css('--font-num')}`;
-        ctx.fillText(`фрактал ${d.score}%${d.tf && d.tf !== state.tf ? ' · ' + d.tf : ''}`, ex + 4, ey + 3.5);
+        const end = d.proj[d.proj.length - 1][0];
+        const endTxt = new Date(end * 1000).toLocaleString('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'short', ...(TF_SEC[state.tf] < 86400 ? { hour: '2-digit', minute: '2-digit' } : {}) });
+        const lab = `фрактал ${d.score}%${d.tf && d.tf !== state.tf ? ' · ' + d.tf : ''} · до ${endTxt}`, tw = ctx.measureText(lab).width;
+        // near the right edge the label goes above the end point, to its left, so it is not cut off
+        if (ex + 4 + tw > paneWidth()) ctx.fillText(lab, ex - tw, ey - 8);
+        else ctx.fillText(lab, ex + 4, ey + 3.5);
       }
       ctx.setLineDash(dash); ctx.lineWidth = lw;
       return pr.length ? [pr[0], pr[pr.length - 1]] : [];
