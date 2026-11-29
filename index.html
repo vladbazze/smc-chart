@@ -269,7 +269,72 @@ select.num { width: auto; }
     padding-right: max(16px, env(safe-area-inset-right, 0px));
   }
 }
-.hdr-btns { display: flex; gap: 6px; }
+.hdr-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+/* look menu */
+.theme-pop { width: min(300px, calc(100% - 16px)); }
+.theme-opts { display: grid; gap: 6px; }
+.theme-opts button {
+  display: grid; grid-template-columns: 54px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left;
+  font: 600 13px var(--font-ui); color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; cursor: pointer;
+}
+.theme-opts button small { grid-column: 2; font-weight: 500; font-size: 11.5px; color: var(--muted); }
+.theme-opts button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.th-prev { grid-row: span 2; width: 54px; height: 32px; border-radius: 6px; border: 1px solid rgba(0,0,0,.18); position: relative; overflow: hidden; }
+.th-prev i { position: absolute; bottom: 6px; width: 7px; border-radius: 1px; }
+.th-prev i:nth-child(1) { left: 9px; height: 12px; } .th-prev i:nth-child(2) { left: 20px; height: 18px; bottom: 9px; } .th-prev i:nth-child(3) { left: 31px; height: 10px; bottom: 14px; } .th-prev i:nth-child(4) { left: 42px; height: 15px; bottom: 8px; }
+.th-std { background: linear-gradient(135deg, #f6f8fa 50%, #0c1016 50%); }
+.th-std i:nth-child(odd) { background: #22a892; } .th-std i:nth-child(even) { background: #ea5455; }
+.th-grey { background: #dbdbdb; }
+.th-grey i:nth-child(odd) { background: #089981; } .th-grey i:nth-child(even) { background: #f23645; }
+.th-graphite { background: #b8b8b8; }
+.th-graphite i:nth-child(odd) { background: #dbdbdb; outline: 1px solid #000; } .th-graphite i:nth-child(even) { background: #000; }
+
+/* trainer: replay + paper trading */
+.sim-body { flex: 1; min-height: 0; overflow-y: auto; }
+.sim-body > .fr-pad + .fr-pad { border-top: 1px solid var(--line); }
+.sim-tabs { display: flex; width: 100%; }
+.sim-tabs button { flex: 1; }
+.sim-acc { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 12.5px; color: var(--muted); }
+.sim-acc b { font: 600 15px var(--font-num); color: var(--fg); font-variant-numeric: tabular-nums; }
+.sim-acc b.up { color: var(--bull); } .sim-acc b.down { color: var(--bear); }
+.sim-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sim-grid label { display: grid; gap: 4px; font-size: 11px; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.sim-grid .num { width: 100%; font-size: 13px; }
+.sim-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sim-form { display: grid; gap: 10px; }
+#simSide button[data-s="1"][aria-pressed="true"] { background: var(--bull); color: #fff; }
+#simSide button[data-s="-1"][aria-pressed="true"] { background: var(--bear); color: #fff; }
+.btn.go-long { background: var(--bull); border-color: var(--bull); color: #fff; }
+.btn.go-short { background: var(--bear); border-color: var(--bear); color: #fff; }
+.sim-sum { font-size: 12.5px; line-height: 1.6; font-variant-numeric: tabular-nums; }
+.sim-sum b { font-family: var(--font-num); font-weight: 600; }
+.sim-sum .warn { color: var(--bear); }
+.sim-list { display: grid; }
+.sim-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.sim-item:last-child { border-bottom: 0; }
+.sim-item .t { font-variant-numeric: tabular-nums; }
+.sim-item b { font-family: var(--font-num); font-weight: 600; }
+.sim-item small { color: var(--muted); }
+.up { color: var(--bull); } .down { color: var(--bear); }
+.sim-hist-item { cursor: pointer; }
+.sim-hist-item:hover { background: var(--raise); }
+.rp-bar {
+  position: absolute; z-index: 5; left: 0; right: 0; margin-inline: auto; width: max-content; bottom: 40px;
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; max-width: calc(100% - 16px);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+@media (max-width: 560px) {
+  .rp-bar { bottom: 34px; padding: 4px 6px; gap: 4px; }
+  #rpTrade, .rp-exit-t { display: none; }
+}
+.rp-bar #rpSpeed { min-width: 44px; }
+.rp-bar .rp-date { font: 600 12px var(--font-num); color: var(--fg); padding-inline: 4px; white-space: nowrap; }
+.sim-toast {
+  position: absolute; z-index: 7; top: 40px; left: 0; right: 0; margin-inline: auto; width: max-content; max-width: calc(100% - 24px);
+  background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+  border-radius: 8px; padding: 8px 12px; font-size: 13px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+.sim-toast.up { border-left-color: var(--bull); } .sim-toast.down { border-left-color: var(--bear); }
 #syncBtn[data-s="ok"] { color: var(--bull); }
 #syncBtn[data-s="err"] { color: var(--bear); border-color: var(--bear); }
 #syncBtn[data-s="busy"] { color: var(--accent); }
@@ -338,6 +403,8 @@ select.num { width: auto; }
     <button class="btn" id="redoBtn" disabled title="Вернуть (Ctrl+Y или Ctrl+Shift+Z)" aria-label="Вернуть">↷</button>
     <button class="btn" id="toolsToggle" aria-pressed="true" title="Показать или скрыть инструменты рисования">✎ <span class="btn-t">Рисование</span></button>
     <button class="btn" id="setToggle" aria-pressed="false" title="Индикаторы и настройки">⚙ <span class="btn-t">Индикаторы</span></button>
+    <button class="btn" id="themeBtn" aria-pressed="false" title="Оформление: стандарт, серый, графит"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="vertical-align:-1px"><circle cx="6" cy="6" r="5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 1a5 5 0 0 1 0 10z" fill="currentColor"/></svg> <span class="btn-t">Оформление</span></button>
+    <button class="btn" id="simToggle" aria-pressed="false" title="Тренажёр: торговля на истории и на живом рынке без риска">▶ <span class="btn-t">Тренажёр</span></button>
     <button class="btn" id="syncBtn" aria-pressed="false" title="Аккаунт: рисунки и настройки на всех устройствах">☁ <span class="btn-t" id="syncBtnT">Аккаунт</span></button>
   </div>
 </header>
@@ -368,6 +435,23 @@ select.num { width: auto; }
 
 <div class="stage">
   <div class="plot">
+    <div class="settings theme-pop" id="themePop" hidden role="dialog" aria-label="Оформление">
+      <div class="set-head"><span>Оформление</span><button class="btn sm" id="themeClose" aria-label="Закрыть">✕</button></div>
+      <div class="theme-opts" id="themeSeg" role="group" aria-label="Оформление">
+        <button data-theme="std"><span class="th-prev th-std"><i></i><i></i><i></i><i></i></span>Стандарт<small>светлое или тёмное, как в системе</small></button>
+        <button data-theme="grey"><span class="th-prev th-grey"><i></i><i></i><i></i><i></i></span>Серый<small>серое полотно, зелёные и красные свечи</small></button>
+        <button data-theme="graphite"><span class="th-prev th-graphite"><i></i><i></i><i></i><i></i></span>Графит<small>тёмно-серое полотно, чёрно-белые свечи</small></button>
+      </div>
+    </div>
+    <div class="rp-bar" id="rpBar" hidden role="toolbar" aria-label="Повтор истории">
+      <button class="btn" id="rpPlay" title="Пуск / пауза (пробел)">▶</button>
+      <button class="btn" id="rpNext" title="Следующая свеча (→)">⏭</button>
+      <button class="btn" id="rpSpeed" title="Скорость: свечей в секунду. Нажмите, чтобы сменить">3×</button>
+      <span class="rp-date" id="rpDate"></span>
+      <button class="btn" id="rpTrade" title="Открыть панель сделок">Сделка</button>
+      <button class="btn" id="rpExit" title="Выйти из повтора к живому графику">✕<span class="rp-exit-t"> Выйти</span></button>
+    </div>
+    <div class="sim-toast" id="simToast" hidden role="status"></div>
     <div class="settings sync-pop" id="syncPop" hidden role="dialog" aria-label="Аккаунт">
       <div class="set-head"><span>Аккаунт</span><button class="btn sm" id="syncClose" aria-label="Закрыть">✕</button></div>
       <div id="syncOut">
@@ -396,14 +480,6 @@ select.num { width: auto; }
     </div>
     <div class="settings" id="settings" hidden role="dialog" aria-label="Индикаторы">
       <div class="set-head"><span>Индикаторы</span><button class="btn sm" id="setClose" aria-label="Закрыть настройки">✕</button></div>
-      <div class="group">
-        <span class="label">Оформление</span>
-        <div class="seg" id="themeSeg" role="group" aria-label="Оформление">
-          <button data-theme="std" title="Как сейчас: светлое или тёмное по системе">Стандарт</button>
-          <button data-theme="grey" title="Серое полотно, зелёные и красные свечи">Серый</button>
-          <button data-theme="graphite" title="Тёмно-серое полотно, чёрно-белые свечи">Графит</button>
-        </div>
-      </div>
       <div class="group">
         <span class="label">FVG</span>
         <label class="check"><input type="checkbox" id="fvgOn" checked> показать</label>
@@ -564,6 +640,69 @@ select.num { width: auto; }
     <div class="fr-list" id="frList"></div>
   </aside>
 
+  <aside class="fractal" id="sim" hidden aria-label="Тренажёр">
+    <div class="fr-pad fr-head">
+      <strong>Тренажёр</strong>
+      <button class="btn" id="simClose" aria-label="Закрыть тренажёр">Закрыть</button>
+    </div>
+    <div class="fr-pad" style="display:grid;gap:8px">
+      <div class="seg sim-tabs" id="simMode" role="group" aria-label="Режим">
+        <button data-m="replay">Повтор истории</button>
+        <button data-m="live">Бумажная торговля</button>
+      </div>
+      <p class="fr-note" id="simNote"></p>
+    </div>
+    <div class="sim-body">
+      <div class="fr-pad sim-acc" id="simAcc"></div>
+      <div class="fr-pad" id="simReplay" style="display:grid;gap:8px" hidden>
+        <div class="sim-row">
+          <button class="btn primary" id="rpPick">Выбрать начало на графике</button>
+          <button class="btn" id="rpRand" title="Случайный момент из загруженной истории: удобно тренироваться, не зная, что было дальше">Случайная точка</button>
+        </div>
+        <p class="fr-note">Чем дальше прокрутите график влево, тем больше истории доступно для выбора.</p>
+      </div>
+      <div class="fr-pad sim-form" id="simForm">
+        <div class="sim-row">
+          <div class="seg" id="simSide" role="group" aria-label="Направление">
+            <button data-s="1">Лонг</button>
+            <button data-s="-1">Шорт</button>
+          </div>
+          <div class="seg" id="simType" role="group" aria-label="Тип ордера">
+            <button data-t="market" title="Вход сразу по текущей цене">По рынку</button>
+            <button data-t="limit" title="Вход, когда цена дойдёт до указанной">Лимит</button>
+          </div>
+        </div>
+        <div class="sim-grid">
+          <label for="simEntry">Вход<input class="num" id="simEntry" inputmode="decimal" autocomplete="off"></label>
+          <label for="simStop">Стоп<input class="num" id="simStop" inputmode="decimal" autocomplete="off"></label>
+          <label for="simTake">Тейк<input class="num" id="simTake" inputmode="decimal" autocomplete="off" placeholder="нет"></label>
+          <label for="simRisk">Риск, %<input class="num" id="simRisk" inputmode="decimal" autocomplete="off"></label>
+          <label for="simLev">Плечо, x<input class="num" id="simLev" inputmode="decimal" autocomplete="off"></label>
+          <label class="check" style="text-transform:none;letter-spacing:0;align-self:end;padding-bottom:6px"><input type="checkbox" id="simFees"> комиссии</label>
+        </div>
+        <div class="sim-sum" id="simSum"></div>
+        <div class="sim-row">
+          <button class="btn" id="simPlace" disabled>Выберите лонг или шорт</button>
+          <button class="btn" id="simDraftOff" hidden>Убрать</button>
+        </div>
+        <p class="fr-note">Вход, стоп и тейк можно тянуть прямо на графике, в том числе у открытых сделок.</p>
+      </div>
+      <div class="fr-pad" style="display:grid;gap:6px">
+        <span class="label">Открытые сделки и ордера</span>
+        <div class="sim-list" id="simOpen"></div>
+      </div>
+      <div class="fr-pad" style="display:grid;gap:6px">
+        <span class="label">История</span>
+        <div class="sim-sum" id="simStats"></div>
+        <div class="sim-list" id="simHist"></div>
+      </div>
+      <div class="fr-pad sim-row">
+        <label class="check">Стартовый баланс, $ <input class="num" id="simStart" inputmode="decimal" style="width:90px"></label>
+        <button class="btn sm" id="simReset">Сбросить счёт</button>
+      </div>
+    </div>
+  </aside>
+
   <aside class="fractal" id="ai" hidden aria-label="Разбор участка Claude">
     <div class="fr-pad fr-head">
       <strong>Разбор участка</strong>
@@ -604,6 +743,8 @@ select.num { width: auto; }
 <script>
 (() => {
   // Binance USDT-M perpetual futures
+  // replay (trainer): all = the full candles, idx = the last one shown, clock = when that candle closed
+  const rp = { on: false, all: null, idx: 0, clock: 0, playing: false, speed: 3, timer: null, startT: 0 };
   const REST = 'https://fapi.binance.com/fapi/v1';
   // Kline streams moved to the /market entry point; the old /ws/ path no longer pushes klines
   const WS = 'wss://fstream.binance.com/market/ws/';
@@ -781,13 +922,22 @@ select.num { width: auto; }
     hideMsg();
     const sym = state.symbol;
     try {
+      // in replay the candles are fetched around the replay moment, and the ones after it are kept hidden
+      const rpEnd = rp.on ? Math.min(Date.now(), (rp.clock - TZ) * 1000 + 900 * TF_SEC[state.tf] * 1000) : 0;
       const [kl, t24] = await Promise.all([
-        getJson(`${REST}/klines?symbol=${sym}&interval=${state.tf}&limit=${PAGE}`),
-        getJson(`${REST}/ticker/24hr?symbol=${sym}`).catch(() => null),
+        getJson(`${REST}/klines?symbol=${sym}&interval=${state.tf}&limit=${PAGE}` + (rpEnd ? `&endTime=${rpEnd}` : '')),
+        rp.on ? null : getJson(`${REST}/ticker/24hr?symbol=${sym}`).catch(() => null),
       ]);
       if (id !== state.loadId) return;
       if (!kl.length) throw 400;
       state.bars = kl.map(toBar);
+      if (rp.on) {
+        rp.all = state.bars;
+        let i = 0;
+        while (i + 1 < rp.all.length && rp.all[i + 1].time + TF_SEC[state.tf] <= rp.clock) i++;
+        rp.idx = i;
+        state.bars = rp.all.slice(0, i + 1);
+      }
       state.times = state.bars.map(b => b.time);
       state.open24 = t24 ? +t24.openPrice : null;
       const last = state.bars[state.bars.length - 1];
@@ -814,8 +964,8 @@ select.num { width: auto; }
       computeVZ(true);
       updateQuote();
       legendIdx = null; renderLegend();
-      openWs(id);
-      startPoll(id);
+      if (rp.on) { setStatus('Повтор', ''); renderReplay(); renderSim(); }
+      else { openWs(id); startPoll(id); }
       if (volCfg.fp && fp.sym !== state.symbol) fpStart();
     } catch (e) {
       if (id !== state.loadId) return;
@@ -843,6 +993,7 @@ select.num { width: auto; }
       if (!older.length) { o.done = true; return; }
       const ts = chart.timeScale(), r = ts.getVisibleLogicalRange();
       state.bars = older.concat(state.bars);
+      if (rp.on) { rp.all = older.concat(rp.all); rp.idx += older.length; }
       state.times = state.bars.map(b => b.time);
       series.setData(state.bars);
       refreshVolume();
@@ -870,6 +1021,7 @@ select.num { width: auto; }
       state.lastWs = Date.now();
       setStatus('Live', 'live');
       applyBar(toBar([k.t, k.o, k.h, k.l, k.c, k.v, 0, 0, k.n, k.V]));
+      simTick(state.symbol, +k.c);
     };
     ws.onclose = () => {
       if (id !== state.loadId) return;
@@ -908,6 +1060,7 @@ select.num { width: auto; }
         const kl = await getJson(`${REST}/klines?symbol=${state.symbol}&interval=${state.tf}&limit=2`);
         if (id !== state.loadId || Date.now() - state.lastWs < 8000) return;
         kl.map(toBar).forEach(applyBar);
+        if (kl.length) simTick(state.symbol, +kl[kl.length - 1][4]);
         state.lastPoll = Date.now();
         setStatus('Обновление 4с', 'live');
       } catch { setStatus('Нет связи', 'err'); }
@@ -986,6 +1139,7 @@ select.num { width: auto; }
     return h ? `${p(h)}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}`;
   }
   function drawCountdown(paneW, w, paneH) {
+    if (rp.on) { if (cdShown) { cdShown = ''; $('cd').replaceChildren(); } return; }
     const last = state.bars[state.bars.length - 1];
     const txt = countdownText();
     if (txt !== cdShown) {
@@ -2420,7 +2574,7 @@ select.num { width: auto; }
     renderList();
   }
   function setPanel(open) {
-    if (open) closeAi();
+    if (open) { closeAi(); setSimPanel(false); }
     $('fr').hidden = !open;
     $('frToggle').setAttribute('aria-pressed', open);
     if (!open) clearFractal();
@@ -2543,6 +2697,7 @@ select.num { width: auto; }
     el.textContent = text;
   }
   function openAi(t1, t2) {
+    setSimPanel(false);
     setPanel(false);
     aiRange = { t1: Math.min(t1, t2), t2: Math.max(t1, t2) };
     const { i0, i1 } = aiIdx(aiRange);
@@ -2774,6 +2929,7 @@ select.num { width: auto; }
       return;
     }
     if (!pt) return;
+    if (state.tool === 'rpick') { setTool('cursor'); startReplayAt(pt.t); return; }
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     if (state.tool === 'ruler') {
       if (!state.ruler || state.ruler.b) {
@@ -2941,6 +3097,7 @@ select.num { width: auto; }
       if (volCfg.delta) drawCandleDeltas(priceH);
       if (volCfg.sp) drawSpikeLevels(paneW);
       drawUser(paneW);
+      drawSim(paneW);
       drawPreview();
       drawRuler();
       ctx.restore();
@@ -2952,6 +3109,7 @@ select.num { width: auto; }
       drawBandLabels(paneW, paneH);
       ctx.restore();
       drawLevelLabels(paneW, w);
+      drawSimTags(paneW, w);
       drawCountdown(paneW, w, paneH);
     }
     requestAnimationFrame(render);
@@ -3731,7 +3889,8 @@ select.num { width: auto; }
       short: 'Кликните цену входа в шорт',
       ruler: 'Кликните первую точку замера',
       ai: 'Кликните начало участка для разбора',
-      frsel: 'Кликните начало участка, для которого искать похожие'
+      frsel: 'Кликните начало участка, для которого искать похожие',
+      rpick: 'Кликните свечу, с которой начать повтор: всё правее скроется · Esc — отмена'
     }[tool] || '');
   }
   function setTf(tf) {
@@ -3916,7 +4075,7 @@ select.num { width: auto; }
     $('toolsToggle').setAttribute('aria-pressed', uiCfg.tools);
     $('setToggle').setAttribute('aria-pressed', !$('settings').hidden);
   }
-  function setSettings(open) { $('settings').hidden = !open; if (open) setSyncPop(false); applyUi(); }
+  function setSettings(open) { $('settings').hidden = !open; if (open) { setSyncPop(false); setThemePop(false); } applyUi(); }
   $('aiClose').addEventListener('click', closeAi);
   $('aiAsk').addEventListener('click', aiAsk);
   $('aiCopy').addEventListener('click', aiCopyText);
@@ -4016,17 +4175,627 @@ select.num { width: auto; }
     const ctrl = e.ctrlKey || e.metaKey;
     if (ctrl && e.code === 'KeyZ') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if (ctrl && e.code === 'KeyY') { e.preventDefault(); redo(); return; }
-    if (e.key === 'Escape') { setSettings(false); setSyncPop(false); setTool('cursor'); state.ruler = null; state.selected = null; updateSelUI(); return; }
+    if (rp.on && e.code === 'Space') { e.preventDefault(); rpToggle(); return; }
+    if (rp.on && e.code === 'ArrowRight' && !ctrl) { e.preventDefault(); rpPause(); rpStep(); return; }
+    if (e.key === 'Escape') { setSettings(false); setSyncPop(false); setThemePop(false); setTool('cursor'); state.ruler = null; state.selected = null; updateSelUI(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
     const map = { KeyH: 'h', KeyT: 'trend', KeyC: 'channel', KeyF: 'fib', KeyR: 'rect', KeyP: 'vprof', KeyL: 'long', KeyS: 'short', KeyM: 'ruler', KeyA: 'ai', KeyB: 'brush' };
     if (map[e.code] && !ctrl && !e.altKey) setTool(map[e.code]);
   });
 
+  // ---------- look menu ----------
+  function setThemePop(open) {
+    $('themePop').hidden = !open;
+    $('themeBtn').setAttribute('aria-pressed', open);
+    if (open) { $('settings').hidden = true; setSyncPop(false); applyUi(); }
+  }
+  $('themeBtn').addEventListener('click', () => setThemePop($('themePop').hidden));
+  $('themeClose').addEventListener('click', () => setThemePop(false));
+  for (const b of document.querySelectorAll('#themeSeg button')) b.addEventListener('click', () => setLook(b.dataset.theme));
+
+  // ---------- trainer: paper trading on the live market and on replayed history ----------
+  // Two separate accounts. «Повтор истории» hides the candles after a chosen moment and brings them back one by one;
+  // orders fill along each candle's path (open → low → high → close for a rising candle, open → high → low → close
+  // for a falling one). «Бумажная торговля» fills on live Binance prices; when the page was closed, or for another coin,
+  // the missed minutes are checked on 1-minute candles.
+  const FEE = { taker: 0.0005, maker: 0.0002 };
+  const newAcc = () => ({ start: 10000, balance: 10000, risk: 1, lev: 10, fees: true, trades: [], hist: [] });
+  const accs = {
+    live: Object.assign(newAcc(), store.get('smc.paper', {})),
+    replay: Object.assign(newAcc(), store.get('smc.replay', {})),
+  };
+  const liveChk = store.get('smc.paper.chk', {});   // coin → time (ms) up to which live prices were checked, on this device
+  const livePx = {};
+  const simUi = Object.assign({ mode: 'replay' }, store.get('smc.simui', {}));
+  let draft = null, draftSide = 0, draftKind = 'market', simDrag = null, chkSaved = 0;
+  const curAcc = () => rp.on ? accs.replay : accs.live;
+  const simUid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const nowT = () => Date.now() / 1000 + TZ;
+  function saveAcc(a) { store.set(a === accs.live ? 'smc.paper' : 'smc.replay', a); }
+  function simAdopt(v) {   // the live account arrived from another device
+    if (!v || typeof v !== 'object') return;
+    Object.assign(accs.live, newAcc(), v);
+    renderSim();
+  }
+  const usd = (v, sign) => (sign && v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
+  const qtyTxt = q => q.toLocaleString('ru-RU', { maximumFractionDigits: q >= 100 ? 1 : q >= 1 ? 3 : 5 });
+  const coin = sym => sym.replace(/USDT$/, '');
+  const rnd = p => +p.toFixed(precisionFor(p));
+  function curPx(sym = state.symbol) {
+    if (rp.on || sym === state.symbol) { const b = state.bars[state.bars.length - 1]; return b ? b.close : null; }
+    return livePx[sym] ?? null;
+  }
+  const curTime = () => rp.on ? state.bars[state.bars.length - 1].time : nowT();
+  function atr(n = 14) {
+    const b = state.bars, k = Math.min(n, b.length);
+    if (!k) return 0;
+    let s = 0; for (let i = b.length - k; i < b.length; i++) s += b[i].high - b[i].low;
+    return s / k;
+  }
+  function toast(text, cls) {
+    const t = $('simToast');
+    t.textContent = text; t.className = 'sim-toast ' + (cls || ''); t.hidden = false;
+    clearTimeout(toast.timer); toast.timer = setTimeout(() => { t.hidden = true; }, 4500);
+  }
+  const sideTxt = s => s > 0 ? 'Лонг' : 'Шорт';
+  const reasonTxt = { stop: 'стоп', take: 'тейк', manual: 'вручную', end: 'конец повтора' };
+
+  function fill(a, t, price, time, maker) {
+    price = rnd(price);
+    t.status = 'open'; t.entry = price; t.opened = time;
+    t.fees = a.fees ? price * t.qty * (maker ? FEE.maker : FEE.taker) : 0;
+  }
+  function closeTrade(a, t, price, time, reason) {
+    const maker = reason === 'take';
+    const gross = t.side * (price - t.entry) * t.qty;
+    const fee2 = a.fees ? price * t.qty * (maker ? FEE.maker : FEE.taker) : 0;
+    const pnl = gross - (t.fees || 0) - fee2;
+    a.balance += pnl;
+    a.trades = a.trades.filter(x => x !== t);
+    a.hist.unshift({ id: t.id, sym: t.sym, side: t.side, qty: t.qty, entry: t.entry, exit: price, stop: t.stop0 ?? t.stop, take: t.take,
+      opened: t.opened, closed: time, pnl, r: t.riskUsd ? pnl / t.riskUsd : 0, reason });
+    if (a.hist.length > 300) a.hist.length = 300;
+    toast(`${sideTxt(t.side)} ${coin(t.sym)} закрыт (${reasonTxt[reason]}): ${usd(pnl, true)}${t.riskUsd ? ' · ' + (pnl / t.riskUsd >= 0 ? '+' : '−') + Math.abs(pnl / t.riskUsd).toFixed(2) + 'R' : ''}`, pnl >= 0 ? 'up' : 'down');
+  }
+  // price moves from `from` to `to` in a straight line: fill orders it touches, then stops/takes in the order reached
+  function simSeg(a, sym, from, to, time) {
+    let changed = false;
+    for (const t of [...a.trades]) {
+      if (t.sym !== sym) continue;
+      let x = from;
+      if (t.status === 'order') {
+        if (t.entry < Math.min(from, to) || t.entry > Math.max(from, to)) continue;
+        fill(a, t, t.entry, time, true); x = t.entry; changed = true;
+        toast(`Лимит исполнен: ${sideTxt(t.side).toLowerCase()} ${coin(t.sym)} по ${fmt(t.entry, precisionFor(t.entry))}`, '');
+      }
+      const lo = Math.min(x, to), hi = Math.max(x, to), hits = [];
+      if (t.stop != null && t.stop >= lo && t.stop <= hi) hits.push(['stop', t.stop]);
+      if (t.take != null && t.take >= lo && t.take <= hi) hits.push(['take', t.take]);
+      if (!hits.length) continue;
+      hits.sort((p, q) => Math.abs(p[1] - x) - Math.abs(q[1] - x));
+      closeTrade(a, t, hits[0][1], time, hits[0][0]); changed = true;
+    }
+    return changed;
+  }
+  function candlePath(o, h, l, c) { return c >= o ? [o, l, h, c] : [o, h, l, c]; }
+  function simBar(a, sym, prevClose, bar) {
+    let changed = false, p0 = prevClose ?? bar.open;
+    for (const p of candlePath(bar.open, bar.high, bar.low, bar.close)) { if (simSeg(a, sym, p0, p, bar.time)) changed = true; p0 = p; }
+    return changed;
+  }
+  // live: every price update of the coin on screen
+  function simTick(sym, px) {
+    if (rp.on || !(px > 0)) return;
+    const prev = livePx[sym];
+    livePx[sym] = px;
+    liveChk[sym] = Date.now();
+    if (Date.now() - chkSaved > 10000) { chkSaved = Date.now(); store.set('smc.paper.chk', liveChk); }
+    const a = accs.live;
+    if (prev != null && a.trades.some(t => t.sym === sym) && simSeg(a, sym, prev, px, nowT())) { saveAcc(a); renderSim(); }
+  }
+  // live: minutes not seen tick by tick (page closed, phone asleep, another coin) are checked on 1-minute candles
+  let catchBusy = false;
+  async function simCatchUp(all) {
+    if (catchBusy) return;
+    const a = accs.live, syms = [...new Set(a.trades.map(t => t.sym))];
+    if (!syms.length) return;
+    catchBusy = true;
+    try {
+      for (const sym of syms) {
+        if (!all && !rp.on && sym === state.symbol && Date.now() - (state.lastWs || 0) < 8000) continue;
+        const placed = Math.min(...a.trades.filter(t => t.sym === sym).map(t => t.placedMs || Date.now()));
+        const from = Math.ceil(Math.max(liveChk[sym] || 0, placed) / 60000) * 60000;
+        if (Date.now() - from < 60000) continue;
+        const kl = await getJson(`${REST}/klines?symbol=${sym}&interval=1m&startTime=${from}&limit=1000`);
+        let prev = livePx[sym], changed = false;
+        for (const k of kl) {
+          if (k[6] > Date.now()) break;   // the minute still running
+          if (simBar(a, sym, prev, { time: k[0] / 1000 + TZ, open: +k[1], high: +k[2], low: +k[3], close: +k[4] })) changed = true;
+          prev = +k[4]; liveChk[sym] = k[6] + 1;
+        }
+        if (prev != null) livePx[sym] = prev;
+        if (changed) saveAcc(a);
+      }
+      store.set('smc.paper.chk', liveChk);
+      renderSim();
+    } catch { /* next time */ } finally { catchBusy = false; }
+  }
+  setInterval(() => { if (!document.hidden) simCatchUp(false); }, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) simCatchUp(true); });
+  setTimeout(() => simCatchUp(true), 2500);
+
+  // ---------- order ticket ----------
+  function makeDraft(side) {
+    const px = curPx();
+    if (!px) return;
+    const d = (atr() * 1.5) || px * 0.005;
+    draftSide = side;
+    draft = { id: 'draft', sym: state.symbol, side, kind: draftKind, entry: px, stop: rnd(px - side * d), take: rnd(px + side * 2 * d), status: 'draft' };
+    renderSim();
+  }
+  function draftCalc() {
+    const a = curAcc(), d = draft;
+    if (!d) return null;
+    if (d.kind === 'market') d.entry = curPx();
+    const out = { ok: false, msg: '' };
+    const dist = d.side * (d.entry - d.stop);
+    if (!(d.stop > 0) || !(dist > 0)) { out.msg = d.side > 0 ? 'Стоп для лонга должен быть ниже входа' : 'Стоп для шорта должен быть выше входа'; return out; }
+    if (d.take != null && !(d.side * (d.take - d.entry) > 0)) { out.msg = d.side > 0 ? 'Тейк для лонга должен быть выше входа' : 'Тейк для шорта должен быть ниже входа'; return out; }
+    out.riskUsd = a.balance * a.risk / 100;
+    out.qty = out.riskUsd / dist;
+    out.notional = out.qty * d.entry;
+    out.margin = out.notional / a.lev;
+    out.feeUsd = a.fees ? out.notional * ((d.kind === 'market' ? FEE.taker : FEE.maker) + FEE.taker) : 0;
+    out.profit = d.take != null ? d.side * (d.take - d.entry) * out.qty : null;
+    out.rr = d.take != null ? d.side * (d.take - d.entry) / dist : null;
+    if (out.margin > a.balance) { out.msg = `Не хватает маржи: нужно ${usd(out.margin)} при плече x${a.lev}. Увеличьте плечо или уменьшите риск.`; return out; }
+    out.ok = true;
+    return out;
+  }
+  function placeDraft() {
+    const a = curAcc(), d = draft, c = draftCalc();
+    if (!d || !c || !c.ok) return;
+    const time = curTime();
+    const t = { id: simUid(), sym: d.sym, side: d.side, kind: d.kind, entry: rnd(d.entry), stop: rnd(d.stop), take: d.take != null ? rnd(d.take) : null,
+      qty: c.qty, riskUsd: c.riskUsd, status: 'order', placed: time, placedMs: Date.now(), fees: 0 };
+    t.stop0 = t.stop;
+    a.trades.push(t);
+    if (!rp.on) liveChk[t.sym] = Math.max(liveChk[t.sym] || 0, Date.now());
+    if (d.kind === 'market') { fill(a, t, curPx(), time, false); toast(`${sideTxt(t.side)} ${coin(t.sym)} открыт по ${fmt(t.entry, precisionFor(t.entry))}`, t.side > 0 ? 'up' : 'down'); }
+    else toast(`Лимит выставлен: ${sideTxt(t.side).toLowerCase()} по ${fmt(t.entry, precisionFor(t.entry))}`);
+    draft = null; draftSide = 0;
+    saveAcc(a); renderSim();
+  }
+  function closeManual(id) {
+    const a = curAcc(), t = a.trades.find(x => x.id === id);
+    if (!t) return;
+    if (t.status === 'order') { a.trades = a.trades.filter(x => x !== t); toast('Ордер отменён'); }
+    else {
+      const px = curPx(t.sym);
+      if (px == null) { toast('Нет цены по ' + t.sym + ': откройте эту монету на графике'); return; }
+      closeTrade(a, t, px, t.sym === state.symbol ? curTime() : nowT(), 'manual');
+    }
+    saveAcc(a); renderSim();
+  }
+  // a stop or take dragged past the current price acts at once, like on an exchange
+  function checkNow(a, t) {
+    const px = curPx(t.sym);
+    if (px == null || t.status !== 'open') return;
+    if (t.stop != null && t.side * (px - t.stop) <= 0) closeTrade(a, t, px, curTime(), 'stop');
+    else if (t.take != null && t.side * (px - t.take) >= 0) closeTrade(a, t, px, curTime(), 'take');
+  }
+
+  // ---------- drawing the trades on the chart ----------
+  let simGeom = [];
+  function simShown() {
+    const out = [], a = curAcc();
+    for (const t of a.trades) if (t.sym === state.symbol) out.push(t);
+    if (draft && draft.sym === state.symbol && !$('sim').hidden) out.push(draft);
+    return out;
+  }
+  function tradeLabels(t, c) {
+    const prec = precisionFor(t.entry);
+    const pnlAt = p => t.side * (p - t.entry) * (t.qty || (c && c.qty) || 0);
+    const R = t.riskUsd || (c && c.riskUsd);
+    const rTxt = v => R ? ` · ${v >= 0 ? '+' : '−'}${Math.abs(v / R).toFixed(2)}R` : '';
+    let main;
+    if (t.status === 'open') {
+      const px = curPx(t.sym), u = pnlAt(px) - (t.fees || 0);
+      main = { text: `${sideTxt(t.side)} ${qtyTxt(t.qty)} · ${usd(u, true)}${rTxt(u)}`, color: u >= 0 ? css('--bull') : css('--bear') };
+    } else if (t.status === 'order') main = { text: `Лимит ${sideTxt(t.side).toLowerCase()} ${qtyTxt(t.qty)} · ${fmt(t.entry, prec)}`, color: css('--accent') };
+    else main = { text: c && c.qty ? `${sideTxt(t.side)} ${qtyTxt(c.qty)} · черновик` : `${sideTxt(t.side)} · черновик`, color: css('--accent') };
+    const st = t.stop != null ? { text: `Стоп ${usd(pnlAt(t.stop), true)}${rTxt(pnlAt(t.stop))}`, color: css('--bear') } : null;
+    const tk = t.take != null ? { text: `Тейк ${usd(pnlAt(t.take), true)}${rTxt(pnlAt(t.take))}`, color: css('--bull') } : null;
+    return { main, st, tk };
+  }
+  function tagBox(text, color, xRight, y) {
+    ctx.font = `600 11px ${css('--font-num')}`;
+    const w = ctx.measureText(text).width + 12, x = xRight - w;
+    ctx.fillStyle = color; ctx.globalAlpha = 0.92;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y - 9, w, 18, 4) : ctx.rect(x, y - 9, w, 18); ctx.fill();
+    ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.fillText(text, x + 6, y + 4);
+    return x;
+  }
+  function drawSim(paneW) {
+    simGeom = [];
+    const list = simShown();
+    const c = draft ? draftCalc() : null;
+    for (const t of list) {
+      const isDraft = t.status === 'draft';
+      const ye = yOf(t.entry), ys = t.stop != null ? yOf(t.stop) : null, yt = t.take != null ? yOf(t.take) : null;
+      if (ye == null) continue;
+      let x0 = t.status === 'open' ? xOfTime(t.opened) : t.status === 'order' ? xOfTime(t.placed) : null;
+      if (x0 == null) x0 = paneW * 0.55;
+      x0 = Math.max(0, Math.min(paneW - 40, x0));
+      // zones like a position tool: risk red, reward green
+      ctx.globalAlpha = isDraft ? 0.55 : 0.8;
+      if (ys != null) { ctx.fillStyle = css('--bear-zone'); ctx.fillRect(x0, Math.min(ye, ys), paneW - x0, Math.abs(ys - ye)); }
+      if (yt != null) { ctx.fillStyle = css('--bull-zone'); ctx.fillRect(x0, Math.min(ye, yt), paneW - x0, Math.abs(yt - ye)); }
+      ctx.globalAlpha = 1;
+      const L = tradeLabels(t, isDraft ? c : null);
+      const line = (y, color, dash, width) => {
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(paneW, y); ctx.stroke(); ctx.setLineDash([]);
+      };
+      const dash = isDraft || t.status === 'order' ? [6, 4] : [];
+      if (ys != null) { line(ys, L.st.color, [6, 4], 1.5); simGeom.push({ t, key: 'stop', y: ys }); }
+      if (yt != null) { line(yt, L.tk.color, [6, 4], 1.5); simGeom.push({ t, key: 'take', y: yt }); }
+      line(ye, L.main.color, dash, 1.5);
+      if (t.status !== 'open' && !(isDraft && t.kind === 'market')) simGeom.push({ t, key: 'entry', y: ye });
+      const xr = paneW - 6;
+      tagBox(L.main.text, L.main.color, xr, ye);
+      if (ys != null) tagBox(L.st.text, L.st.color, xr, ys);
+      if (yt != null) tagBox(L.tk.text, L.tk.color, xr, yt);
+    }
+    // finished trades on this coin: entry triangle, exit dot, dotted path
+    const hist = curAcc().hist;
+    let shown = 0;
+    for (const h of hist) {
+      if (h.sym !== state.symbol) continue;
+      if (++shown > 80) break;
+      const xa = xOfTime(h.opened), ya = yOf(h.entry), xb = xOfTime(h.closed), yb = yOf(h.exit);
+      if (xa == null || xb == null || ya == null || yb == null) continue;
+      const col = h.pnl >= 0 ? css('--bull') : css('--bear');
+      ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.setLineDash([2, 3]);
+      ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = h.side > 0 ? css('--bull') : css('--bear');
+      ctx.beginPath();
+      if (h.side > 0) { ctx.moveTo(xa, ya - 1); ctx.lineTo(xa - 5, ya + 8); ctx.lineTo(xa + 5, ya + 8); }
+      else { ctx.moveTo(xa, ya + 1); ctx.lineTo(xa - 5, ya - 8); ctx.lineTo(xa + 5, ya - 8); }
+      ctx.fill();
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(xb, yb, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.font = `600 10px ${css('--font-num')}`;
+      ctx.fillText(`${h.r >= 0 ? '+' : '−'}${Math.abs(h.r).toFixed(1)}R`, xb + 6, yb + 3.5);
+    }
+  }
+  function drawSimTags(paneW, w) {
+    ctx.font = `600 11px ${css('--font-num')}`;
+    for (const t of simShown()) {
+      const prec = precisionFor(t.entry);
+      for (const [k, col] of [['entry', css('--accent')], ['stop', css('--bear')], ['take', css('--bull')]]) {
+        if (t[k] == null) continue;
+        const y = yOf(t[k]); if (y == null) continue;
+        ctx.fillStyle = col; ctx.fillRect(paneW, y - 9, w - paneW, 18);
+        ctx.fillStyle = '#fff'; ctx.fillText(fmt(t[k], prec), paneW + 5, y + 4);
+      }
+    }
+  }
+
+  // ---------- dragging entry / stop / take on the chart ----------
+  function simHit(cx, cy) {
+    const r = chartEl.getBoundingClientRect(), x = cx - r.left, y = cy - r.top;
+    if (x < 0 || x > paneWidth() || y < 0 || y > r.height) return null;
+    let best = null;
+    for (const g of simGeom) { const d = Math.abs(g.y - y); if (d <= 8 && (!best || d < best.d)) best = { ...g, d }; }
+    return best;
+  }
+  function simMove(cy) {
+    if (!simDrag) return;
+    const r = chartEl.getBoundingClientRect(), p = series.coordinateToPrice(cy - r.top);
+    if (p == null || !(p > 0)) return;
+    const t = simDrag.t;
+    t[simDrag.key] = rnd(p);
+    if (t.status === 'draft' && simDrag.key === 'entry' && t.kind === 'market') { t.kind = draftKind = 'limit'; }
+    renderSim();
+  }
+  function simUp() {
+    if (!simDrag) return;
+    const t = simDrag.t, a = curAcc();
+    simDrag = null;
+    suppressClickUntil = Date.now() + 350;
+    chartEl.style.cursor = '';
+    if (t.status !== 'draft') {
+      if (t.status === 'order') {
+        // a pending order keeps its risk: the size follows the new entry and stop
+        const dist = t.side * (t.entry - t.stop);
+        if (dist > 0) t.qty = t.riskUsd / dist;
+      }
+      checkNow(a, t);
+      saveAcc(a);
+    }
+    renderSim();
+  }
+  window.addEventListener('pointerdown', e => {
+    if (e.button > 0 || state.tool !== 'cursor' || brush.on) return;
+    const h = simHit(e.clientX, e.clientY);
+    if (!h) return;
+    simDrag = h;
+    e.stopImmediatePropagation(); e.stopPropagation();
+    if (e.pointerType !== 'mouse') e.preventDefault();
+  }, true);
+  window.addEventListener('mousedown', e => { if (simDrag) { e.stopImmediatePropagation(); e.stopPropagation(); e.preventDefault(); } }, true);
+  window.addEventListener('touchstart', e => { if (simDrag) { e.stopImmediatePropagation(); e.stopPropagation(); if (e.cancelable) e.preventDefault(); } }, { capture: true, passive: false });
+  window.addEventListener('pointermove', e => {
+    if (simDrag) { simMove(e.clientY); return; }
+    if (e.pointerType === 'mouse' && state.tool === 'cursor' && !drag.on) {
+      const h = simHit(e.clientX, e.clientY);
+      if (h) chartEl.style.cursor = 'ns-resize'; else if (chartEl.style.cursor === 'ns-resize') chartEl.style.cursor = '';
+    }
+  });
+  window.addEventListener('touchmove', e => { if (simDrag) { if (e.cancelable) e.preventDefault(); const t = e.touches[0]; if (t) simMove(t.clientY); } }, { passive: false });
+  for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel']) window.addEventListener(ev, simUp);
+
+  // ---------- replay ----------
+  function rpRebuild() {
+    state.times = state.bars.map(b => b.time);
+    series.setData(state.bars);
+    setFuture();
+    refreshVolume();
+    computeFvg(); computeStructure();
+    computeSpikes(); state.spikesN = state.bars.length - 1;
+    refreshRsi(); computeVZ(true);
+    updateQuote(); legendIdx = null; renderLegend();
+  }
+  function startReplayAt(t) {
+    const all = rp.on ? rp.all : state.bars.slice();
+    let i = -1;
+    for (let k = 0; k < all.length; k++) { if (all[k].time <= t) i = k; else break; }
+    if (i < 30) { toast('Слишком близко к началу истории: выберите место правее или прокрутите график влево, чтобы подгрузить историю'); return; }
+    if (i >= all.length - 2) { toast('Это последние свечи: выберите место левее, чтобы было что проигрывать'); return; }
+    if (!rp.on) { closeWs(); state.open24 = null; }
+    rpPause();
+    rp.on = true; rp.all = all; rp.idx = i; rp.startT = all[i].time; rp.clock = all[i].time + TF_SEC[state.tf];
+    // a new replay starts clean: what was left from the previous one is closed
+    rpSettle();
+    state.bars = all.slice(0, i + 1);
+    rpRebuild();
+    chart.timeScale().setVisibleLogicalRange({ from: i - 150, to: i + 40 });
+    setStatus('Повтор', '');
+    simUi.mode = 'replay'; store.set('smc.simui', simUi);
+    draft = null; draftSide = 0;
+    renderReplay(); renderSim();
+  }
+  function rpRandom() {
+    const all = rp.on ? rp.all : state.bars;
+    if (all.length < 300) { toast('Мало истории: прокрутите график влево, чтобы подгрузить её'); return; }
+    const i = 150 + Math.floor(Math.random() * (all.length - 300));
+    startReplayAt(all[i].time);
+  }
+  function rpStep() {
+    if (!rp.on) return;
+    if (rp.idx >= rp.all.length - 1) { rpPause(); toast('Повтор дошёл до текущего момента'); renderReplay(); return; }
+    const prev = state.bars[state.bars.length - 1];
+    const bar = rp.all[++rp.idx];
+    rp.clock = bar.time + TF_SEC[state.tf];
+    applyBar(bar);
+    const a = accs.replay;
+    if (a.trades.some(t => t.sym === state.symbol) && simBar(a, state.symbol, prev ? prev.close : null, bar)) saveAcc(a);
+    renderReplay();
+    if (!$('sim').hidden) renderSim();
+  }
+  function rpPlay() {
+    if (!rp.on) return;
+    rpPause();
+    rp.playing = true;
+    rp.timer = setInterval(rpStep, 1000 / rp.speed);
+    renderReplay();
+  }
+  function rpPause() { clearInterval(rp.timer); rp.timer = null; rp.playing = false; if (rp.on) renderReplay(); }
+  function rpToggle() { rp.playing ? rpPause() : rpPlay(); }
+  // close what is still open in the replay account at the replay's last price
+  function rpSettle() {
+    const a = accs.replay;
+    if (!a.trades.length) return;
+    for (const t of [...a.trades]) {
+      if (t.status === 'order') { a.trades = a.trades.filter(x => x !== t); continue; }
+      const px = t.sym === state.symbol && state.bars.length ? state.bars[state.bars.length - 1].close : t.entry;
+      closeTrade(a, t, px, t.sym === state.symbol && state.bars.length ? state.bars[state.bars.length - 1].time : t.opened, 'end');
+    }
+    saveAcc(a);
+  }
+  function stopReplay() {
+    if (!rp.on) return;
+    rpPause();
+    rpSettle();
+    rp.on = false; rp.all = null;
+    draft = null; draftSide = 0;
+    $('rpBar').hidden = true;
+    renderSim();
+    load();
+  }
+  function renderReplay() {
+    $('rpBar').hidden = !rp.on;
+    if (!rp.on) return;
+    $('rpPlay').textContent = rp.playing ? '⏸' : '▶';
+    $('rpPlay').title = rp.playing ? 'Пауза (пробел)' : 'Пуск (пробел)';
+    $('rpSpeed').textContent = rp.speed + '×';
+    const last = state.bars[state.bars.length - 1];
+    $('rpDate').textContent = last ? new Date(last.time * 1000).toLocaleString('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'short', ...(TF_SEC[state.tf] < 86400 ? { hour: '2-digit', minute: '2-digit' } : { year: 'numeric' }) }) : '';
+    $('rpNext').disabled = rp.idx >= rp.all.length - 1;
+  }
+
+  // ---------- panel ----------
+  function setSimPanel(open) {
+    if (open) { setPanel(false); closeAi(); }
+    $('sim').hidden = !open;
+    $('simToggle').setAttribute('aria-pressed', open);
+    if (!open) { draft = null; draftSide = 0; }
+    else renderSim();
+  }
+  function renderSim() {
+    if ($('sim').hidden) return;
+    const mode = rp.on ? 'replay' : simUi.mode;
+    for (const b of $('simMode').children) b.setAttribute('aria-pressed', b.dataset.m === mode);
+    const a = mode === 'replay' ? accs.replay : accs.live;
+    $('simNote').textContent = mode === 'replay'
+      ? (rp.on ? `Повтор с ${fmtDate(rp.startT)}. Свечи идут кнопками внизу графика: ▶ пуск, ⏭ одна свеча. Отдельный счёт, на бумажную торговлю не влияет.`
+               : 'Тренировка на прошлом: выберите момент, свечи правее него скроются и будут появляться по одной. Торгуете, не зная, что будет дальше.')
+      : 'Сделки исполняются по живым котировкам Binance без реальных денег. Если закрыть страницу, стопы и тейки потом проверятся по минутным свечам.';
+    // account
+    let unreal = 0;
+    for (const t of a.trades) if (t.status === 'open') { const px = curPx(t.sym); if (px != null) unreal += t.side * (px - t.entry) * t.qty - (t.fees || 0); }
+    const eq = a.balance + unreal, tot = eq - a.start;
+    const acc = $('simAcc'); acc.replaceChildren();
+    const item = (label, val, cls) => { const s = document.createElement('span'); s.append(label + ' '); const b = document.createElement('b'); b.textContent = val; if (cls) b.className = cls; s.append(b); acc.append(s); };
+    item('Баланс', usd(a.balance));
+    item('С открытыми', usd(eq));
+    item('Итог', `${usd(tot, true)} (${tot >= 0 ? '+' : '−'}${Math.abs(tot / a.start * 100).toFixed(2)}%)`, tot > 0 ? 'up' : tot < 0 ? 'down' : '');
+    // replay start / order form
+    $('simReplay').hidden = !(mode === 'replay' && !rp.on);
+    const canTrade = mode === 'live' || rp.on;
+    $('simForm').hidden = !canTrade;
+    if (canTrade) renderSimForm(a);
+    // open trades
+    const open = $('simOpen'); open.replaceChildren();
+    if (!a.trades.length) { const p = document.createElement('div'); p.className = 'fr-empty'; p.textContent = 'Нет открытых сделок'; open.append(p); }
+    for (const t of a.trades) {
+      const row = document.createElement('div'); row.className = 'sim-item';
+      const info = document.createElement('div'); info.className = 't';
+      const head = document.createElement('div');
+      const b = document.createElement('b'); b.textContent = `${t.status === 'order' ? 'Лимит ' + sideTxt(t.side).toLowerCase() : sideTxt(t.side)} ${coin(t.sym)}`; b.className = t.side > 0 ? 'up' : 'down';
+      head.append(b, ` ${qtyTxt(t.qty)} по ${fmt(t.entry, precisionFor(t.entry))}`);
+      const sub = document.createElement('small');
+      const parts = [`стоп ${t.stop != null ? fmt(t.stop, precisionFor(t.stop)) : '—'}`, `тейк ${t.take != null ? fmt(t.take, precisionFor(t.take)) : '—'}`];
+      if (t.status === 'open') {
+        const px = curPx(t.sym);
+        if (px != null) { const u = t.side * (px - t.entry) * t.qty - (t.fees || 0); parts.unshift(`${usd(u, true)}${t.riskUsd ? ' · ' + (u >= 0 ? '+' : '−') + Math.abs(u / t.riskUsd).toFixed(2) + 'R' : ''}`); }
+        else parts.unshift('ждёт цену');
+      }
+      sub.textContent = parts.join(' · ');
+      info.append(head, sub);
+      const btn = document.createElement('button'); btn.className = 'btn sm';
+      btn.textContent = t.status === 'order' ? 'Отменить' : 'Закрыть';
+      btn.addEventListener('click', () => closeManual(t.id));
+      row.append(info, btn); open.append(row);
+    }
+    // stats + history
+    const H = a.hist, n = H.length;
+    const stats = $('simStats');
+    if (!n) stats.textContent = 'Пока нет закрытых сделок';
+    else {
+      const wins = H.filter(h => h.pnl > 0).length, sumR = H.reduce((s, h) => s + h.r, 0), sum = H.reduce((s, h) => s + h.pnl, 0);
+      const gp = H.filter(h => h.pnl > 0).reduce((s, h) => s + h.pnl, 0), gl = -H.filter(h => h.pnl < 0).reduce((s, h) => s + h.pnl, 0);
+      let bal = a.start, peak = a.start, dd = 0;
+      for (const h of [...H].reverse()) { bal += h.pnl; peak = Math.max(peak, bal); dd = Math.max(dd, (peak - bal) / peak); }
+      stats.replaceChildren();
+      const add = (label, v, cls) => { stats.append(label + ' '); const b = document.createElement('b'); b.textContent = v; if (cls) b.className = cls; stats.append(b, '  ·  '); };
+      add('Сделок', String(n));
+      add('прибыльных', Math.round(wins / n * 100) + '%');
+      add('итог', usd(sum, true), sum >= 0 ? 'up' : 'down');
+      add('средний', `${sumR / n >= 0 ? '+' : '−'}${Math.abs(sumR / n).toFixed(2)}R`);
+      add('профит-фактор', gl ? (gp / gl).toFixed(2) : '∞');
+      stats.append('макс. просадка '); const b = document.createElement('b'); b.textContent = '−' + (dd * 100).toFixed(1) + '%'; stats.append(b);
+    }
+    const hist = $('simHist'); hist.replaceChildren();
+    for (const h of H.slice(0, 50)) {
+      const row = document.createElement('div'); row.className = 'sim-item sim-hist-item'; row.title = 'Показать на графике';
+      const info = document.createElement('div'); info.className = 't';
+      const head = document.createElement('div');
+      const b = document.createElement('b'); b.textContent = `${sideTxt(h.side)} ${coin(h.sym)}`; b.className = h.side > 0 ? 'up' : 'down';
+      const res = document.createElement('b'); res.textContent = ` ${usd(h.pnl, true)} · ${h.r >= 0 ? '+' : '−'}${Math.abs(h.r).toFixed(2)}R`; res.className = h.pnl >= 0 ? 'up' : 'down';
+      head.append(b, res);
+      const sub = document.createElement('small');
+      sub.textContent = `${fmt(h.entry, precisionFor(h.entry))} → ${fmt(h.exit, precisionFor(h.exit))} · ${reasonTxt[h.reason] || h.reason} · ${fmtDate(h.closed)}`;
+      info.append(head, sub); row.append(info);
+      row.addEventListener('click', () => {
+        if (h.sym !== state.symbol) { toast(`Сделка по ${h.sym}: переключитесь на эту монету`); return; }
+        const la = timeToLogical(h.opened), lb = timeToLogical(h.closed);
+        if (la != null && lb != null) { const pad = Math.max(30, (lb - la) * 0.6); chart.timeScale().setVisibleLogicalRange({ from: la - pad, to: lb + pad }); }
+      });
+      hist.append(row);
+    }
+    if (document.activeElement !== $('simStart')) $('simStart').value = a.start;
+  }
+  function renderSimForm(a) {
+    for (const b of $('simSide').children) b.setAttribute('aria-pressed', +b.dataset.s === draftSide);
+    for (const b of $('simType').children) b.setAttribute('aria-pressed', b.dataset.t === draftKind);
+    const setv = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
+    const d = draft;
+    setv('simEntry', d ? (d.kind === 'market' ? 'по рынку' : d.entry) : '');
+    $('simEntry').disabled = !d || d.kind === 'market';
+    setv('simStop', d ? d.stop : '');
+    setv('simTake', d && d.take != null ? d.take : '');
+    $('simStop').disabled = $('simTake').disabled = !d;
+    setv('simRisk', a.risk); setv('simLev', a.lev);
+    $('simFees').checked = a.fees;
+    const c = draftCalc();
+    const sum = $('simSum'); sum.replaceChildren();
+    const btn = $('simPlace');
+    btn.className = 'btn' + (d ? (d.side > 0 ? ' go-long' : ' go-short') : '');
+    $('simDraftOff').hidden = !d;
+    if (!d) { btn.disabled = true; btn.textContent = 'Выберите лонг или шорт'; sum.textContent = `Риск на сделку ${a.risk}% = ${usd(a.balance * a.risk / 100)}. Размер позиции считается от стопа.`; return; }
+    btn.textContent = d.kind === 'market' ? `${d.side > 0 ? 'Купить' : 'Продать'} по рынку` : `Выставить лимит ${d.side > 0 ? 'на покупку' : 'на продажу'}`;
+    btn.disabled = !c || !c.ok;
+    const line = (parts) => { const div = document.createElement('div'); for (const [txt, bold, cls] of parts) { if (bold) { const b = document.createElement('b'); b.textContent = txt; if (cls) b.className = cls; div.append(b); } else div.append(txt); } sum.append(div); };
+    if (c && c.qty) {
+      line([['Объём ', 0], [`${qtyTxt(c.qty)} ${coin(d.sym)}`, 1], [' · ', 0], [usd(c.notional), 1], [' · маржа ', 0], [usd(c.margin), 1]]);
+      line([['Риск ', 0], [usd(-c.riskUsd, true), 1, 'down'], ...(c.profit != null ? [[' · цель ', 0], [usd(c.profit, true), 1, 'up'], [' · R:R ', 0], ['1:' + c.rr.toFixed(2), 1]] : [[' · без тейка', 0]]),
+        ...(c.feeUsd ? [[' · комиссии ≈', 0], [usd(c.feeUsd), 1]] : [])]);
+    }
+    if (c && c.msg) { const w = document.createElement('div'); w.className = 'warn'; w.textContent = c.msg; sum.append(w); }
+  }
+  // the ticket's inputs
+  for (const b of $('simSide').children) b.addEventListener('click', () => makeDraft(+b.dataset.s));
+  for (const b of $('simType').children) b.addEventListener('click', () => {
+    draftKind = b.dataset.t;
+    if (draft) { draft.kind = draftKind; if (draftKind === 'limit') draft.entry = rnd(curPx()); }
+    renderSim();
+  });
+  const numIn = el => { const v = parseFloat(String(el.value).replace(/\s/g, '').replace(',', '.')); return isFinite(v) ? v : null; };
+  $('simEntry').addEventListener('input', e => { const v = numIn(e.target); if (draft && v > 0) { draft.entry = v; renderSim(); } });
+  $('simStop').addEventListener('input', e => { const v = numIn(e.target); if (draft && v > 0) { draft.stop = v; renderSim(); } });
+  $('simTake').addEventListener('input', e => { if (!draft) return; const v = numIn(e.target); draft.take = v > 0 ? v : null; renderSim(); });
+  $('simRisk').addEventListener('input', e => { const v = numIn(e.target); if (v > 0 && v <= 100) { const a = curAcc(); a.risk = v; saveAcc(a); renderSim(); } });
+  $('simLev').addEventListener('input', e => { const v = numIn(e.target); if (v >= 1 && v <= 125) { const a = curAcc(); a.lev = v; saveAcc(a); renderSim(); } });
+  $('simFees').addEventListener('change', e => { const a = curAcc(); a.fees = e.target.checked; saveAcc(a); renderSim(); });
+  $('simPlace').addEventListener('click', placeDraft);
+  $('simDraftOff').addEventListener('click', () => { draft = null; draftSide = 0; renderSim(); });
+  let resetArm = 0;
+  $('simReset').addEventListener('click', () => {
+    const btn = $('simReset');
+    if (Date.now() - resetArm > 3000) { resetArm = Date.now(); btn.textContent = 'Точно сбросить?'; setTimeout(() => { btn.textContent = 'Сбросить счёт'; }, 3000); return; }
+    resetArm = 0; btn.textContent = 'Сбросить счёт';
+    const mode = rp.on ? 'replay' : simUi.mode, a = mode === 'replay' ? accs.replay : accs.live;
+    const st = numIn($('simStart'));
+    Object.assign(a, newAcc(), { start: st > 0 ? st : a.start, balance: st > 0 ? st : a.start, risk: a.risk, lev: a.lev, fees: a.fees });
+    saveAcc(a); draft = null; draftSide = 0; renderSim();
+    toast('Счёт сброшен: ' + usd(a.balance));
+  });
+  for (const b of $('simMode').children) b.addEventListener('click', () => {
+    const m = b.dataset.m;
+    if (m === 'live' && rp.on) stopReplay();
+    simUi.mode = m; store.set('smc.simui', simUi);
+    draft = null; draftSide = 0;
+    renderSim();
+  });
+  $('simToggle').addEventListener('click', () => setSimPanel($('sim').hidden));
+  $('simClose').addEventListener('click', () => setSimPanel(false));
+  $('rpPick').addEventListener('click', () => setTool('rpick'));
+  $('rpRand').addEventListener('click', rpRandom);
+  $('rpPlay').addEventListener('click', rpToggle);
+  $('rpNext').addEventListener('click', () => { rpPause(); rpStep(); });
+  const SPEEDS = [1, 3, 10, 30];
+  $('rpSpeed').addEventListener('click', () => { rp.speed = SPEEDS[(SPEEDS.indexOf(rp.speed) + 1) % SPEEDS.length]; if (rp.playing) rpPlay(); else renderReplay(); });
+  $('rpExit').addEventListener('click', stopReplay);
+  $('rpTrade').addEventListener('click', () => setSimPanel(true));
+  // live P&L in the panel
+  setInterval(() => { if (!$('sim').hidden && !simDrag) renderSim(); }, 1000);
+
   // ---------- account: drawings and settings synced through a secret gist in the user's GitHub ----------
   // Synced: drawings of every symbol, indicator settings, drawing style, calculator, footprint steps.
   // Kept per device: symbol and timeframe on screen, panel layout, the Claude API key.
   const SYNC_FILE = 'smc-chart-sync.json';
-  const SYNC_KEYS = ['smc.theme', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc'];
+  const SYNC_KEYS = ['smc.paper', 'smc.theme', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc'];
   const isSyncKey = k => SYNC_KEYS.includes(k) || k.startsWith('smc.draw.') || k.startsWith('smc.fpq.');
   const sync = Object.assign({ token: '', login: '', gist: '', rev: 0, dirty: false, at: 0 }, store.get('smc.sync', {}));
   const saveSync = () => { try { localStorage.setItem('smc.sync', JSON.stringify(sync)); } catch {} };
@@ -4051,7 +4820,7 @@ select.num { width: auto; }
   function setSyncPop(open) {
     $('syncPop').hidden = !open;
     $('syncBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; applyUi(); renderSyncPop(); }
+    if (open) { $('settings').hidden = true; setThemePop(false); applyUi(); renderSyncPop(); }
   }
 
   async function gh(path, opts = {}) {
@@ -4108,6 +4877,7 @@ select.num { width: auto; }
       let cur = null; try { cur = localStorage.getItem(k); } catch {}
       if (cur === nv) continue;
       try { localStorage.setItem(k, nv); } catch {}
+      if (k === 'smc.paper') { simAdopt(v); continue; }
       if (k === 'smc.draw.' + state.symbol) {
         state.drawings = Array.isArray(v) ? v : [];
         if (!state.drawings.some(d => d.id === state.selected)) state.selected = null;
