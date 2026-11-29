@@ -55,7 +55,7 @@
   --bull-zone: rgba(8, 153, 129, 0.36); --bear-zone: rgba(242, 54, 69, 0.32);
   --draw: #a35f00;
   --candle-up: #089981; --candle-down: #f23645; --border-up: #000000; --border-down: #000000;
-  --wick-up: #000000; --wick-down: #000000; --price-line: #000000;
+  --wick-up: #000000; --wick-down: #000000; --price-line: #000000; --fvg-text: #000000;
   color-scheme: light;
 }
 /* «Графит»: darker grey canvas, black-and-white candles */
@@ -66,7 +66,7 @@
   --bull-zone: rgba(8, 153, 129, 0.36); --bear-zone: rgba(242, 54, 69, 0.32);
   --draw: #7a4700;
   --candle-up: #dbdbdb; --candle-down: #000000; --border-up: #000000; --border-down: #000000;
-  --wick-up: #000000; --wick-down: #000000; --price-line: #000000;
+  --wick-up: #000000; --wick-down: #000000; --price-line: #000000; --fvg-text: #000000;
   color-scheme: light;
 }
 
@@ -491,6 +491,8 @@ select.num { width: auto; }
         <label class="check"><input type="checkbox" id="fvgOn" checked> показать</label>
         <label class="check"><input type="checkbox" id="fvgFilled"> закрытые</label>
         <label class="check" title="Минимальный размер гэпа в % от цены">мин % <input class="num" id="fvgMin" type="number" min="0" step="0.01" value="0.05"></label>
+        <label class="check" title="Подпись в зоне: объём трёх свечей, которые создали гэп, и во сколько раз он больше обычного"><input type="checkbox" id="fvgVol"> объём</label>
+        <label class="check" title="Насыщенность заливки FVG">заливка <input type="range" id="fvgAlpha" min="10" max="100" step="5" style="width:90px"></label>
         <span class="count" id="fvgCount"></span>
       </div>
       <div class="group">
@@ -792,7 +794,7 @@ select.num { width: auto; }
   const calcCfg = store.get('smc.calc', { dep: 1000, risk: 1, lev: 10 });
   const isPos = d => d && (d.type === 'long' || d.type === 'short');
   const baseAsset = () => state.symbol.replace(/(USDT|USDC|BUSD)$/, '') || state.symbol;
-  const fvgCfg = store.get('smc.fvg', { on: true, filled: false, min: 0.05 });
+  const fvgCfg = Object.assign({ on: true, filled: false, min: 0.05, vol: true, alpha: 1 }, store.get('smc.fvg', {}));
   const frCfg = Object.assign({ N: 120, H: 60, scale: 'fit' }, store.get('smc.fr', {}));
   const msCfg = store.get('smc.ms', { on: true, len: 10 });
   const fr = { results: [], sel: -1, cur: null, busy: false, runId: 0 };
@@ -1131,6 +1133,12 @@ select.num { width: auto; }
       if ((z.top - z.bot) / b[i - 1].close * 100 < minPct) continue;
       z.start = i - 1;
       z.end = null;
+      // volume of the three candles that made the gap, and how it compares with the usual three candles before it
+      z.vol = a.v + b[i - 1].v + c.v;
+      const k0 = Math.max(0, i - 22);
+      let sv = 0, nv = 0;
+      for (let k = k0; k < i - 2; k++) { sv += b[k].v; nv++; }
+      z.volX = nv ? z.vol / (sv / nv * 3) : null;
       for (let j = i + 1; j < b.length; j++) {
         if (z.dir === 1 ? b[j].low <= z.bot : b[j].high >= z.top) { z.end = j; break; }
       }
@@ -3164,20 +3172,23 @@ select.num { width: auto; }
       const x2 = z.end != null ? ts.logicalToCoordinate(z.end) : paneW;
       const yt = yOf(z.top), yb = yOf(z.bot);
       if (x1 == null || x2 == null || yt == null || yb == null) continue;
-      const faded = z.end != null;
-      ctx.globalAlpha = faded ? 0.45 : 1;
+      const faded = z.end != null, A = Math.max(0.1, Math.min(1, fvgCfg.alpha ?? 1));
+      ctx.globalAlpha = (faded ? 0.45 : 1) * A;
       ctx.fillStyle = z.dir === 1 ? bullFill : bearFill;
       ctx.fillRect(x1, yt, x2 - x1, yb - yt);
       const ym = (yt + yb) / 2;
+      // only the traded volume, in the middle of the zone's height: «Vol 20.6K  2.4x»; the 0.5 line starts after it
+      const lab = fvgCfg.vol && z.vol && x2 - x1 > 90 && Math.abs(yb - yt) > 10 ? `Vol ${fmtVol(z.vol)}${z.volX ? '  ' + z.volX.toFixed(1) + 'x' : ''}` : '';
+      const lx = lab ? x1 + 6 + ctx.measureText(lab).width + 6 : x1;
       ctx.strokeStyle = z.dir === 1 ? bull : bear;
-      ctx.globalAlpha = faded ? 0.3 : 0.6;
+      ctx.globalAlpha = (faded ? 0.3 : 0.6) * Math.max(0.4, A);
       ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x1, ym); ctx.lineTo(x2, ym); ctx.stroke();
+      if (x2 > lx) { ctx.beginPath(); ctx.moveTo(lx, ym); ctx.lineTo(x2, ym); ctx.stroke(); }
       ctx.setLineDash([]);
-      if (x2 - x1 > 40 && Math.abs(yb - yt) > 11) {
-        ctx.globalAlpha = faded ? 0.5 : 0.9;
-        ctx.fillStyle = z.dir === 1 ? bull : bear;
-        ctx.fillText(z.dir === 1 ? 'FVG ▲' : 'FVG ▼', x1 + 4, Math.min(yt, yb) + 11);
+      if (lab) {
+        ctx.globalAlpha = faded ? 0.55 : 0.95;
+        ctx.fillStyle = css('--fvg-text') || (z.dir === 1 ? bull : bear);
+        ctx.fillText(lab, x1 + 6, ym + 3.5);
       }
       ctx.globalAlpha = 1;
     }
@@ -4192,6 +4203,9 @@ select.num { width: auto; }
     msCfg.len = v; store.set('smc.ms', msCfg); computeStructure();
   });
   $('fvgOn').checked = fvgCfg.on; $('fvgFilled').checked = fvgCfg.filled; $('fvgMin').value = fvgCfg.min;
+  $('fvgVol').checked = fvgCfg.vol; $('fvgAlpha').value = Math.round((fvgCfg.alpha ?? 1) * 100);
+  $('fvgVol').addEventListener('change', e => { fvgCfg.vol = e.target.checked; store.set('smc.fvg', fvgCfg); });
+  $('fvgAlpha').addEventListener('input', e => { fvgCfg.alpha = +e.target.value / 100; store.set('smc.fvg', fvgCfg); });
   $('fvgOn').addEventListener('change', e => { fvgCfg.on = e.target.checked; store.set('smc.fvg', fvgCfg); });
   $('fvgFilled').addEventListener('change', e => { fvgCfg.filled = e.target.checked; store.set('smc.fvg', fvgCfg); });
   $('fvgMin').addEventListener('input', e => { fvgCfg.min = Math.max(0, +e.target.value || 0); store.set('smc.fvg', fvgCfg); computeFvg(); });
