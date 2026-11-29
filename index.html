@@ -328,6 +328,8 @@ select.num { width: auto; }
   #rpTrade, .rp-exit-t { display: none; }
 }
 .rp-bar #rpSpeed { min-width: 44px; }
+.rp-step { font: 600 12px var(--font-ui); color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 7px; padding: 5px 6px; cursor: pointer; }
+#rpMarks[aria-pressed="false"] { opacity: .55; text-decoration: line-through; }
 .rp-bar .rp-date { font: 600 12px var(--font-num); color: var(--fg); padding-inline: 4px; white-space: nowrap; }
 .sim-toast {
   position: absolute; z-index: 7; top: 40px; left: 0; right: 0; margin-inline: auto; width: max-content; max-width: calc(100% - 24px);
@@ -446,7 +448,9 @@ select.num { width: auto; }
     <div class="rp-bar" id="rpBar" hidden role="toolbar" aria-label="Повтор истории">
       <button class="btn" id="rpPlay" title="Пуск / пауза (пробел)">▶</button>
       <button class="btn" id="rpNext" title="Следующая свеча (→)">⏭</button>
-      <button class="btn" id="rpSpeed" title="Скорость: свечей в секунду. Нажмите, чтобы сменить">3×</button>
+      <button class="btn" id="rpSpeed" title="Скорость: шагов в секунду. Нажмите, чтобы сменить">3×</button>
+      <select class="rp-step" id="rpStepTf" title="Шаг повтора: целая свеча или младший таймфрейм, из которого свеча складывается на глазах" aria-label="Шаг повтора"></select>
+      <button class="btn" id="rpMarks" aria-pressed="true" title="Показать или скрыть отметки Buy / Sell на графике">B/S</button>
       <span class="rp-date" id="rpDate"></span>
       <button class="btn" id="rpTrade" title="Открыть панель сделок">Сделка</button>
       <button class="btn" id="rpExit" title="Выйти из повтора к живому графику">✕<span class="rp-exit-t"> Выйти</span></button>
@@ -692,7 +696,8 @@ select.num { width: auto; }
         <div class="sim-list" id="simOpen"></div>
       </div>
       <div class="fr-pad" style="display:grid;gap:6px">
-        <span class="label">История</span>
+        <div class="sim-row" style="justify-content:space-between"><span class="label">История</span>
+          <label class="check"><input type="checkbox" id="simMarks"> Buy / Sell на графике</label></div>
         <div class="sim-sum" id="simStats"></div>
         <div class="sim-list" id="simHist"></div>
       </div>
@@ -744,7 +749,8 @@ select.num { width: auto; }
 (() => {
   // Binance USDT-M perpetual futures
   // replay (trainer): all = the full candles, idx = the last one shown, clock = when that candle closed
-  const rp = { on: false, all: null, idx: 0, clock: 0, playing: false, speed: 3, timer: null, startT: 0 };
+  const rp = { on: false, all: null, idx: 0, clock: 0, playing: false, speed: 3, timer: null, startT: 0,
+    stepTf: '', sub: null, partial: false };   // stepTf: lower timeframe the replay advances by; sub: its candles
   const REST = 'https://fapi.binance.com/fapi/v1';
   // Kline streams moved to the /market entry point; the old /ws/ path no longer pushes klines
   const WS = 'wss://fstream.binance.com/market/ws/';
@@ -964,7 +970,11 @@ select.num { width: auto; }
       computeVZ(true);
       updateQuote();
       legendIdx = null; renderLegend();
-      if (rp.on) { setStatus('Повтор', ''); renderReplay(); renderSim(); }
+      if (rp.on) {
+        rp.partial = false;
+        if (rp.stepTf && TF_SEC[rp.stepTf] < TF_SEC[state.tf]) rpSubInit(rp.clock); else rp.sub = null;
+        setStatus('Повтор', ''); renderReplay(); renderSim();
+      }
       else { openWs(id); startPoll(id); }
       if (volCfg.fp && fp.sym !== state.symbol) fpStart();
     } catch (e) {
@@ -4206,7 +4216,8 @@ select.num { width: auto; }
   };
   const liveChk = store.get('smc.paper.chk', {});   // coin → time (ms) up to which live prices were checked, on this device
   const livePx = {};
-  const simUi = Object.assign({ mode: 'replay' }, store.get('smc.simui', {}));
+  const simUi = Object.assign({ mode: 'replay', marks: true, stepTf: '' }, store.get('smc.simui', {}));
+  rp.stepTf = simUi.stepTf || '';
   let draft = null, draftSide = 0, draftKind = 'market', simDrag = null, chkSaved = 0;
   const curAcc = () => rp.on ? accs.replay : accs.live;
   const simUid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -4480,6 +4491,7 @@ select.num { width: auto; }
         ctx.fillText(sub, x - bw / 2 + 5 + w1 + 5, by + 11);
       }
     };
+    if (!simUi.marks) return;
     for (const t of curAcc().trades) if (t.sym === state.symbol && t.status === 'open') exec(t.opened, t.entry, t.side > 0, t.side > 0 ? 'Buy' : 'Sell');
     let shown = 0;
     for (const h of curAcc().hist) {
@@ -4582,12 +4594,14 @@ select.num { width: auto; }
     if (!rp.on) { closeWs(); state.open24 = null; }
     rpPause();
     rp.on = true; rp.all = all; rp.idx = i; rp.startT = all[i].time; rp.clock = all[i].time + TF_SEC[state.tf];
+    rp.partial = false; rp.sub = null;
     // a new replay starts clean: what was left from the previous one is closed
     rpSettle();
     state.bars = all.slice(0, i + 1);
     rpRebuild();
     chart.timeScale().setVisibleLogicalRange({ from: i - 150, to: i + 40 });
     setStatus('Повтор', '');
+    if (rp.stepTf && TF_SEC[rp.stepTf] < TF_SEC[state.tf]) rpSubInit(0);
     simUi.mode = 'replay'; store.set('smc.simui', simUi);
     draft = null; draftSide = 0;
     renderReplay(); renderSim();
@@ -4598,8 +4612,87 @@ select.num { width: auto; }
     const i = 150 + Math.floor(Math.random() * (all.length - 300));
     startReplayAt(all[i].time);
   }
+  // ---- stepping by a lower timeframe: the chart's candle is built from 15m / 5m / 1m candles as they come
+  async function rpSubMore() {
+    const sub = rp.sub;
+    if (!sub || sub.loading || sub.done) return;
+    sub.loading = true;
+    const id = state.loadId;
+    try {
+      const kl = await getJson(`${REST}/klines?symbol=${state.symbol}&interval=${sub.tf}&startTime=${(sub.next - TZ) * 1000}&limit=1500`);
+      if (sub !== rp.sub || id !== state.loadId) return;
+      const add = kl.filter(k => k[6] < Date.now()).map(toBar).filter(b => b.time >= sub.next);
+      if (!add.length) sub.done = true;
+      else { sub.bars.push(...add); sub.next = add[add.length - 1].time + TF_SEC[sub.tf]; }
+      if (sub.pos > 3000) { sub.bars.splice(0, sub.pos); sub.pos = 0; }
+    } catch { /* retried on the next step */ } finally { sub.loading = false; }
+  }
+  // fresh start of lower-timeframe steps from the last completed candle; `upTo` replays quietly up to that moment
+  async function rpSubInit(upTo) {
+    if (!rp.on || !rp.stepTf) { rp.sub = null; return; }
+    if (rp.partial) { state.bars.pop(); rp.partial = false; rpRebuild(); }
+    const last = state.bars[state.bars.length - 1];
+    while (rp.idx > 0 && rp.all[rp.idx].time > last.time) rp.idx--;
+    rp.clock = last.time + TF_SEC[state.tf];
+    rp.sub = { tf: rp.stepTf, bars: [], pos: 0, next: rp.clock, loading: false, done: false };
+    await rpSubMore();
+    if (upTo) while (rp.sub && rp.clock < upTo && rp.sub.pos < rp.sub.bars.length) rpSubApply(rp.sub.bars[rp.sub.pos++], false);
+    renderReplay();
+  }
+  function rpSubApply(sb, trade) {
+    const T = TF_SEC[state.tf], S = TF_SEC[rp.sub.tf];
+    const bucket = Math.floor((sb.time - TZ) / T) * T + TZ;
+    const last = state.bars[state.bars.length - 1];
+    const prevClose = last ? last.close : null;
+    let bar;
+    if (rp.partial && last && last.time === bucket) {
+      bar = { ...last, high: Math.max(last.high, sb.high), low: Math.min(last.low, sb.low), close: sb.close, v: last.v + sb.v, n: last.n + sb.n, tb: last.tb + sb.tb };
+    } else {
+      bar = { ...sb, time: bucket };
+      while (rp.idx + 1 < rp.all.length && rp.all[rp.idx + 1].time <= bucket) rp.idx++;
+    }
+    rp.partial = sb.time + S < bucket + T;
+    rp.clock = sb.time + S;
+    applyBar(bar);
+    if (trade) {
+      const a = accs.replay;
+      if (a.trades.some(t => t.sym === state.symbol) && simBar(a, state.symbol, prevClose, sb)) saveAcc(a);
+    }
+  }
+  function rpSubStep() {
+    const sub = rp.sub;
+    if (sub.pos > sub.bars.length - 200) rpSubMore();
+    const sb = sub.bars[sub.pos];
+    if (!sb) {
+      if (sub.done) { rpPause(); toast('Повтор дошёл до текущего момента'); }
+      return;
+    }
+    sub.pos++;
+    rpSubApply(sb, true);
+    renderReplay();
+    if (!$('sim').hidden) renderSim();
+  }
+  // switching back to whole candles: finish the candle being built
+  function rpSubFinish() {
+    const sub = rp.sub;
+    if (sub && rp.partial) {
+      const bucket = state.bars[state.bars.length - 1].time;
+      while (rp.partial && sub.pos < sub.bars.length && sub.bars[sub.pos].time < bucket + TF_SEC[state.tf]) rpSubApply(sub.bars[sub.pos++], true);
+      if (rp.partial && rp.all[rp.idx] && rp.all[rp.idx].time === bucket) { applyBar(rp.all[rp.idx]); rp.partial = false; rp.clock = bucket + TF_SEC[state.tf]; }
+    }
+    rp.sub = null;
+  }
+  function setStepTf(tf) {
+    rpPause();
+    rp.stepTf = tf; simUi.stepTf = tf; store.set('smc.simui', simUi);
+    if (!rp.on) { renderReplay(); return; }
+    if (tf && TF_SEC[tf] < TF_SEC[state.tf]) rpSubInit(rp.clock);
+    else { rpSubFinish(); renderReplay(); }
+  }
+
   function rpStep() {
     if (!rp.on) return;
+    if (rp.sub) return rpSubStep();
     if (rp.idx >= rp.all.length - 1) { rpPause(); toast('Повтор дошёл до текущего момента'); renderReplay(); return; }
     const prev = state.bars[state.bars.length - 1];
     const bar = rp.all[++rp.idx];
@@ -4634,7 +4727,7 @@ select.num { width: auto; }
     if (!rp.on) return;
     rpPause();
     rpSettle();
-    rp.on = false; rp.all = null;
+    rp.on = false; rp.all = null; rp.sub = null; rp.partial = false;
     draft = null; draftSide = 0;
     $('rpBar').hidden = true;
     renderSim();
@@ -4646,9 +4739,20 @@ select.num { width: auto; }
     $('rpPlay').textContent = rp.playing ? '⏸' : '▶';
     $('rpPlay').title = rp.playing ? 'Пауза (пробел)' : 'Пуск (пробел)';
     $('rpSpeed').textContent = rp.speed + '×';
+    const sel = $('rpStepTf'), lower = Object.keys(TF_SEC).filter(tf => TF_SEC[tf] < TF_SEC[state.tf]);
+    const opts = [['', 'шаг: свеча ' + state.tf.toUpperCase()], ...lower.map(tf => [tf, 'шаг: ' + tf])];
+    const sig = opts.map(o => o[0]).join(',');
+    if (sel.dataset.sig !== sig) {
+      sel.replaceChildren(...opts.map(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; }));
+      sel.dataset.sig = sig;
+    }
+    sel.value = rp.sub ? rp.sub.tf : '';
+    $('rpMarks').setAttribute('aria-pressed', simUi.marks);
     const last = state.bars[state.bars.length - 1];
-    $('rpDate').textContent = last ? new Date(last.time * 1000).toLocaleString('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'short', ...(TF_SEC[state.tf] < 86400 ? { hour: '2-digit', minute: '2-digit' } : { year: 'numeric' }) }) : '';
-    $('rpNext').disabled = rp.idx >= rp.all.length - 1;
+    const shownT = rp.sub && rp.clock ? rp.clock - TF_SEC[rp.sub.tf] : last && last.time;
+    $('rpDate').textContent = last ? new Date(shownT * 1000).toLocaleString('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'short', ...(TF_SEC[state.tf] < 86400 ? { hour: '2-digit', minute: '2-digit' } : { year: 'numeric' }) }) : '';
+    $('rpNext').disabled = !rp.sub && rp.idx >= rp.all.length - 1;
+    $('rpNext').title = rp.sub ? `Следующая свеча ${rp.sub.tf} (→)` : 'Следующая свеча (→)';
   }
 
   // ---------- panel ----------
@@ -4665,7 +4769,7 @@ select.num { width: auto; }
     for (const b of $('simMode').children) b.setAttribute('aria-pressed', b.dataset.m === mode);
     const a = mode === 'replay' ? accs.replay : accs.live;
     $('simNote').textContent = mode === 'replay'
-      ? (rp.on ? `Повтор с ${fmtDate(rp.startT)}. Свечи идут кнопками внизу графика: ▶ пуск, ⏭ одна свеча. Отдельный счёт, на бумажную торговлю не влияет.`
+      ? (rp.on ? `Повтор с ${fmtDate(rp.startT)}. Управление внизу графика: ▶ пуск, ⏭ один шаг, «шаг» — целая свеча или младший таймфрейм (свеча складывается из 15m, 5m, 1m), B/S — показать или скрыть входы и выходы. Отдельный счёт, на бумажную торговлю не влияет.`
                : 'Тренировка на прошлом: выберите момент, свечи правее него скроются и будут появляться по одной. Торгуете, не зная, что будет дальше.')
       : 'Сделки исполняются по живым котировкам Binance без реальных денег. Если закрыть страницу, стопы и тейки потом проверятся по минутным свечам.';
     // account
@@ -4814,6 +4918,11 @@ select.num { width: auto; }
   const SPEEDS = [1, 3, 10, 30];
   $('rpSpeed').addEventListener('click', () => { rp.speed = SPEEDS[(SPEEDS.indexOf(rp.speed) + 1) % SPEEDS.length]; if (rp.playing) rpPlay(); else renderReplay(); });
   $('rpExit').addEventListener('click', stopReplay);
+  $('rpStepTf').addEventListener('change', e => setStepTf(e.target.value));
+  const setMarks = on => { simUi.marks = on; store.set('smc.simui', simUi); $('simMarks').checked = on; $('rpMarks').setAttribute('aria-pressed', on); };
+  $('rpMarks').addEventListener('click', () => setMarks(!simUi.marks));
+  $('simMarks').addEventListener('change', e => setMarks(e.target.checked));
+  $('simMarks').checked = simUi.marks;
   $('rpTrade').addEventListener('click', () => setSimPanel(true));
   // live P&L in the panel
   setInterval(() => { if (!$('sim').hidden && !simDrag) renderSim(); }, 1000);
