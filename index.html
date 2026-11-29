@@ -839,9 +839,19 @@ select.num { width: auto; }
   const calcCfg = store.get('smc.calc', { dep: 1000, risk: 1, lev: 10 });
   const isPos = d => d && (d.type === 'long' || d.type === 'short');
   const baseAsset = () => state.symbol.replace(/(USDT|USDC|BUSD)$/, '') || state.symbol;
-  const fvgCfg = Object.assign({ on: true, filled: false, min: 0.05, vol: true, alpha: 1 }, store.get('smc.fvg', {}));
+  // A first visit gets a clean chart: no volume, no indicators; everything is switched on in ⚙ Индикаторы.
+  // People who used the page before keep what they had (their settings were made with everything on).
+  let freshUser = store.get('smc.fresh', null);
+  if (freshUser == null) {
+    let used = false;
+    try { for (let i = 0; i < localStorage.length; i++) if (/^smc\./.test(localStorage.key(i) || '')) { used = true; break; } } catch {}
+    freshUser = !used;
+    store.set('smc.fresh', freshUser);
+  }
+  const ON = !freshUser;
+  const fvgCfg = Object.assign({ on: ON, filled: false, min: 0.05, vol: true, alpha: 1 }, store.get('smc.fvg', {}));
   const frCfg = Object.assign({ N: 120, H: 60, scale: 'fit' }, store.get('smc.fr', {}));
-  const msCfg = store.get('smc.ms', { on: true, len: 10 });
+  const msCfg = store.get('smc.ms', { on: ON, len: 10 });
   const fr = { results: [], sel: -1, cur: null, busy: false, runId: 0 };
 
   if (!window.LightweightCharts) {
@@ -875,15 +885,15 @@ select.num { width: auto; }
   }
   const volSeries = chart.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
   chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
-  const volCfg = Object.assign({ vol: true, vp: false, fp: false, step: 0, delta: true, fpMode: 'vol', dh: true, sp: true, spK: 2.5 }, store.get('smc.vol', {}));
+  const volCfg = Object.assign({ vol: ON, vp: false, fp: false, step: 0, delta: ON, fpMode: 'vol', dh: ON, sp: ON, spK: 2.5, vdiv: ON }, store.get('smc.vol', {}));
   const deltaSeries = chart.addHistogramSeries({ priceScaleId: 'delta', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
-  const rsiCfg = Object.assign({ on: true, len: 14, type: 'wilder', div: true }, store.get('smc.rsi', {}));
+  const rsiCfg = Object.assign({ on: ON, len: 14, type: 'wilder', div: true }, store.get('smc.rsi', {}));
   const rsiSeries = chart.addLineSeries({
     priceScaleId: 'rsi', lineWidth: 1.5, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false,
     autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } })
   });
   const rsiLines = [70, 50, 30].map(v => rsiSeries.createPriceLine({ price: v, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: false, title: '' }));
-  const vzCfg = Object.assign({ chan: true, osc: true, dots: true, bg: true, lines: false, neutral: false, base: 50, atr: 50, inner: 1.5, outer: 2.5, ob: 80, os: 20 }, store.get('smc.vz', {}));
+  const vzCfg = Object.assign({ chan: ON, osc: ON, dots: true, bg: true, lines: false, neutral: false, base: 50, atr: 50, inner: 1.5, outer: 2.5, ob: 80, os: 20 }, store.get('smc.vz', {}));
   // channel settings of their own for 1H, 4H and 1D (other timeframes use the common ones):
   // older timeframes get a shorter average and ATR and narrower bands, so the channel keeps up with the price
   const VZ_TF_DEF = {
