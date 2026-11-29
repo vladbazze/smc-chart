@@ -220,6 +220,10 @@ select.num { width: auto; }
   width: 100%; min-width: 0; font: 500 12.5px var(--font-num); background: var(--raise); color: var(--fg);
   border: 1px solid var(--line); border-radius: 5px; padding: 5px 6px;
 }
+.calc-look { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 10px 10px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted); }
+.calc-look label { display: inline-flex; align-items: center; gap: 5px; }
+.calc-look input[type="color"] { width: 30px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: var(--raise); cursor: pointer; }
+.calc-look input[type="range"] { width: 90px; }
 .calc-out { padding: 8px 10px 10px; border-top: 1px solid var(--line); display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
 .calc-row { display: flex; justify-content: space-between; gap: 10px; }
 .calc-row > span { color: var(--muted); }
@@ -655,6 +659,12 @@ select.num { width: auto; }
         <label for="cLev">Плечо x<input id="cLev" inputmode="decimal" autocomplete="off"></label>
       </div>
       <div class="calc-out" id="calcOut"></div>
+      <div class="calc-look">
+        <label title="Цвет зоны прибыли и тейка">прибыль <input type="color" id="cUp"></label>
+        <label title="Цвет зоны убытка и стопа">убыток <input type="color" id="cDown"></label>
+        <label title="Насыщенность заливки">заливка <input type="range" id="cFill" min="0" max="80" step="2"></label>
+        <button class="btn sm" id="cLookReset" title="Вернуть стандартные цвета">сброс</button>
+      </div>
     </div>
     <div class="msg" id="msg" hidden><div><strong id="msgTitle"></strong><span id="msgText"></span></div></div>
   </div>
@@ -3041,7 +3051,8 @@ select.num { width: auto; }
       const dist = span * 0.06, dir = state.tool === 'long' ? 1 : -1;
       state.drawings.push({
         id, type: state.tool, t1: pt.t, t2: pt.t + 24 * step(),
-        entry: roundTick(pt.p), stop: roundTick(pt.p - dir * dist), target: roundTick(pt.p + dir * 2 * dist)
+        entry: roundTick(pt.p), stop: roundTick(pt.p - dir * dist), target: roundTick(pt.p + dir * 2 * dist),
+        ...((styleCfg.byType || {}).pos ? { style: { ...styleCfg.byType.pos } } : {})
       });
       finishDrawing(id);
       return;
@@ -3608,9 +3619,10 @@ select.num { width: auto; }
     const g = posGeom(d);
     if (!g) return;
     const { x1, x2, ye, ys, yt } = g, w = x2 - x1;
-    const bull = css('--bull'), bear = css('--bear'), fg = css('--fg');
-    ctx.fillStyle = css('--bull-zone'); ctx.fillRect(x1, Math.min(ye, yt), w, Math.abs(yt - ye));
-    ctx.fillStyle = css('--bear-zone'); ctx.fillRect(x1, Math.min(ye, ys), w, Math.abs(ys - ye));
+    const L = posLook(d), bull = L.up, bear = L.down, fg = css('--fg');
+    // the zones go under the candles, like the other zones
+    ctx.fillStyle = L.upZone; underFill(() => ctx.fillRect(x1, Math.min(ye, yt), w, Math.abs(yt - ye)));
+    ctx.fillStyle = L.downZone; underFill(() => ctx.fillRect(x1, Math.min(ye, ys), w, Math.abs(ys - ye)));
     ctx.lineWidth = sel ? 1.5 : 1;
     const hline = (y, c) => { ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke(); };
     hline(yt, bull); hline(ys, bear);
@@ -3634,12 +3646,21 @@ select.num { width: auto; }
       }
     }
   }
+  // a position's colours: its own if chosen, otherwise the look's green and red with the look's zone fills
+  function posLook(d) {
+    const st = d.style || {};
+    const up = st.up || css('--bull'), down = st.down || css('--bear');
+    const custom = st.up || st.down || st.fill != null;
+    const a = st.fill != null ? st.fill : 0.18;
+    return { up, down, upZone: custom ? hexA(up, a) : css('--bull-zone'), downZone: custom ? hexA(down, a) : css('--bear-zone') };
+  }
   function posHandles(d) {
     const g = posGeom(d);
     if (!g) return [];
+    const L = posLook(d);
     return [
-      { k: 'target', x: g.x1, y: g.yt, c: css('--bull') },
-      { k: 'stop', x: g.x1, y: g.ys, c: css('--bear') },
+      { k: 'target', x: g.x1, y: g.yt, c: L.up },
+      { k: 'stop', x: g.x1, y: g.ys, c: L.down },
       { k: 'entry', x: g.x1, y: g.ye, c: css('--fg') },
       { k: 'end', x: g.x2, y: g.ye, c: css('--fg') },
     ];
@@ -3920,6 +3941,26 @@ select.num { width: auto; }
   // ---------- position calculator card ----------
   const num = s => { const v = parseFloat(String(s).replace(/[\s ]/g, '').replace(',', '.')); return isFinite(v) ? v : NaN; };
   function setIn(id, v) { const el = $(id); if (document.activeElement !== el) el.value = v; }
+  // colours of the long / short tool: kept on the position and remembered for the next one
+  function setPosLook(patch) {
+    const d = selectedDrawing();
+    if (!isPos(d)) return;
+    d.style = { ...(d.style || {}), ...patch };
+    styleCfg.byType = styleCfg.byType || {};
+    styleCfg.byType.pos = { ...(styleCfg.byType.pos || {}), ...patch };
+    store.set('smc.style', styleCfg);
+    saveDrawings();
+  }
+  $('cUp').addEventListener('input', e => setPosLook({ up: e.target.value }));
+  $('cDown').addEventListener('input', e => setPosLook({ down: e.target.value }));
+  $('cFill').addEventListener('input', e => setPosLook({ fill: +e.target.value / 100 }));
+  $('cLookReset').addEventListener('click', () => {
+    const d = selectedDrawing();
+    if (!isPos(d)) return;
+    delete d.style;
+    if (styleCfg.byType) delete styleCfg.byType.pos;
+    store.set('smc.style', styleCfg); saveDrawings(); renderCalc();
+  });
   function renderCalc() {
     const d = selectedDrawing();
     const card = $('calc');
@@ -3931,6 +3972,10 @@ select.num { width: auto; }
     side.className = 'pill ' + d.type;
     setIn('cEntry', d.entry.toFixed(prec)); setIn('cStop', d.stop.toFixed(prec)); setIn('cTarget', d.target.toFixed(prec));
     setIn('cDep', calcCfg.dep); setIn('cRisk', calcCfg.risk); setIn('cLev', calcCfg.lev);
+    const L = posLook(d), toHex = c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#000000';
+    if (document.activeElement !== $('cUp')) $('cUp').value = toHex(L.up);
+    if (document.activeElement !== $('cDown')) $('cDown').value = toHex(L.down);
+    if (document.activeElement !== $('cFill')) $('cFill').value = Math.round(((d.style || {}).fill ?? 0.18) * 100);
     const m = posMetrics(d);
     const out = $('calcOut');
     out.replaceChildren();
