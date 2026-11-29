@@ -3575,6 +3575,38 @@ select.num { width: auto; }
     if ([x1, x2, ye, ys, yt].some(v => v == null)) return null;
     return { x1: Math.min(x1, x2), x2: Math.max(x1, x2), ye, ys, yt };
   }
+  // How the position played out on the candles inside its time span, like TradingView's position tool:
+  // it starts when the price touches the entry, then runs until the stop or the target is hit (along each candle's path).
+  function posTrack(d) {
+    const b = state.bars, n = b.length;
+    if (!n) return null;
+    const dir = d.type === 'long' ? 1 : -1;
+    const tA = Math.min(d.t1, d.t2), tB = Math.max(d.t1, d.t2);
+    let i = 0;
+    while (i < n && b[i].time + step() <= tA) i++;      // the candle the position starts in
+    let start = -1;
+    for (; i < n && b[i].time <= tB; i++) if (b[i].low <= d.entry && b[i].high >= d.entry) { start = i; break; }
+    if (start < 0) return null;
+    for (let k = start; k < n && b[k].time <= tB; k++) {
+      const c = b[k];
+      const path = c.close >= c.open ? [c.open, c.low, c.high, c.close] : [c.open, c.high, c.low, c.close];
+      let p0 = k === start ? d.entry : b[k - 1].close;
+      for (const p1 of path) {
+        const lo = Math.min(p0, p1), hi = Math.max(p0, p1);
+        const hitS = d.stop >= lo && d.stop <= hi, hitT = d.target >= lo && d.target <= hi;
+        if (hitS || hitT) {
+          const first = hitS && hitT ? (Math.abs(d.stop - p0) < Math.abs(d.target - p0) ? 'stop' : 'target') : hitS ? 'stop' : 'target';
+          return { start, end: k, exit: d[first], done: first };
+        }
+        p0 = p1;
+      }
+    }
+    // still running: up to the last candle inside the span
+    let end = start;
+    while (end + 1 < n && b[end + 1].time <= tB) end++;
+    const last = b[end].close;
+    return { start, end, exit: last, done: end === n - 1 ? null : 'time', dir };
+  }
   function insidePos(d, x, y) {
     const g = posGeom(d);
     if (!g) return false;
@@ -3620,6 +3652,27 @@ select.num { width: auto; }
     if (!g) return;
     const { x1, x2, ye, ys, yt } = g, w = x2 - x1;
     const L = posLook(d), bull = L.up, bear = L.down, fg = css('--fg');
+    // the trade's progress: the part of the zone the price has gone through is filled darker
+    const tr = posTrack(d);
+    let trTxt = '';
+    if (tr) {
+      const xs = Math.max(x1, xOfLogical(tr.start)), xe = Math.min(x2, xOfLogical(tr.end));
+      const yx = yOf(tr.exit);
+      if (xs != null && xe != null && yx != null) {
+        const win = (tr.exit - d.entry) * (d.type === 'long' ? 1 : -1) >= 0;
+        const a = Math.min(0.8, ((d.style || {}).fill ?? 0.18) * 1.6 + 0.2);
+        ctx.fillStyle = hexA(win ? bull : bear, a);
+        const right = Math.max(xe, xs + 2);
+        underFill(() => ctx.fillRect(xs, Math.min(ye, yx), right - xs, Math.abs(yx - ye)));
+        ctx.save();
+        ctx.strokeStyle = fg; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]); ctx.globalAlpha = 0.85;
+        ctx.beginPath(); ctx.moveTo(xs, ye); ctx.lineTo(right, yx); ctx.stroke();
+        ctx.restore();
+        const chg = (tr.exit / d.entry - 1) * 100 * (d.type === 'long' ? 1 : -1);
+        trTxt = tr.done === 'stop' ? ' · закрыта по стопу' : tr.done === 'target' ? ' · закрыта по тейку'
+          : ` · ${tr.done === 'time' ? 'итог' : 'в работе'} ${chg >= 0 ? '+' : '−'}${Math.abs(chg).toFixed(2)}%`;
+      }
+    }
     // the zones go under the candles, like the other zones
     ctx.fillStyle = L.upZone; underFill(() => ctx.fillRect(x1, Math.min(ye, yt), w, Math.abs(yt - ye)));
     ctx.fillStyle = L.downZone; underFill(() => ctx.fillRect(x1, Math.min(ye, ys), w, Math.abs(ys - ye)));
@@ -3637,7 +3690,7 @@ select.num { width: auto; }
       tag(`Стоп ${fmt(d.stop, prec)} · ${pct2(m.stopPct)} · −${money(m.riskUsd)}`, cx, off(ys), bear, '#fff', x1, null);
       const side = d.type === 'long' ? 'Лонг' : 'Шорт';
       const rr = isFinite(m.rr) ? m.rr.toFixed(2) : '—';
-      tag(`${side} ${fmtSize(m.size)} ${baseAsset()} · R:R ${rr}`, cx, ye, css('--panel'), m.valid ? fg : bear, x1, null);
+      tag(`${side} ${fmtSize(m.size)} ${baseAsset()} · R:R ${rr}${trTxt}`, cx, ye, css('--panel'), m.valid ? fg : bear, x1, null);
     }
     if (sel) {
       for (const h of posHandles(d)) {
