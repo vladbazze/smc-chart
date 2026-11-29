@@ -1265,12 +1265,15 @@ select.num { width: auto; }
     layoutBands();
   }
   // bottom bands, top to bottom: volume, delta, RSI; the candles make room for whatever is on
+  // heights of the bottom panels (share of the chart); the top edge of each panel can be dragged
+  const BAND_DEF = { vol: 0.12, delta: 0.10, rsi: 0.15, vzo: 0.15 };
+  const bandH = Object.assign({ ...BAND_DEF }, store.get('smc.bandh', {}));
   function layoutBands() {
     const bands = [];
-    if (volCfg.vol) bands.push(['vol', 0.12]);
-    if (volCfg.dh) bands.push(['delta', 0.10]);
-    if (rsiCfg.on) bands.push(['rsi', 0.15]);
-    if (vzCfg.osc) bands.push(['vzo', 0.15]);
+    if (volCfg.vol) bands.push(['vol', bandH.vol]);
+    if (volCfg.dh) bands.push(['delta', bandH.delta]);
+    if (rsiCfg.on) bands.push(['rsi', bandH.rsi]);
+    if (vzCfg.osc) bands.push(['vzo', bandH.vzo]);
     const total = bands.reduce((a, b) => a + b[1], 0);
     let top = 1 - total;
     state.bands = {};
@@ -4134,14 +4137,9 @@ select.num { width: auto; }
     const d = selectedDrawing();
     if (!d || isPos(d)) return;
     d.style = { ...styleOf(d), ...patch };
-    // the next drawing of this kind starts with the same look
-    const common = {}, typed = {};
-    for (const [k, v] of Object.entries(patch)) (['color', 'width', 'dash'].includes(k) ? common : typed)[k] = v;
-    Object.assign(styleCfg, common);
-    if (Object.keys(typed).length) {
-      styleCfg.byType = styleCfg.byType || {};
-      styleCfg.byType[d.type] = { ...(styleCfg.byType[d.type] || {}), ...typed };
-    }
+    // the next drawing of this kind starts with the same look; every tool keeps its own colour, width and dashes
+    styleCfg.byType = styleCfg.byType || {};
+    styleCfg.byType[d.type] = { ...(styleCfg.byType[d.type] || {}), ...patch };
     store.set('smc.style', styleCfg);
     saveDrawings();
     renderStyleBar();
@@ -4384,6 +4382,53 @@ select.num { width: auto; }
     }
     wrap.append(spin);
   }
+
+  // ---------- resizing the bottom panels: drag a panel's top edge, double-click it to restore ----------
+  let bandDrag = null;
+  function bandHit(cx, cy) {
+    if (!state.bands) return null;
+    const r = chartEl.getBoundingClientRect(), x = cx - r.left, y = cy - r.top;
+    const paneH = r.height - chart.timeScale().height();
+    if (x < 0 || x > paneWidth() || y < 0 || y > paneH) return null;
+    for (const [id, b] of Object.entries(state.bands)) if (Math.abs(b.top * paneH - y) <= 5) return { id, paneH, bottom: b.top + b.h };
+    return null;
+  }
+  function bandMove(cy) {
+    const r = chartEl.getBoundingClientRect();
+    const top = (cy - r.top) / bandDrag.paneH;
+    const h = Math.max(0.04, Math.min(0.45, bandDrag.bottom - top));
+    bandH[bandDrag.id] = +h.toFixed(3);
+    layoutBands();
+  }
+  window.addEventListener('pointerdown', e => {
+    if (e.button > 0 || state.tool !== 'cursor' || brush.on || simDrag) return;
+    const h = bandHit(e.clientX, e.clientY);
+    if (!h) return;
+    bandDrag = h;
+    e.stopImmediatePropagation(); e.stopPropagation();
+    if (e.pointerType !== 'mouse') e.preventDefault();
+  }, true);
+  window.addEventListener('mousedown', e => { if (bandDrag) { e.stopImmediatePropagation(); e.stopPropagation(); e.preventDefault(); } }, true);
+  window.addEventListener('touchstart', e => { if (bandDrag) { e.stopImmediatePropagation(); e.stopPropagation(); if (e.cancelable) e.preventDefault(); } }, { capture: true, passive: false });
+  window.addEventListener('pointermove', e => {
+    if (bandDrag) { bandMove(e.clientY); return; }
+    if (e.pointerType === 'mouse' && state.tool === 'cursor' && !drag.on && !simDrag) {
+      const h = bandHit(e.clientX, e.clientY);
+      if (h) chartEl.style.cursor = 'row-resize'; else if (chartEl.style.cursor === 'row-resize') chartEl.style.cursor = '';
+    }
+  });
+  window.addEventListener('touchmove', e => { if (bandDrag) { if (e.cancelable) e.preventDefault(); const t = e.touches[0]; if (t) bandMove(t.clientY); } }, { passive: false });
+  for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel']) window.addEventListener(ev, () => {
+    if (!bandDrag) return;
+    bandDrag = null; suppressClickUntil = Date.now() + 350;
+    store.set('smc.bandh', bandH);
+  });
+  chartEl.addEventListener('dblclick', e => {
+    const h = bandHit(e.clientX, e.clientY);
+    if (!h) return;
+    e.stopPropagation();
+    bandH[h.id] = BAND_DEF[h.id]; store.set('smc.bandh', bandH); layoutBands();
+  }, true);
 
   // ---------- look menu ----------
   function setThemePop(open) {
