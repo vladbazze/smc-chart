@@ -233,6 +233,21 @@ select.num { width: auto; }
   }
 }
 .hdr-btns { display: flex; gap: 6px; }
+#syncBtn[data-s="ok"] { color: var(--bull); }
+#syncBtn[data-s="err"] { color: var(--bear); border-color: var(--bear); }
+#syncBtn[data-s="busy"] { color: var(--accent); }
+.sync-pop { width: min(420px, calc(100% - 16px)); z-index: 8; }
+.sync-pop p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.sync-pop p b { color: var(--fg); font-weight: 600; }
+.sync-pop ol { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.55; display: grid; gap: 6px; }
+.sync-pop a { color: var(--accent); }
+.sync-pop input {
+  width: 100%; box-sizing: border-box; font: 500 13px var(--font-num);
+  background: var(--raise); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px;
+}
+.sync-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sync-status { font-size: 12.5px; color: var(--fg); }
+.sync-status.err { color: var(--bear); }
 .tools-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .tools-bar::-webkit-scrollbar { display: none; }
 .tools-bar > * { flex: none; }
@@ -286,6 +301,7 @@ select.num { width: auto; }
     <button class="btn" id="redoBtn" disabled title="Вернуть (Ctrl+Y или Ctrl+Shift+Z)" aria-label="Вернуть">↷</button>
     <button class="btn" id="toolsToggle" aria-pressed="true" title="Показать или скрыть инструменты рисования">✎ <span class="btn-t">Рисование</span></button>
     <button class="btn" id="setToggle" aria-pressed="false" title="Индикаторы и настройки">⚙ <span class="btn-t">Индикаторы</span></button>
+    <button class="btn" id="syncBtn" aria-pressed="false" title="Аккаунт: рисунки и настройки на всех устройствах">☁ <span class="btn-t" id="syncBtnT">Аккаунт</span></button>
   </div>
 </header>
 
@@ -315,6 +331,32 @@ select.num { width: auto; }
 
 <div class="stage">
   <div class="plot">
+    <div class="settings sync-pop" id="syncPop" hidden role="dialog" aria-label="Аккаунт">
+      <div class="set-head"><span>Аккаунт</span><button class="btn sm" id="syncClose" aria-label="Закрыть">✕</button></div>
+      <div id="syncOut">
+        <div style="display:grid;gap:10px">
+          <p>Рисунки и настройки индикаторов хранятся в вашем GitHub (в скрытом gist) и одинаково видны на телефоне и компьютере. Войти нужно один раз на каждом устройстве.</p>
+          <ol>
+            <li><a id="syncNewKey" href="https://github.com/settings/tokens/new?scopes=gist&amp;description=SMC%20Chart" target="_blank" rel="noopener">Создайте ключ на GitHub</a>: в <b>Expiration</b> выберите <b>No expiration</b>, галочка <b>gist</b> уже стоит, внизу нажмите <b>Generate token</b> и скопируйте ключ <b>ghp_…</b></li>
+            <li>Вставьте его сюда и нажмите «Войти».</li>
+          </ol>
+          <input id="syncKey" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_…" aria-label="Ключ GitHub">
+          <div class="sync-row"><button class="btn primary" id="syncLogin">Войти</button></div>
+        </div>
+      </div>
+      <div id="syncIn" hidden>
+        <div style="display:grid;gap:10px">
+          <p>Вы вошли как <b id="syncLoginName"></b>. Рисунки и настройки индикаторов сохраняются автоматически и подтягиваются на других устройствах.</p>
+          <div class="sync-row">
+            <button class="btn" id="syncNowBtn">Синхронизировать сейчас</button>
+            <button class="btn" id="syncLink">Ссылка для входа на телефоне</button>
+          </div>
+          <p>Ссылка входит без ввода ключа: откройте её на другом устройстве. В ней ваш ключ, поэтому отправляйте её только себе, например в «Избранное» Telegram.</p>
+          <div class="sync-row"><button class="btn sm" id="syncOff">Выйти на этом устройстве</button></div>
+        </div>
+      </div>
+      <div class="sync-status" id="syncStatus" aria-live="polite"></div>
+    </div>
     <div class="settings" id="settings" hidden role="dialog" aria-label="Индикаторы">
       <div class="set-head"><span>Индикаторы</span><button class="btn sm" id="setClose" aria-label="Закрыть настройки">✕</button></div>
       <div class="group">
@@ -516,9 +558,10 @@ select.num { width: auto; }
   const TZ = -new Date().getTimezoneOffset() * 60; // show local time on the axis
 
   const $ = id => document.getElementById(id);
+  let syncHook = null;   // set by the account sync below: notes that a synced key changed
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (syncHook) syncHook(k); }
   };
 
   const state = {
@@ -3735,7 +3778,7 @@ select.num { width: auto; }
     $('toolsToggle').setAttribute('aria-pressed', uiCfg.tools);
     $('setToggle').setAttribute('aria-pressed', !$('settings').hidden);
   }
-  function setSettings(open) { $('settings').hidden = !open; applyUi(); }
+  function setSettings(open) { $('settings').hidden = !open; if (open) setSyncPop(false); applyUi(); }
   $('aiClose').addEventListener('click', closeAi);
   $('aiAsk').addEventListener('click', aiAsk);
   $('aiCopy').addEventListener('click', aiCopyText);
@@ -3835,11 +3878,219 @@ select.num { width: auto; }
     const ctrl = e.ctrlKey || e.metaKey;
     if (ctrl && e.code === 'KeyZ') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if (ctrl && e.code === 'KeyY') { e.preventDefault(); redo(); return; }
-    if (e.key === 'Escape') { setSettings(false); setTool('cursor'); state.ruler = null; state.selected = null; updateSelUI(); return; }
+    if (e.key === 'Escape') { setSettings(false); setSyncPop(false); setTool('cursor'); state.ruler = null; state.selected = null; updateSelUI(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
     const map = { KeyH: 'h', KeyT: 'trend', KeyC: 'channel', KeyF: 'fib', KeyR: 'rect', KeyP: 'vprof', KeyL: 'long', KeyS: 'short', KeyM: 'ruler', KeyA: 'ai', KeyB: 'brush' };
     if (map[e.code] && !ctrl && !e.altKey) setTool(map[e.code]);
   });
+
+  // ---------- account: drawings and settings synced through a secret gist in the user's GitHub ----------
+  // Synced: drawings of every symbol, indicator settings, drawing style, calculator, footprint steps.
+  // Kept per device: symbol and timeframe on screen, panel layout, the Claude API key.
+  const SYNC_FILE = 'smc-chart-sync.json';
+  const SYNC_KEYS = ['smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc'];
+  const isSyncKey = k => SYNC_KEYS.includes(k) || k.startsWith('smc.draw.') || k.startsWith('smc.fpq.');
+  const sync = Object.assign({ token: '', login: '', gist: '', rev: 0, dirty: false, at: 0 }, store.get('smc.sync', {}));
+  const saveSync = () => { try { localStorage.setItem('smc.sync', JSON.stringify(sync)); } catch {} };
+  let syncTimer = null, syncBusy = false, syncSeq = 0, syncAgain = false;
+  const deviceName = () => /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'телефон' : 'компьютер';
+  const hhmm = t => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+
+  function setSyncState(kind, text) {
+    const b = $('syncBtn');
+    b.dataset.s = sync.token ? kind : '';
+    $('syncBtnT').textContent = sync.token ? (sync.login || 'Аккаунт') : 'Аккаунт';
+    b.title = sync.token ? 'Аккаунт ' + (sync.login || '') + (text ? ' · ' + text : '') : 'Аккаунт: рисунки и настройки на всех устройствах';
+    const st = $('syncStatus');
+    st.textContent = text || '';
+    st.classList.toggle('err', kind === 'err');
+  }
+  function renderSyncPop() {
+    $('syncOut').hidden = !!sync.token;
+    $('syncIn').hidden = !sync.token;
+    $('syncLoginName').textContent = sync.login || '';
+  }
+  function setSyncPop(open) {
+    $('syncPop').hidden = !open;
+    $('syncBtn').setAttribute('aria-pressed', open);
+    if (open) { $('settings').hidden = true; applyUi(); renderSyncPop(); }
+  }
+
+  async function gh(path, opts = {}) {
+    const r = await fetch('https://api.github.com' + path, {
+      method: opts.method || 'GET', cache: 'no-cache',
+      headers: { Authorization: 'Bearer ' + sync.token, Accept: 'application/vnd.github+json', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    });
+    if (r.status === 401) throw { auth: true, msg: 'GitHub не принял ключ: возможно, он удалён или истёк. Выйдите и войдите с новым ключом.' };
+    if (r.status === 403 || r.status === 404) throw { msg: 'У ключа нет доступа к gist. При создании ключа должна стоять галочка gist.' };
+    if (!r.ok) throw { msg: 'GitHub ответил ошибкой ' + r.status + '. Попробую ещё раз позже.' };
+    return r.json();
+  }
+  function syncCollect() {
+    const data = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && isSyncKey(k)) data[k] = store.get(k, null);
+      }
+    } catch {}
+    return data;
+  }
+  async function syncRead() {
+    const g = await gh('/gists/' + sync.gist);
+    const f = g.files && g.files[SYNC_FILE];
+    if (!f) return null;
+    let txt = f.content;
+    if (f.truncated) txt = await (await fetch(f.raw_url, { cache: 'no-store' })).text();
+    try { return JSON.parse(txt); } catch { return null; }
+  }
+  const syncPayload = (rev, data) => ({ v: 1, rev, at: Date.now(), device: deviceName(), data });
+  function syncWrite(payload) {
+    return gh('/gists/' + sync.gist, { method: 'PATCH', body: { files: { [SYNC_FILE]: { content: JSON.stringify(payload) } } } });
+  }
+  // Both sides changed: drawings are joined by id (this device wins for the same drawing);
+  // settings come from this device, or from the account when the device is only joining it.
+  function syncMerge(local, remote, remoteSettings) {
+    const out = { ...remote };
+    for (const [k, v] of Object.entries(local)) {
+      if (k.startsWith('smc.draw.') && Array.isArray(v) && Array.isArray(remote[k])) {
+        const m = new Map(remote[k].map(d => [d.id, d]));
+        for (const d of v) m.set(d.id, d);
+        out[k] = [...m.values()];
+      } else if (!(k in remote) || !remoteSettings) out[k] = v;
+    }
+    return out;
+  }
+  // Writes the account's data here. Drawings on screen are swapped in place; other settings need a reload.
+  function syncApply(data) {
+    let reload = false;
+    for (const [k, v] of Object.entries(data)) {
+      const nv = JSON.stringify(v);
+      let cur = null; try { cur = localStorage.getItem(k); } catch {}
+      if (cur === nv) continue;
+      try { localStorage.setItem(k, nv); } catch {}
+      if (k === 'smc.draw.' + state.symbol) {
+        state.drawings = Array.isArray(v) ? v : [];
+        if (!state.drawings.some(d => d.id === state.selected)) state.selected = null;
+        histReset(); updateSelUI();
+      } else if (!k.startsWith('smc.draw.')) reload = true;
+    }
+    return reload;
+  }
+  function syncSchedule(ms = 2500) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(), ms); }
+  async function syncNow(opts = {}) {
+    if (!sync.token || !sync.gist) return;
+    if (syncBusy) { syncAgain = true; return; }
+    if (drag.on || brush.on) { syncSchedule(1500); return; }   // never swap drawings under the finger
+    syncBusy = true;
+    setSyncState('busy', 'Синхронизация…');
+    try {
+      const remote = await syncRead();
+      let data = null, reload = false;
+      if (remote && remote.rev > sync.rev) {
+        if (sync.dirty) { data = syncMerge(syncCollect(), remote.data || {}, opts.join); reload = syncApply(data); }
+        else { reload = syncApply(remote.data || {}); sync.rev = remote.rev; }
+      }
+      if (sync.dirty) {
+        const seq = syncSeq;
+        const payload = syncPayload(Math.max(remote ? remote.rev : 0, sync.rev) + 1, data || syncCollect());
+        await syncWrite(payload);
+        sync.rev = payload.rev;
+        if (seq === syncSeq) sync.dirty = false; else syncAgain = true;
+      }
+      sync.at = Date.now(); saveSync();
+      if (reload) {
+        setSyncState('busy', 'Загружаю настройки с другого устройства…');
+        setTimeout(() => location.reload(), 500);
+        return;
+      }
+      setSyncState('ok', 'Сохранено в аккаунте · ' + hhmm(sync.at));
+    } catch (e) {
+      setSyncState('err', (e && e.msg) || 'Нет связи с GitHub. Изменения сохранены на устройстве и уйдут в аккаунт, когда связь появится.');
+      if (!(e && e.auth)) syncSchedule(30000);
+    } finally {
+      syncBusy = false;
+      if (syncAgain) { syncAgain = false; syncSchedule(800); }
+    }
+  }
+  syncHook = k => {
+    if (!sync.token || !isSyncKey(k)) return;
+    syncSeq++;
+    if (!sync.dirty) { sync.dirty = true; saveSync(); }
+    syncSchedule();
+  };
+  function hasLocalDrawings() {
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('smc.draw.') && (store.get(k, []) || []).length) return true;
+      }
+    } catch {}
+    return false;
+  }
+  async function syncConnect(token) {
+    token = String(token || '').trim();
+    if (!token) return;
+    const prev = { ...sync };
+    Object.assign(sync, { token, login: '', gist: '', rev: 0, dirty: false });
+    setSyncState('busy', 'Вхожу…');
+    try {
+      const u = await gh('/user');
+      sync.login = u.login;
+      const list = await gh('/gists?per_page=100');
+      const g = list.find(x => x.files && x.files[SYNC_FILE]);
+      if (g) {
+        // the account already has data (from another device): take it, and keep drawings made here before logging in
+        sync.gist = g.id; sync.dirty = hasLocalDrawings(); saveSync();
+        renderSyncPop();
+        await syncNow({ join: true });
+      } else {
+        const payload = syncPayload(1, syncCollect());
+        const r = await gh('/gists', { method: 'POST', body: { description: 'SMC Chart: рисунки и настройки (синхронизация, не удалять)', public: false, files: { [SYNC_FILE]: { content: JSON.stringify(payload) } } } });
+        sync.gist = r.id; sync.rev = 1; sync.at = Date.now(); saveSync();
+        renderSyncPop();
+        setSyncState('ok', 'Готово: рисунки и настройки сохранены в аккаунте.');
+      }
+    } catch (e) {
+      Object.assign(sync, prev); saveSync();
+      if (!prev.token) Object.assign(sync, { token: '', login: '', gist: '' });
+      renderSyncPop();
+      setSyncState('err', e && e.auth ? 'Ключ не подошёл. Проверьте, что скопировали его целиком (начинается с ghp_).'
+        : (e && e.msg) || 'Не получилось связаться с GitHub. Проверьте интернет и попробуйте ещё раз.');
+    }
+  }
+  function syncLogout() {
+    Object.assign(sync, { token: '', login: '', gist: '', rev: 0, dirty: false, at: 0 });
+    try { localStorage.removeItem('smc.sync'); } catch {}
+    renderSyncPop();
+    setSyncState('', 'Вы вышли. Рисунки остались на этом устройстве, в аккаунте всё сохранено.');
+  }
+  $('syncBtn').addEventListener('click', () => setSyncPop($('syncPop').hidden));
+  $('syncClose').addEventListener('click', () => setSyncPop(false));
+  $('syncLogin').addEventListener('click', () => syncConnect($('syncKey').value).then(() => { $('syncKey').value = ''; }));
+  $('syncKey').addEventListener('keydown', e => { if (e.key === 'Enter') $('syncLogin').click(); });
+  $('syncNowBtn').addEventListener('click', () => syncNow());
+  $('syncOff').addEventListener('click', syncLogout);
+  $('syncLink').addEventListener('click', async () => {
+    const url = location.origin + location.pathname + '#sync=' + sync.token;
+    setSyncState('ok', (await copyText(url)) ? 'Ссылка скопирована. Отправьте её себе и откройте на телефоне.' : 'Скопируйте ссылку вручную: ' + url);
+  });
+  document.addEventListener('visibilitychange', () => { if (sync.token) syncNow(); });
+  setInterval(() => { if (sync.token && !document.hidden) syncNow(); }, 45000);
+  // login link: #sync=<key>; the key is taken out of the address right away
+  function syncFromHash() {
+    const m = location.hash.match(/sync=([\w-]+)/);
+    if (!m) return false;
+    history.replaceState(null, '', location.pathname + location.search);
+    if (m[1] !== sync.token) syncConnect(m[1]); else syncNow();
+    return true;
+  }
+  window.addEventListener('hashchange', syncFromHash);
+  if (!syncFromHash()) {
+    if (sync.token) { setSyncState(sync.dirty ? 'busy' : 'ok', ''); syncNow(); }
+    else setSyncState('', '');
+  }
 
   // ---------- start ----------
   symInput.value = state.symbol;
