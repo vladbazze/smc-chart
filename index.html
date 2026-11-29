@@ -676,11 +676,19 @@ select.num { width: auto; }
             <button data-t="limit" title="Вход, когда цена дойдёт до указанной">Лимит</button>
           </div>
         </div>
+        <div class="sim-row">
+          <span class="label">Объём</span>
+          <div class="seg" id="simSizeMode" role="group" aria-label="Как задавать объём">
+            <button data-m="risk" title="Сколько процентов депозита потерять на стопе: объём считается от стопа">Риск %</button>
+            <button data-m="usd" title="Размер позиции в долларах">$</button>
+            <button data-m="qty" title="Количество монет">Монеты</button>
+          </div>
+        </div>
         <div class="sim-grid">
           <label for="simEntry">Вход<input class="num" id="simEntry" inputmode="decimal" autocomplete="off"></label>
           <label for="simStop">Стоп<input class="num" id="simStop" inputmode="decimal" autocomplete="off"></label>
           <label for="simTake">Тейк<input class="num" id="simTake" inputmode="decimal" autocomplete="off" placeholder="нет"></label>
-          <label for="simRisk">Риск, %<input class="num" id="simRisk" inputmode="decimal" autocomplete="off"></label>
+          <label for="simRisk"><span id="simSizeL">Риск, %</span><input class="num" id="simRisk" inputmode="decimal" autocomplete="off"></label>
           <label for="simLev">Плечо, x<input class="num" id="simLev" inputmode="decimal" autocomplete="off"></label>
           <label class="check" style="text-transform:none;letter-spacing:0;align-self:end;padding-bottom:6px"><input type="checkbox" id="simFees"> комиссии</label>
         </div>
@@ -4209,7 +4217,7 @@ select.num { width: auto; }
   // for a falling one). «Бумажная торговля» fills on live Binance prices; when the page was closed, or for another coin,
   // the missed minutes are checked on 1-minute candles.
   const FEE = { taker: 0.0005, maker: 0.0002 };
-  const newAcc = () => ({ start: 10000, balance: 10000, risk: 1, lev: 10, fees: true, trades: [], hist: [] });
+  const newAcc = () => ({ start: 10000, balance: 10000, risk: 1, lev: 10, fees: true, sizeMode: 'risk', sizeUsd: 1000, sizeQty: 0.01, trades: [], hist: [] });
   const accs = {
     live: Object.assign(newAcc(), store.get('smc.paper', {})),
     replay: Object.assign(newAcc(), store.get('smc.replay', {})),
@@ -4264,7 +4272,7 @@ select.num { width: auto; }
     a.balance += pnl;
     a.trades = a.trades.filter(x => x !== t);
     a.hist.unshift({ id: t.id, sym: t.sym, side: t.side, qty: t.qty, entry: t.entry, exit: price, stop: t.stop0 ?? t.stop, take: t.take,
-      opened: t.opened, closed: time, pnl, r: t.riskUsd ? pnl / t.riskUsd : 0, reason });
+      opened: t.opened, closed: time, pnl, r: t.riskUsd ? pnl / t.riskUsd : null, reason });
     if (a.hist.length > 300) a.hist.length = 300;
     toast(`${sideTxt(t.side)} ${coin(t.sym)} закрыт (${reasonTxt[reason]}): ${usd(pnl, true)}${t.riskUsd ? ' · ' + (pnl / t.riskUsd >= 0 ? '+' : '−') + Math.abs(pnl / t.riskUsd).toFixed(2) + 'R' : ''}`, pnl >= 0 ? 'up' : 'down');
   }
@@ -4349,16 +4357,23 @@ select.num { width: auto; }
     if (!d) return null;
     if (d.kind === 'market') d.entry = curPx();
     const out = { ok: false, msg: '' };
-    const dist = d.side * (d.entry - d.stop);
-    if (!(d.stop > 0) || !(dist > 0)) { out.msg = d.side > 0 ? 'Стоп для лонга должен быть ниже входа' : 'Стоп для шорта должен быть выше входа'; return out; }
+    const mode = a.sizeMode || 'risk';
+    const hasStop = d.stop != null && d.stop > 0;
+    const dist = hasStop ? d.side * (d.entry - d.stop) : null;
+    if (mode === 'risk' && !hasStop) { out.msg = 'Для объёма от риска нужен стоп. Или выберите объём в $ или в монетах.'; return out; }
+    if (hasStop && !(dist > 0)) { out.msg = d.side > 0 ? 'Стоп для лонга должен быть ниже входа' : 'Стоп для шорта должен быть выше входа'; return out; }
     if (d.take != null && !(d.side * (d.take - d.entry) > 0)) { out.msg = d.side > 0 ? 'Тейк для лонга должен быть выше входа' : 'Тейк для шорта должен быть ниже входа'; return out; }
-    out.riskUsd = a.balance * a.risk / 100;
-    out.qty = out.riskUsd / dist;
+    if (mode === 'risk') { out.riskUsd = a.balance * a.risk / 100; out.qty = out.riskUsd / dist; }
+    else {
+      out.qty = mode === 'usd' ? a.sizeUsd / d.entry : a.sizeQty;
+      out.riskUsd = hasStop ? out.qty * dist : null;
+    }
+    if (!(out.qty > 0)) { out.msg = 'Укажите объём'; return out; }
     out.notional = out.qty * d.entry;
     out.margin = out.notional / a.lev;
     out.feeUsd = a.fees ? out.notional * ((d.kind === 'market' ? FEE.taker : FEE.maker) + FEE.taker) : 0;
     out.profit = d.take != null ? d.side * (d.take - d.entry) * out.qty : null;
-    out.rr = d.take != null ? d.side * (d.take - d.entry) / dist : null;
+    out.rr = d.take != null && dist ? d.side * (d.take - d.entry) / dist : null;
     if (out.margin > a.balance) { out.msg = `Не хватает маржи: нужно ${usd(out.margin)} при плече x${a.lev}. Увеличьте плечо или уменьшите риск.`; return out; }
     out.ok = true;
     return out;
@@ -4367,8 +4382,8 @@ select.num { width: auto; }
     const a = curAcc(), d = draft, c = draftCalc();
     if (!d || !c || !c.ok) return;
     const time = curTime();
-    const t = { id: simUid(), sym: d.sym, side: d.side, kind: d.kind, entry: rnd(d.entry), stop: rnd(d.stop), take: d.take != null ? rnd(d.take) : null,
-      qty: c.qty, riskUsd: c.riskUsd, status: 'order', placed: time, placedMs: Date.now(), fees: 0 };
+    const t = { id: simUid(), sym: d.sym, side: d.side, kind: d.kind, entry: rnd(d.entry), stop: d.stop > 0 ? rnd(d.stop) : null, take: d.take != null ? rnd(d.take) : null,
+      qty: c.qty, riskUsd: c.riskUsd, sizeMode: a.sizeMode || 'risk', status: 'order', placed: time, placedMs: Date.now(), fees: 0 };
     t.stop0 = t.stop;
     a.trades.push(t);
     if (!rp.on) liveChk[t.sym] = Math.max(liveChk[t.sym] || 0, Date.now());
@@ -4543,8 +4558,9 @@ select.num { width: auto; }
     if (t.status !== 'draft') {
       if (t.status === 'order') {
         // a pending order keeps its risk: the size follows the new entry and stop
-        const dist = t.side * (t.entry - t.stop);
-        if (dist > 0) t.qty = t.riskUsd / dist;
+        const dist = t.stop != null ? t.side * (t.entry - t.stop) : 0;
+        if ((t.sizeMode || 'risk') === 'risk') { if (dist > 0) t.qty = t.riskUsd / dist; }
+        else t.riskUsd = dist > 0 ? t.qty * dist : null;
       }
       checkNow(a, t);
       saveAcc(a);
@@ -4811,7 +4827,7 @@ select.num { width: auto; }
     const stats = $('simStats');
     if (!n) stats.textContent = 'Пока нет закрытых сделок';
     else {
-      const wins = H.filter(h => h.pnl > 0).length, sumR = H.reduce((s, h) => s + h.r, 0), sum = H.reduce((s, h) => s + h.pnl, 0);
+      const withR = H.filter(h => h.r != null), wins = H.filter(h => h.pnl > 0).length, sumR = withR.reduce((s, h) => s + h.r, 0), sum = H.reduce((s, h) => s + h.pnl, 0);
       const gp = H.filter(h => h.pnl > 0).reduce((s, h) => s + h.pnl, 0), gl = -H.filter(h => h.pnl < 0).reduce((s, h) => s + h.pnl, 0);
       let bal = a.start, peak = a.start, dd = 0;
       for (const h of [...H].reverse()) { bal += h.pnl; peak = Math.max(peak, bal); dd = Math.max(dd, (peak - bal) / peak); }
@@ -4820,7 +4836,7 @@ select.num { width: auto; }
       add('Сделок', String(n));
       add('прибыльных', Math.round(wins / n * 100) + '%');
       add('итог', usd(sum, true), sum >= 0 ? 'up' : 'down');
-      add('средний', `${sumR / n >= 0 ? '+' : '−'}${Math.abs(sumR / n).toFixed(2)}R`);
+      if (withR.length) add('средний', `${sumR / withR.length >= 0 ? '+' : '−'}${Math.abs(sumR / withR.length).toFixed(2)}R`);
       add('профит-фактор', gl ? (gp / gl).toFixed(2) : '∞');
       stats.append('макс. просадка '); const b = document.createElement('b'); b.textContent = '−' + (dd * 100).toFixed(1) + '%'; stats.append(b);
     }
@@ -4830,7 +4846,7 @@ select.num { width: auto; }
       const info = document.createElement('div'); info.className = 't';
       const head = document.createElement('div');
       const b = document.createElement('b'); b.textContent = `${sideTxt(h.side)} ${coin(h.sym)}`; b.className = h.side > 0 ? 'up' : 'down';
-      const res = document.createElement('b'); res.textContent = ` ${usd(h.pnl, true)} · ${h.r >= 0 ? '+' : '−'}${Math.abs(h.r).toFixed(2)}R`; res.className = h.pnl >= 0 ? 'up' : 'down';
+      const res = document.createElement('b'); res.textContent = ` ${usd(h.pnl, true)}${h.r != null ? ` · ${h.r >= 0 ? '+' : '−'}${Math.abs(h.r).toFixed(2)}R` : ''}`; res.className = h.pnl >= 0 ? 'up' : 'down';
       head.append(b, res);
       const sub = document.createElement('small');
       sub.textContent = `${fmt(h.entry, precisionFor(h.entry))} → ${fmt(h.exit, precisionFor(h.exit))} · ${reasonTxt[h.reason] || h.reason} · ${fmtDate(h.closed)}`;
@@ -4851,23 +4867,33 @@ select.num { width: auto; }
     const d = draft;
     setv('simEntry', d ? (d.kind === 'market' ? 'по рынку' : d.entry) : '');
     $('simEntry').disabled = !d || d.kind === 'market';
-    setv('simStop', d ? d.stop : '');
+    setv('simStop', d && d.stop != null ? d.stop : '');
     setv('simTake', d && d.take != null ? d.take : '');
     $('simStop').disabled = $('simTake').disabled = !d;
-    setv('simRisk', a.risk); setv('simLev', a.lev);
+    const m = a.sizeMode || 'risk';
+    for (const b of $('simSizeMode').children) b.setAttribute('aria-pressed', b.dataset.m === m);
+    $('simSizeL').textContent = m === 'risk' ? 'Риск, %' : m === 'usd' ? 'Объём, $' : 'Объём, ' + coin(state.symbol);
+    setv('simRisk', m === 'risk' ? a.risk : m === 'usd' ? a.sizeUsd : a.sizeQty);
+    setv('simLev', a.lev);
     $('simFees').checked = a.fees;
     const c = draftCalc();
     const sum = $('simSum'); sum.replaceChildren();
     const btn = $('simPlace');
     btn.className = 'btn' + (d ? (d.side > 0 ? ' go-long' : ' go-short') : '');
     $('simDraftOff').hidden = !d;
-    if (!d) { btn.disabled = true; btn.textContent = 'Выберите лонг или шорт'; sum.textContent = `Риск на сделку ${a.risk}% = ${usd(a.balance * a.risk / 100)}. Размер позиции считается от стопа.`; return; }
+    if (!d) {
+      btn.disabled = true; btn.textContent = 'Выберите лонг или шорт';
+      sum.textContent = m === 'risk' ? `Риск на сделку ${a.risk}% = ${usd(a.balance * a.risk / 100)}. Размер позиции считается от стопа.`
+        : m === 'usd' ? `Позиция на ${usd(a.sizeUsd)}. Стоп и тейк по желанию.` : `Позиция ${qtyTxt(a.sizeQty)} ${coin(state.symbol)}. Стоп и тейк по желанию.`;
+      return;
+    }
     btn.textContent = d.kind === 'market' ? `${d.side > 0 ? 'Купить' : 'Продать'} по рынку` : `Выставить лимит ${d.side > 0 ? 'на покупку' : 'на продажу'}`;
     btn.disabled = !c || !c.ok;
     const line = (parts) => { const div = document.createElement('div'); for (const [txt, bold, cls] of parts) { if (bold) { const b = document.createElement('b'); b.textContent = txt; if (cls) b.className = cls; div.append(b); } else div.append(txt); } sum.append(div); };
     if (c && c.qty) {
       line([['Объём ', 0], [`${qtyTxt(c.qty)} ${coin(d.sym)}`, 1], [' · ', 0], [usd(c.notional), 1], [' · маржа ', 0], [usd(c.margin), 1]]);
-      line([['Риск ', 0], [usd(-c.riskUsd, true), 1, 'down'], ...(c.profit != null ? [[' · цель ', 0], [usd(c.profit, true), 1, 'up'], [' · R:R ', 0], ['1:' + c.rr.toFixed(2), 1]] : [[' · без тейка', 0]]),
+      line([...(c.riskUsd ? [['Риск ', 0], [usd(-c.riskUsd, true), 1, 'down']] : [['Без стопа', 0]]),
+        ...(c.profit != null ? [[' · цель ', 0], [usd(c.profit, true), 1, 'up'], ...(c.rr != null ? [[' · R:R ', 0], ['1:' + c.rr.toFixed(2), 1]] : [])] : [[' · без тейка', 0]]),
         ...(c.feeUsd ? [[' · комиссии ≈', 0], [usd(c.feeUsd), 1]] : [])]);
     }
     if (c && c.msg) { const w = document.createElement('div'); w.className = 'warn'; w.textContent = c.msg; sum.append(w); }
@@ -4881,9 +4907,15 @@ select.num { width: auto; }
   });
   const numIn = el => { const v = parseFloat(String(el.value).replace(/\s/g, '').replace(',', '.')); return isFinite(v) ? v : null; };
   $('simEntry').addEventListener('input', e => { const v = numIn(e.target); if (draft && v > 0) { draft.entry = v; renderSim(); } });
-  $('simStop').addEventListener('input', e => { const v = numIn(e.target); if (draft && v > 0) { draft.stop = v; renderSim(); } });
+  $('simStop').addEventListener('input', e => { if (!draft) return; const v = numIn(e.target); draft.stop = v > 0 ? v : null; renderSim(); });
   $('simTake').addEventListener('input', e => { if (!draft) return; const v = numIn(e.target); draft.take = v > 0 ? v : null; renderSim(); });
-  $('simRisk').addEventListener('input', e => { const v = numIn(e.target); if (v > 0 && v <= 100) { const a = curAcc(); a.risk = v; saveAcc(a); renderSim(); } });
+  $('simRisk').addEventListener('input', e => {
+    const v = numIn(e.target), a = curAcc(), m = a.sizeMode || 'risk';
+    if (!(v > 0)) return;
+    if (m === 'risk') { if (v > 100) return; a.risk = v; } else if (m === 'usd') a.sizeUsd = v; else a.sizeQty = v;
+    saveAcc(a); renderSim();
+  });
+  for (const b of $('simSizeMode').children) b.addEventListener('click', () => { const a = curAcc(); a.sizeMode = b.dataset.m; saveAcc(a); $('simRisk').blur(); renderSim(); });
   $('simLev').addEventListener('input', e => { const v = numIn(e.target); if (v >= 1 && v <= 125) { const a = curAcc(); a.lev = v; saveAcc(a); renderSim(); } });
   $('simFees').addEventListener('change', e => { const a = curAcc(); a.fees = e.target.checked; saveAcc(a); renderSim(); });
   $('simPlace').addEventListener('click', placeDraft);
