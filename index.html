@@ -3173,13 +3173,18 @@ select.num { width: auto; }
     if (state.bars.length) {
       const paneW = chart.timeScale().width();
       const paneH = h - chart.timeScale().height();
-      // under the candles: FVG zones
-      if (fvgCfg.on) {
+      // under the candles: FVG zones, structure breaks, spike levels (the fills of the user's zones go there too, see underFill)
+      {
         const bandTops0 = state.bands ? Object.values(state.bands).map(x => x.top) : [];
+        state.priceClip = { w: paneW, h: paneH * Math.min(1, ...bandTops0) };
         ctx = uctx;
         ctx.save();
-        ctx.beginPath(); ctx.rect(0, 0, paneW, paneH * Math.min(1, ...bandTops0)); ctx.clip();
-        try { drawFvgs(paneW); } finally { ctx.restore(); ctx = mainCtx; }
+        ctx.beginPath(); ctx.rect(0, 0, paneW, state.priceClip.h); ctx.clip();
+        try {
+          if (fvgCfg.on) drawFvgs(paneW);
+          if (msCfg.on) drawStructure();
+          if (volCfg.sp) drawSpikeLevels(paneW);
+        } finally { ctx.restore(); ctx = mainCtx; }
       }
       ctx.save();
       // price drawings stay above the bottom panels
@@ -3190,11 +3195,9 @@ select.num { width: auto; }
       drawFractalBand(priceH);
       drawAiBand(priceH);
       if (vzCfg.chan) drawVZ(paneW, priceH);
-      if (msCfg.on) drawStructure();
       if (volCfg.vp) drawProfile(paneW, priceH);
       if (volCfg.fp) drawFootprint(paneW, priceH); else fp.tops = null;
       if (volCfg.delta) drawCandleDeltas(priceH);
-      if (volCfg.sp) drawSpikeLevels(paneW);
       drawUser(paneW);
       drawSim(paneW);
       drawPreview();
@@ -3350,6 +3353,17 @@ select.num { width: auto; }
     ctx.setLineDash(DASH[st.dash] || []);
     try { const h = strokeShape(d); if (d.text) drawLabel(d, color); return h; } finally { ctx.setLineDash([]); }
   }
+  // paint a fill under the candles: same colour and transparency, on the underlay, inside the price area
+  function underFill(paint) {
+    const main = ctx;
+    if (main !== mainCtx) { paint(); return; }
+    const fs = ctx.fillStyle, ss = ctx.strokeStyle, ga = ctx.globalAlpha, lw = ctx.lineWidth, dash = ctx.getLineDash();
+    ctx = uctx;
+    ctx.save();
+    if (state.priceClip) { ctx.beginPath(); ctx.rect(0, 0, state.priceClip.w, state.priceClip.h); ctx.clip(); }
+    ctx.fillStyle = fs; ctx.strokeStyle = ss; ctx.globalAlpha = ga; ctx.lineWidth = lw; ctx.setLineDash(dash);
+    try { paint(); } finally { ctx.restore(); ctx = main; }
+  }
   function strokeShape(d) {
     if (d.type === 'vprof') return drawRangeProfile(d);
     if (d.type === 'brush') { strokeBrush(brushXY(d.pts)); return []; }
@@ -3364,7 +3378,7 @@ select.num { width: auto; }
       // zones between neighbouring levels, coloured like the farther level
       if (st.fill > 0) for (let j = 1; j < lv.length; j++) {
         ctx.globalAlpha = st.fill; ctx.fillStyle = fibColor(lv[j].v);
-        ctx.fillRect(l, Math.min(lv[j - 1].y, lv[j].y), r - l, Math.abs(lv[j].y - lv[j - 1].y));
+        underFill(() => ctx.fillRect(l, Math.min(lv[j - 1].y, lv[j].y), r - l, Math.abs(lv[j].y - lv[j - 1].y)));
       }
       ctx.globalAlpha = 1; ctx.setLineDash([]);
       const prec = precisionFor(Math.max(d.p1.p, d.p2.p));
@@ -3411,7 +3425,7 @@ select.num { width: auto; }
       const [bx1, by1, bx2, by2] = extendSeg(g.x1, g.y1o, g.x2, g.y2o, st.extL, st.extR);
       if (st.fill > 0) {
         ctx.globalAlpha = st.fill;
-        ctx.beginPath(); ctx.moveTo(ax1, ay1); ctx.lineTo(ax2, ay2); ctx.lineTo(bx2, by2); ctx.lineTo(bx1, by1); ctx.closePath(); ctx.fill();
+        underFill(() => { ctx.beginPath(); ctx.moveTo(ax1, ay1); ctx.lineTo(ax2, ay2); ctx.lineTo(bx2, by2); ctx.lineTo(bx1, by1); ctx.closePath(); ctx.fill(); });
         ctx.globalAlpha = 1;
       }
       ctx.beginPath(); ctx.moveTo(ax1, ay1); ctx.lineTo(ax2, ay2); ctx.moveTo(bx1, by1); ctx.lineTo(bx2, by2); ctx.stroke();
@@ -3434,8 +3448,8 @@ select.num { width: auto; }
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
     } else {
       const st = styleOf(d), [l, r] = rectSpan(d, x1, x2), top = Math.min(y1, y2), h = Math.abs(y2 - y1);
-      if (st.fill > 0) { ctx.globalAlpha = st.fill; ctx.fillRect(l, top, r - l, h); ctx.globalAlpha = 1; }
-      if (st.border) ctx.strokeRect(l, top, r - l, h);
+      if (st.fill > 0) { ctx.globalAlpha = st.fill; underFill(() => ctx.fillRect(l, top, r - l, h)); ctx.globalAlpha = 1; }
+      if (st.border) underFill(() => ctx.strokeRect(l, top, r - l, h));
       if (st.mid) {
         const lw = ctx.lineWidth, dash = ctx.getLineDash();
         ctx.setLineDash([6, 4]); ctx.lineWidth = Math.max(1, lw * 0.7);
