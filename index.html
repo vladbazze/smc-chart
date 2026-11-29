@@ -565,8 +565,16 @@ select.num { width: auto; }
         <span class="label">VZ осциллятор</span>
         <label class="check"><input type="checkbox" id="vzOsc" checked> показать</label>
         <label class="check" title="Подсветка свечей, где осциллятор развернулся из крайней зоны у полосы канала"><input type="checkbox" id="vzBg" checked> подсветка сигналов</label>
+      </div>
+      <div class="group" title="У 1H, 4H и 1D свои настройки осциллятора: переключили таймфрейм — включились его настройки">
+        <span class="check">настройки для <b id="vzoTfName" style="margin-left:4px"></b></span>
+        <label class="check" title="Длина RSI внутри стохастика">RSI <input class="num" id="vzoRsi" type="number" min="2" max="100" step="1"></label>
+        <label class="check" title="Длина стохастика">стох. <input class="num" id="vzoSt" type="number" min="2" max="100" step="1"></label>
+        <label class="check" title="Сглаживание быстрой линии K">K <input class="num" id="vzoK" type="number" min="1" max="20" step="1"></label>
+        <label class="check" title="Сглаживание сигнальной линии D">D <input class="num" id="vzoD" type="number" min="1" max="20" step="1"></label>
         <label class="check">перекуп. <input class="num" id="vzOb" type="number" min="50" max="100" step="1"></label>
         <label class="check">перепрод. <input class="num" id="vzOs" type="number" min="0" max="50" step="1"></label>
+        <button class="btn sm" id="vzoReset" title="Вернуть стандартные настройки осциллятора для этого таймфрейма">по умолчанию</button>
       </div>
     </div>
     <div id="chart"></div>
@@ -871,6 +879,17 @@ select.num { width: auto; }
   if (!vzCfg.tfs) vzCfg.tfs = { '1h': { base: vzCfg.base, atr: vzCfg.atr, inner: vzCfg.inner, outer: vzCfg.outer } };
   vzCfg.tfs = Object.fromEntries(Object.entries(VZ_TF_DEF).map(([tf, d]) => [tf, { ...d, ...(vzCfg.tfs[tf] || {}) }]));
   const vzP = () => vzCfg.tfs[state.tf] || vzCfg;
+  // the oscillator (Stoch RSI) also has its own settings for 1H, 4H and 1D
+  const VZO_TF_DEF = {
+    '1h': { rsi: 14, st: 14, k: 3, d: 3, ob: 80, os: 20 },
+    '4h': { rsi: 12, st: 12, k: 3, d: 3, ob: 80, os: 20 },
+    '1d': { rsi: 10, st: 10, k: 3, d: 3, ob: 75, os: 25 },
+  };
+  const VZO_OTHER = { rsi: 14, st: 14, k: 3, d: 3 };
+  if (!vzCfg.otfs) vzCfg.otfs = { '1h': { ob: vzCfg.ob, os: vzCfg.os } };
+  vzCfg.otfs = Object.fromEntries(Object.entries(VZO_TF_DEF).map(([tf, d]) => [tf, { ...d, ...(vzCfg.otfs[tf] || {}) }]));
+  vzCfg.oOther = { ...VZO_OTHER, ob: vzCfg.ob, os: vzCfg.os, ...(vzCfg.oOther || {}) };
+  const vzO = () => vzCfg.otfs[state.tf] || vzCfg.oOther;
   const vzOpts = { priceScaleId: 'vzo', lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false };
   const vzHistS = chart.addHistogramSeries({ ...vzOpts, priceFormat: { type: 'price', precision: 1, minMove: 0.1 } });
   const vzDS = chart.addLineSeries({ ...vzOpts, lineWidth: 1, color: 'rgba(255,224,130,0.7)' });
@@ -1463,16 +1482,17 @@ select.num { width: auto; }
     const up1 = band(VP.inner), up2 = band(VP.outer), dn1 = band(-VP.inner), dn2 = band(-VP.outer);
     const closes = b.map(x => x.close);
     const fast = pEma(closes, 21), slow = pEma(closes, 100);
-    // Stoch RSI: rsi 14, stoch 14, K 3, D 3
-    const rsi = rsiCalc(b, 14, 'wilder');
+    // Stoch RSI with the timeframe's own lengths (RSI, stochastic, K and D smoothing)
+    const O = vzO(), stL = Math.max(2, Math.round(O.st));
+    const rsi = rsiCalc(b, Math.max(2, Math.round(O.rsi)), 'wilder');
     const st = new Array(n).fill(null);
-    for (let i = 13; i < n; i++) {
+    for (let i = stL - 1; i < n; i++) {
       let hi = -Infinity, lo = Infinity, ok = true;
-      for (let j = i - 13; j <= i; j++) { if (rsi[j] == null) { ok = false; break; } hi = Math.max(hi, rsi[j]); lo = Math.min(lo, rsi[j]); }
+      for (let j = i - stL + 1; j <= i; j++) { if (rsi[j] == null) { ok = false; break; } hi = Math.max(hi, rsi[j]); lo = Math.min(lo, rsi[j]); }
       if (ok && hi > lo) st[i] = (rsi[i] - lo) / (hi - lo) * 100;
     }
-    const k = pSma(st, 3), d = pSma(k, 3);
-    const ob = vzCfg.ob, os = vzCfg.os;
+    const k = pSma(st, Math.max(1, Math.round(O.k))), d = pSma(k, Math.max(1, Math.round(O.d)));
+    const ob = O.ob, os = O.os;
     const sell = new Uint8Array(n), buy = new Uint8Array(n), dotS = new Uint8Array(n), dotB = new Uint8Array(n);
     for (let i = 1; i < n; i++) {
       if (up1[i] != null) {
@@ -1600,7 +1620,7 @@ select.num { width: auto; }
     const ts = chart.timeScale(), r = ts.getVisibleLogicalRange(), n = state.bars.length;
     if (!r) return;
     const Y = v => vzKS.priceToCoordinate(v);
-    const yOb = Y(vzCfg.ob), yOs = Y(vzCfg.os);
+    const yOb = Y(vzO().ob), yOs = Y(vzO().os);
     if (yOb == null || yOs == null) return;
     ctx.globalAlpha = 0.12; ctx.fillStyle = '#90CAF9'; ctx.fillRect(0, yOb, paneW, yOs - yOb); ctx.globalAlpha = 1;
     const from = Math.max(1, Math.floor(r.from)), to = Math.min(n - 1, Math.ceil(r.to));
@@ -4011,6 +4031,9 @@ select.num { width: auto; }
     const P = vzP();
     $('vzTfName').textContent = vzCfg.tfs[state.tf] ? state.tf.toUpperCase() : 'остальных ТФ';
     for (const [id, key] of [['vzBase', 'base'], ['vzAtr', 'atr'], ['vzIn', 'inner'], ['vzOut', 'outer']]) if (document.activeElement !== $(id)) $(id).value = P[key];
+    const O = vzO();
+    $('vzoTfName').textContent = vzCfg.otfs[state.tf] ? state.tf.toUpperCase() : 'остальных ТФ';
+    for (const [id, key] of [['vzoRsi', 'rsi'], ['vzoSt', 'st'], ['vzoK', 'k'], ['vzoD', 'd'], ['vzOb', 'ob'], ['vzOs', 'os']]) if (document.activeElement !== $(id)) $(id).value = O[key];
   }
   function updateSelUI() { $('del').disabled = !state.selected; renderCalc(); renderStyleBar(); }
 
@@ -4263,10 +4286,13 @@ select.num { width: auto; }
     $(id).checked = !!vzCfg[key];
     $(id).addEventListener('change', e => { vzCfg[key] = e.target.checked; saveVz(); computeVZ(true); });
   }
-  for (const [id, key, min, max] of [['vzOb', 'ob', 50, 100], ['vzOs', 'os', 0, 50]]) {
-    $(id).value = vzCfg[key];
-    $(id).addEventListener('input', e => { const v = num(e.target.value); if (!(v >= min && v <= max)) return; vzCfg[key] = v; saveVz(); computeVZ(true); });
+  for (const [id, key, min, max] of [['vzoRsi', 'rsi', 2, 100], ['vzoSt', 'st', 2, 100], ['vzoK', 'k', 1, 20], ['vzoD', 'd', 1, 20], ['vzOb', 'ob', 50, 100], ['vzOs', 'os', 0, 50]]) {
+    $(id).addEventListener('input', e => { const v = num(e.target.value); if (!(v >= min && v <= max)) return; vzO()[key] = v; saveVz(); computeVZ(true); });
   }
+  $('vzoReset').addEventListener('click', () => {
+    Object.assign(vzO(), VZO_TF_DEF[state.tf] || { ...VZO_OTHER, ob: 80, os: 20 });
+    saveVz(); vzSyncInputs(); computeVZ(true);
+  });
   // the channel's numbers belong to the timeframe on screen
   for (const [id, key, min, max] of [['vzBase', 'base', 5, 500], ['vzAtr', 'atr', 5, 500], ['vzIn', 'inner', 0.1, 10], ['vzOut', 'outer', 0.1, 10]]) {
     $(id).addEventListener('input', e => { const v = num(e.target.value); if (!(v >= min && v <= max)) return; vzP()[key] = v; saveVz(); computeVZ(true); });
