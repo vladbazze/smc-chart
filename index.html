@@ -151,7 +151,9 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 
 .stage { flex: 1; min-height: 0; display: flex; }
 .plot { position: relative; flex: 1; min-width: 0; min-height: 0; }
-#chart { position: absolute; inset: 0; }
+#chart { position: absolute; inset: 0; z-index: 1; }
+/* zones drawn under the candles (FVG): the chart's own background is transparent so they show through */
+#underlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 #overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
 .seg.tools { flex-wrap: wrap; }
 .btn.sm { padding: 3px 8px; font-size: 11.5px; }
@@ -561,6 +563,7 @@ select.num { width: auto; }
       </div>
     </div>
     <div id="chart"></div>
+    <canvas id="underlay"></canvas>
     <canvas id="overlay"></canvas>
     <div class="legend" id="legend" aria-live="off"></div>
     <div class="hint" id="hint" hidden></div>
@@ -858,7 +861,7 @@ select.num { width: auto; }
 
   function applyTheme() {
     chart.applyOptions({
-      layout: { background: { type: 'solid', color: css('--bg') }, textColor: css('--muted'), fontFamily: css('--font-num') },
+      layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--muted'), fontFamily: css('--font-num') },
       grid: { vertLines: { color: css('--line') }, horzLines: { color: css('--line') } },
       rightPriceScale: { borderColor: css('--line') },
       timeScale: { borderColor: css('--line') },
@@ -2725,6 +2728,8 @@ select.num { width: auto; }
       out = document.createElement('canvas');
       out.width = Math.round(shot.width * k); out.height = Math.round(shot.height * k);
       const g = out.getContext('2d');
+      g.fillStyle = css('--bg'); g.fillRect(0, 0, out.width, out.height);
+      g.drawImage(uv, 0, 0, out.width, out.height);
       g.drawImage(shot, 0, 0, out.width, out.height);
       g.drawImage(cv, 0, 0, out.width, out.height);
     } catch { out = null; }
@@ -3111,18 +3116,32 @@ select.num { width: auto; }
   }
 
   // ---------- overlay rendering ----------
-  const cv = $('overlay'), ctx = cv.getContext('2d');
+  const cv = $('overlay'), mainCtx = cv.getContext('2d');
+  const uv = $('underlay'), uctx = uv.getContext('2d');
+  let ctx = mainCtx;   // drawing functions paint on `ctx`; it points at the underlay while zones under the candles are drawn
   function render() {
     const dpr = window.devicePixelRatio || 1;
     const w = cv.clientWidth, h = cv.clientHeight;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     }
+    if (uv.width !== cv.width || uv.height !== cv.height) { uv.width = cv.width; uv.height = cv.height; }
+    ctx = mainCtx;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
+    uctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    uctx.clearRect(0, 0, w, h);
     if (state.bars.length) {
       const paneW = chart.timeScale().width();
       const paneH = h - chart.timeScale().height();
+      // under the candles: FVG zones
+      if (fvgCfg.on) {
+        const bandTops0 = state.bands ? Object.values(state.bands).map(x => x.top) : [];
+        ctx = uctx;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, 0, paneW, paneH * Math.min(1, ...bandTops0)); ctx.clip();
+        try { drawFvgs(paneW); } finally { ctx.restore(); ctx = mainCtx; }
+      }
       ctx.save();
       // price drawings stay above the bottom panels
       const bandTops = state.bands ? Object.values(state.bands).map(x => x.top) : [];
@@ -3131,7 +3150,6 @@ select.num { width: auto; }
       drawFractalBand(priceH);
       drawAiBand(priceH);
       if (vzCfg.chan) drawVZ(paneW, priceH);
-      if (fvgCfg.on) drawFvgs(paneW);
       if (msCfg.on) drawStructure();
       if (volCfg.vp) drawProfile(paneW, priceH);
       if (volCfg.fp) drawFootprint(paneW, priceH); else fp.tops = null;
@@ -3179,7 +3197,9 @@ select.num { width: auto; }
       if (z.end != null && !fvgCfg.filled) continue;
       const endIdx = z.end != null ? z.end : Infinity;
       if (endIdx < range.from || z.start > range.to) continue;
-      const x1 = ts.logicalToCoordinate(z.start);
+      // the zone starts right after the middle candle, so it never covers that candle's body
+      const xs = ts.logicalToCoordinate(z.start);
+      const x1 = xs == null ? null : xs + ts.options().barSpacing / 2;
       const x2 = z.end != null ? ts.logicalToCoordinate(z.end) : paneW;
       const yt = yOf(z.top), yb = yOf(z.bot);
       if (x1 == null || x2 == null || yt == null || yb == null) continue;
