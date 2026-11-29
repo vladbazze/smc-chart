@@ -23,6 +23,10 @@
   --bull-zone: rgba(34, 168, 146, 0.16);
   --bear-zone: rgba(234, 84, 85, 0.16);
   --draw: #f0b54a;
+  /* candles: follow bull/bear unless a theme sets its own */
+  --candle-up: var(--bull); --candle-down: var(--bear);
+  --border-up: var(--bull); --border-down: var(--bear);
+  --wick-up: var(--bull); --wick-down: var(--bear);
   --font-ui: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-num: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
   color-scheme: dark;
@@ -42,6 +46,28 @@
   --bull: #0f8f7c; --bear: #d43c3d;
   --bull-zone: rgba(15, 143, 124, 0.14); --bear-zone: rgba(212, 60, 61, 0.13);
   --draw: #c27c0e; color-scheme: light;
+}
+/* «Серый»: TradingView-like grey canvas, green/red candles with black wicks */
+:root[data-theme="grey"] {
+  --bg: #dbdbdb; --panel: #e6e6e6; --raise: #d0d0d0; --line: #c9c9c9;
+  --fg: #131722; --muted: #4c505b; --accent: #2962ff; --accent-soft: rgba(41, 98, 255, 0.10);
+  --bull: #089981; --bear: #f23645;
+  --bull-zone: rgba(8, 153, 129, 0.36); --bear-zone: rgba(242, 54, 69, 0.32);
+  --draw: #a35f00;
+  --candle-up: #089981; --candle-down: #f23645; --border-up: #089981; --border-down: #f23645;
+  --wick-up: #000000; --wick-down: #000000;
+  color-scheme: light;
+}
+/* «Графит»: darker grey canvas, black-and-white candles */
+:root[data-theme="graphite"] {
+  --bg: #b8b8b8; --panel: #c6c6c6; --raise: #adadad; --line: #a9a9a9;
+  --fg: #0b0b0b; --muted: #333333; --accent: #1b4fd8; --accent-soft: rgba(27, 79, 216, 0.12);
+  --bull: #067a67; --bear: #d01f2f;
+  --bull-zone: rgba(8, 153, 129, 0.36); --bear-zone: rgba(242, 54, 69, 0.32);
+  --draw: #7a4700;
+  --candle-up: #dbdbdb; --candle-down: #000000; --border-up: #000000; --border-down: #000000;
+  --wick-up: #000000; --wick-down: #000000;
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -138,6 +164,17 @@ select.num { width: auto; }
   border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--line);
 }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--fg); }
+.sw-more {
+  width: 20px; height: 20px; border-radius: 50%; padding: 0; cursor: pointer; font: 700 12px/1 var(--font-ui); color: var(--fg);
+  border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--line);
+  background: conic-gradient(#f23645, #ff9800, #ffeb3b, #4caf50, #00bcd4, #2962ff, #9c27b0, #f23645);
+}
+.sw-more[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--fg); }
+.palette { flex-basis: 100%; display: grid; gap: 6px; }
+.pal-grid { display: grid; grid-template-columns: repeat(10, 20px); gap: 5px; }
+.pal-grid .swatch { width: 20px; height: 20px; border-radius: 5px; }
+.pal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.pal-row input[type="color"] { width: 34px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--raise); cursor: pointer; }
 .stylebar .seg button { display: inline-grid; place-items: center; min-width: 34px; height: 24px; }
 .sb-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .sb-fib { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex-basis: 100%; }
@@ -360,6 +397,14 @@ select.num { width: auto; }
     <div class="settings" id="settings" hidden role="dialog" aria-label="Индикаторы">
       <div class="set-head"><span>Индикаторы</span><button class="btn sm" id="setClose" aria-label="Закрыть настройки">✕</button></div>
       <div class="group">
+        <span class="label">Оформление</span>
+        <div class="seg" id="themeSeg" role="group" aria-label="Оформление">
+          <button data-theme="std" title="Как сейчас: светлое или тёмное по системе">Стандарт</button>
+          <button data-theme="grey" title="Серое полотно, зелёные и красные свечи">Серый</button>
+          <button data-theme="graphite" title="Тёмно-серое полотно, чёрно-белые свечи">Графит</button>
+        </div>
+      </div>
+      <div class="group">
         <span class="label">FVG</span>
         <label class="check"><input type="checkbox" id="fvgOn" checked> показать</label>
         <label class="check"><input type="checkbox" id="fvgFilled"> закрытые</label>
@@ -426,6 +471,15 @@ select.num { width: auto; }
     <div class="hint" id="hint" hidden></div>
     <div class="stylebar" id="stylebar" hidden>
       <div class="swatches" id="swColors" role="group" aria-label="Цвет"></div>
+      <button class="sw-more" id="swMore" aria-expanded="false" title="Больше цветов"></button>
+      <div class="palette" id="swPalette" hidden>
+        <div class="pal-grid" id="swGrid" role="group" aria-label="Палитра"></div>
+        <div class="pal-row">
+          <label class="pal-row">Свой цвет <input type="color" id="swCustom" aria-label="Свой цвет"></label>
+          <span id="swRecentL" hidden>недавние:</span>
+          <div class="swatches" id="swRecent"></div>
+        </div>
+      </div>
       <div class="seg" id="swWidth" role="group" aria-label="Толщина">
         <button data-w="1" title="Толщина 1"><span class="ln" style="border-top-width:1px"></span></button>
         <button data-w="2" title="Толщина 2"><span class="ln" style="border-top-width:2px"></span></button>
@@ -640,8 +694,9 @@ select.num { width: auto; }
       timeScale: { borderColor: css('--line') },
     });
     series.applyOptions({
-      upColor: css('--bull'), downColor: css('--bear'),
-      wickUpColor: css('--bull'), wickDownColor: css('--bear'),
+      upColor: css('--candle-up'), downColor: css('--candle-down'),
+      borderVisible: true, borderUpColor: css('--border-up'), borderDownColor: css('--border-down'),
+      wickUpColor: css('--wick-up'), wickDownColor: css('--wick-down'),
     });
     const acc = css('--accent');
     fitSeries.applyOptions({ color: hexA(acc, 0.45) });
@@ -653,6 +708,21 @@ select.num { width: auto; }
     const n = parseInt(m[1], 16);
     return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
   }
+  // look: 'std' follows the system light/dark; 'grey' and 'graphite' are fixed light-grey canvases
+  const THEMES = ['std', 'grey', 'graphite'];
+  let themeName = store.get('smc.theme', 'std');
+  function setThemeAttr() {
+    if (themeName === 'std') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.dataset.theme = themeName;
+    for (const b of document.querySelectorAll('#themeSeg button')) b.setAttribute('aria-pressed', b.dataset.theme === themeName);
+  }
+  function setLook(name) {
+    if (!THEMES.includes(name)) return;
+    themeName = name; store.set('smc.theme', name);
+    setThemeAttr(); applyTheme();
+    if (state.bars.length) { refreshVolume(); refreshRsi(); }
+  }
+  setThemeAttr();
   applyTheme();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
@@ -3673,10 +3743,36 @@ select.num { width: auto; }
   // ---------- line style: colour, thickness, dashes ----------
   const COLORS = ['#f0b54a', '#4c8dff', '#22a892', '#ea5455', '#a77bff', '#8a94a6'];
   const styleCfg = store.get('smc.style', { color: COLORS[0], width: 2, dash: 'solid' });
-  for (const c of COLORS) {
+  // the full palette: greys, bright, light, dark (10 hues each)
+  const PALETTE = [
+    '#ffffff', '#d1d4dc', '#b2b5be', '#9598a1', '#787b86', '#5d606b', '#434651', '#2a2e39', '#131722', '#000000',
+    '#f23645', '#ff9800', '#ffeb3b', '#4caf50', '#089981', '#00bcd4', '#2962ff', '#673ab7', '#9c27b0', '#e91e63',
+    '#faa1a4', '#ffcc80', '#fff59d', '#a5d6a7', '#70ccbd', '#80deea', '#90bff9', '#b39ddb', '#ce93d8', '#f48fb1',
+    '#f7525f', '#ffb74d', '#fff176', '#81c784', '#22ab94', '#4dd0e1', '#5b9cf6', '#9575cd', '#ba68c8', '#f06292',
+    '#b22833', '#f57c00', '#fbc02d', '#388e3c', '#056656', '#0097a7', '#1848cc', '#512da8', '#7b1fa2', '#c2185b',
+    '#801922', '#e65100', '#f57f17', '#1b5e20', '#00332a', '#006064', '#0c3299', '#311b92', '#4a148c', '#880e4f'
+  ];
+  const swatch = c => {
     const b = document.createElement('button');
-    b.className = 'swatch'; b.dataset.color = c; b.style.background = c; b.title = 'Цвет';
-    $('swColors').append(b);
+    b.className = 'swatch'; b.dataset.color = c; b.style.background = c; b.title = c;
+    return b;
+  };
+  for (const c of COLORS) $('swColors').append(swatch(c));
+  for (const c of PALETTE) $('swGrid').append(swatch(c));
+  function renderRecent() {
+    const r = styleCfg.recent || [];
+    $('swRecent').replaceChildren(...r.map(swatch));
+    $('swRecentL').hidden = !r.length;
+  }
+  renderRecent();
+  // a colour outside the quick six is remembered as recent (up to 8)
+  function pickColor(c) {
+    c = String(c).toLowerCase();
+    if (!COLORS.includes(c)) {
+      styleCfg.recent = [c, ...(styleCfg.recent || []).filter(x => x !== c)].slice(0, 8);
+      renderRecent();
+    }
+    applyStyle({ color: c });
   }
   function renderStyleBar() {
     const d = selectedDrawing();
@@ -3684,7 +3780,8 @@ select.num { width: auto; }
     if (!d || isPos(d)) { bar.hidden = true; return; }
     bar.hidden = false;
     const st = styleOf(d);
-    for (const b of $('swColors').children) b.setAttribute('aria-pressed', b.dataset.color === st.color);
+    for (const b of [...$('swColors').children, ...$('swGrid').children, ...$('swRecent').children]) b.setAttribute('aria-pressed', b.dataset.color === st.color);
+    if (/^#[0-9a-f]{6}$/i.test(st.color)) $('swCustom').value = st.color;
     for (const b of $('swWidth').children) b.setAttribute('aria-pressed', +b.dataset.w === st.width);
     for (const b of $('swDash').children) b.setAttribute('aria-pressed', b.dataset.dash === st.dash);
     // options that only some shapes have
@@ -3742,6 +3839,13 @@ select.num { width: auto; }
   $('swExtL').addEventListener('click', () => toggle('extL'));
   $('swExtR').addEventListener('click', () => toggle('extR'));
   $('swColors').addEventListener('click', e => { const b = e.target.closest('button'); if (b) applyStyle({ color: b.dataset.color }); });
+  for (const id of ['swGrid', 'swRecent']) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) pickColor(b.dataset.color); });
+  $('swCustom').addEventListener('input', e => pickColor(e.target.value));
+  $('swMore').addEventListener('click', () => {
+    const open = $('swPalette').hidden;
+    $('swPalette').hidden = !open; $('swMore').setAttribute('aria-expanded', open);
+  });
+  for (const b of document.querySelectorAll('#themeSeg button')) b.addEventListener('click', () => setLook(b.dataset.theme));
   $('swWidth').addEventListener('click', e => { const b = e.target.closest('button'); if (b) applyStyle({ width: +b.dataset.w }); });
   $('swDash').addEventListener('click', e => { const b = e.target.closest('button'); if (b) applyStyle({ dash: b.dataset.dash }); });
   $('swDel').addEventListener('click', () => deleteSelected());
@@ -3922,7 +4026,7 @@ select.num { width: auto; }
   // Synced: drawings of every symbol, indicator settings, drawing style, calculator, footprint steps.
   // Kept per device: symbol and timeframe on screen, panel layout, the Claude API key.
   const SYNC_FILE = 'smc-chart-sync.json';
-  const SYNC_KEYS = ['smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc'];
+  const SYNC_KEYS = ['smc.theme', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc'];
   const isSyncKey = k => SYNC_KEYS.includes(k) || k.startsWith('smc.draw.') || k.startsWith('smc.fpq.');
   const sync = Object.assign({ token: '', login: '', gist: '', rev: 0, dirty: false, at: 0 }, store.get('smc.sync', {}));
   const saveSync = () => { try { localStorage.setItem('smc.sync', JSON.stringify(sync)); } catch {} };
