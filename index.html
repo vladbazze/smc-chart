@@ -3598,8 +3598,10 @@ select.num { width: auto; }
   }
 
   // ---------- long / short position ----------
+  // a position's edges sit on the centres of the candles its times fall in, also when it was drawn on a lower timeframe
+  const xOfCandle = t => { const l = timeToLogical(t); return l == null ? null : xOfLogical(Math.floor(l + 1e-6)); };
   function posGeom(d) {
-    const x1 = xOfTime(d.t1), x2 = xOfTime(d.t2);
+    const x1 = xOfCandle(d.t1), x2 = xOfCandle(d.t2);
     const ye = yOf(d.entry), ys = yOf(d.stop), yt = yOf(d.target);
     if ([x1, x2, ye, ys, yt].some(v => v == null)) return null;
     return { x1: Math.min(x1, x2), x2: Math.max(x1, x2), ye, ys, yt };
