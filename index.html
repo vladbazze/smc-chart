@@ -4006,6 +4006,15 @@ select.num { width: auto; }
     aim.on = false;
     onChartClick({ point: { x: aim.x, y: aim.y } });
   }
+  // a finger lifted from the chart leaves no crosshair behind (the chart would otherwise keep it on screen)
+  const clearCross = () => {
+    if (aim.on || drag.on) return;
+    if (chart.clearCrosshairPosition) chart.clearCrosshairPosition();
+    state.hover = null;
+    legendIdx = null; renderLegend();   // the legend goes back to the latest candle
+  };
+  window.addEventListener('pointerup', e => { if (e.pointerType === 'touch') setTimeout(clearCross, 0); });
+  window.addEventListener('touchend', e => { if (!e.touches.length) setTimeout(clearCross, 0); });
   chartEl.addEventListener('pointerdown', e => {
     if (e.pointerType !== 'touch' || !AIM_TOOLS.has(state.tool)) return;
     e.stopPropagation();
@@ -4019,7 +4028,7 @@ select.num { width: auto; }
   window.addEventListener('pointermove', e => { if (aim.on && e.pointerType === 'touch') aimAt(e.clientX, e.clientY); });
   window.addEventListener('touchmove', e => { if (!aim.on) return; if (e.cancelable) e.preventDefault(); const t = e.touches[0]; if (t) aimAt(t.clientX, t.clientY); }, { passive: false });
   for (const ev of ['pointerup', 'touchend']) window.addEventListener(ev, aimEnd);
-  window.addEventListener('pointercancel', () => { aim.on = false; });
+  window.addEventListener('pointercancel', () => { aim.on = false; setTimeout(clearCross, 0); });
   function drawAim() {
     if (!aim.on) return;
     ctx.save();
