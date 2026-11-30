@@ -3263,6 +3263,7 @@ select.num { width: auto; }
       drawLevelLabels(paneW, w);
       drawSimTags(paneW, w);
       drawCountdown(paneW, w, paneH);
+      drawPosTags(paneW, w);   // above the countdown, so the selected position's prices are never hidden
     }
     requestAnimationFrame(render);
   }
@@ -3719,8 +3720,9 @@ select.num { width: auto; }
     const cx = x1 + w / 2, maxX = x1 + Math.max(w, 1);
     const off = (y) => (y < ye ? y - 11 : y + 11);
     if (sel) {   // text only for the position you are working with
-      tag(`Тейк ${fmt(d.target, prec)} · ${pct2(m.tgtPct)} · +${money(m.profitUsd)}`, cx, off(yt), bull, '#fff', x1, null);
-      tag(`Стоп ${fmt(d.stop, prec)} · ${pct2(m.stopPct)} · −${money(m.riskUsd)}`, cx, off(ys), bear, '#fff', x1, null);
+      // prices go to the price scale (drawPosTags); the tool keeps the move in % and the money
+      tag(`Тейк ${pct2(m.tgtPct)} · +${money(m.profitUsd)}`, cx, off(yt), bull, '#fff', x1, null);
+      tag(`Стоп ${pct2(m.stopPct)} · −${money(m.riskUsd)}`, cx, off(ys), bear, '#fff', x1, null);
       const side = d.type === 'long' ? 'Лонг' : 'Шорт';
       const rr = isFinite(m.rr) ? m.rr.toFixed(2) : '—';
       tag(`${side} ${fmtSize(m.size)} ${baseAsset()} · R:R ${rr}${trTxt}`, cx, ye, css('--panel'), m.valid ? fg : bear, x1, null);
@@ -3739,6 +3741,31 @@ select.num { width: auto; }
     const custom = st.up || st.down || st.fill != null;
     const a = st.fill != null ? st.fill : 0.18;
     return { up, down, upZone: custom ? hexA(up, a) : css('--bull-zone'), downZone: custom ? hexA(down, a) : css('--bear-zone') };
+  }
+  // the selected position on the price scale: take, entry and stop prices in their colours, with dashed guides to the scale
+  function drawPosTags(paneW, w) {
+    const d = selectedDrawing();
+    if (!isPos(d)) return;
+    const g = posGeom(d);
+    if (!g) return;
+    const L = posLook(d), prec = precisionFor(d.entry);
+    const rows = [[d.target, g.yt, L.up, '#fff'], [d.stop, g.ys, L.down, '#fff'], [d.entry, g.ye, css('--fg'), css('--bg')]];
+    ctx.save();
+    ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+    const maxY = state.priceClip ? state.priceClip.h : Infinity;
+    for (const [, y, c] of rows) {
+      if (g.x2 >= paneW || y < 0 || y > maxY) continue;
+      ctx.strokeStyle = c; ctx.globalAlpha = 0.7;
+      ctx.beginPath(); ctx.moveTo(g.x2, Math.round(y) + 0.5); ctx.lineTo(paneW, Math.round(y) + 0.5); ctx.stroke();
+    }
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    ctx.font = `600 11px ${css('--font-num')}`;
+    for (const [p, y, c, tc] of rows) {
+      if (y < 0 || y > maxY) continue;
+      ctx.fillStyle = c; ctx.fillRect(paneW, y - 9, w - paneW, 18);
+      ctx.fillStyle = tc; ctx.fillText(fmt(p, prec), paneW + 5, y + 4);
+    }
+    ctx.restore();
   }
   function posHandles(d) {
     const g = posGeom(d);
