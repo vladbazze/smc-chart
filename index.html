@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SMC Chart</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0c1016">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -296,6 +301,35 @@ select.num { width: auto; }
   }
 }
 .hdr-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+/* phones on their side: one thin header row, the drawing tools in a column on the left, the rest is chart */
+@media (orientation: landscape) and (max-height: 540px) {
+  body { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  header.strip {
+    grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px;
+    padding-top: calc(3px + env(safe-area-inset-top, 0px)); padding-bottom: 3px;
+  }
+  header.strip::-webkit-scrollbar { display: none; }
+  header.strip > * { flex: none; }
+  header .sym input { width: 92px; font-size: 13px; padding: 3px 6px; }
+  header .tag, header .spacer, #status .chip-t, header #cd { display: none; }
+  header .quote .px { font-size: 14px; }
+  .hdr-btns { flex-wrap: nowrap; gap: 4px; }
+  .hdr-btns .btn-t { display: none; }
+  .seg button, .btn { padding: 4px 8px; font-size: 11.5px; }
+  .tools-bar {
+    grid-column: 1; grid-row: 2; flex-direction: column; flex-wrap: nowrap; align-items: stretch;
+    overflow-y: auto; overflow-x: hidden; gap: 6px; padding: 4px;
+    padding-left: max(4px, env(safe-area-inset-left, 0px)); padding-right: 4px;
+    border-bottom: 0; border-right: 1px solid var(--line);
+  }
+  .tools-bar .seg.tools { flex-direction: column; }
+  .tools-bar .seg.tools button { min-width: 0; padding: 5px; }
+  .tools-bar .check { font-size: 0; justify-content: center; }
+  .tools-bar .check input { width: 18px; height: 18px; }
+  .tools-bar .group { display: none; }
+  .stage { grid-column: 2; grid-row: 2; }
+  .tools-bar[hidden] + .stage { grid-column: 1 / -1; }
+}
 /* look menu */
 .theme-pop { width: min(300px, calc(100% - 16px)); }
 .theme-opts { display: grid; gap: 6px; }
@@ -427,6 +461,7 @@ select.num { width: auto; }
   <span class="spacer"></span>
   <span class="chip" id="status"><span class="chip-t">Загрузка</span></span>
   <div class="hdr-btns">
+    <button class="btn" id="fsBtn" aria-pressed="false" title="Полный экран: без панели браузера" hidden>⛶ <span class="btn-t">Полный экран</span></button>
     <button class="btn" id="undoBtn" disabled title="Отменить (Ctrl+Z)" aria-label="Отменить">↶</button>
     <button class="btn" id="redoBtn" disabled title="Вернуть (Ctrl+Y или Ctrl+Shift+Z)" aria-label="Вернуть">↷</button>
     <button class="btn" id="toolsToggle" aria-pressed="true" title="Показать или скрыть инструменты рисования">✎ <span class="btn-t">Рисование</span></button>
@@ -4707,6 +4742,22 @@ select.num { width: auto; }
     e.stopPropagation();
     bandH[h.id] = BAND_DEF[h.id]; store.set('smc.bandh', bandH); layoutBands();
   }, true);
+
+  // ---------- full screen (no browser bars) and installing as an app ----------
+  {
+    const root = document.documentElement;
+    const can = !!(root.requestFullscreen || root.webkitRequestFullscreen);
+    const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+    $('fsBtn').hidden = !can;
+    $('fsBtn').addEventListener('click', () => {
+      if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else (root.requestFullscreen || root.webkitRequestFullscreen).call(root, { navigationUI: 'hide' })?.catch?.(() => {});
+    });
+    const sync = () => { const on = !!fsEl(); $('fsBtn').setAttribute('aria-pressed', on); $('fsBtn').title = on ? 'Выйти из полного экрана' : 'Полный экран: без панели браузера'; };
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
 
   // ---------- look menu ----------
   function setThemePop(open) {
