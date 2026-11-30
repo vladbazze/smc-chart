@@ -396,7 +396,14 @@ select.num { width: auto; }
   background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-left: 4px solid var(--accent);
   border-radius: 8px; padding: 8px 12px; font-size: 13px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
 }
-.sim-toast.up { border-left-color: var(--bull); } .sim-toast.down { border-left-color: var(--bear); }
+.sim-toast.up { border-left-color: var(--bull); }
+.install-bar {
+  position: absolute; z-index: 8; left: 0; right: 0; bottom: 44px; margin-inline: auto; width: max-content; max-width: calc(100% - 16px);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+  background: var(--panel); color: var(--fg); border: 1px solid var(--accent); border-radius: 10px;
+  padding: 8px 10px; font-size: 13px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.install-bar span { flex: 1 1 200px; min-width: 0; } .sim-toast.down { border-left-color: var(--bear); }
 #syncBtn[data-s="ok"] { color: var(--bull); }
 #syncBtn[data-s="err"] { color: var(--bear); border-color: var(--bear); }
 #syncBtn[data-s="busy"] { color: var(--accent); }
@@ -461,6 +468,7 @@ select.num { width: auto; }
   <span class="spacer"></span>
   <span class="chip" id="status"><span class="chip-t">Загрузка</span></span>
   <div class="hdr-btns">
+    <button class="btn" id="installBtn" title="Установить SMC Chart как приложение" hidden>⤓ <span class="btn-t">Установить</span></button>
     <button class="btn" id="fsBtn" aria-pressed="false" title="Полный экран: без панели браузера" hidden>⛶ <span class="btn-t">Полный экран</span></button>
     <button class="btn" id="undoBtn" disabled title="Отменить (Ctrl+Z)" aria-label="Отменить">↶</button>
     <button class="btn" id="redoBtn" disabled title="Вернуть (Ctrl+Y или Ctrl+Shift+Z)" aria-label="Вернуть">↷</button>
@@ -518,6 +526,11 @@ select.num { width: auto; }
       <button class="btn" id="rpExit" title="Выйти из повтора к живому графику">✕<span class="rp-exit-t"> Выйти</span></button>
     </div>
     <div class="sim-toast" id="simToast" hidden role="status"></div>
+    <div class="install-bar" id="installBar" hidden role="dialog" aria-label="Установка приложения">
+      <span>Установить <b>SMC Chart</b> как приложение: иконка на экране, без панели браузера</span>
+      <button class="btn primary" id="installYes">Установить</button>
+      <button class="btn sm" id="installNo" aria-label="Не сейчас">✕</button>
+    </div>
     <div class="settings sync-pop" id="syncPop" hidden role="dialog" aria-label="Аккаунт">
       <div class="set-head"><span>Аккаунт</span><button class="btn sm" id="syncClose" aria-label="Закрыть">✕</button></div>
       <div id="syncOut">
@@ -4767,6 +4780,36 @@ select.num { width: auto; }
     document.addEventListener('fullscreenchange', sync);
     document.addEventListener('webkitfullscreenchange', sync);
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+    // installing: the browser offers it when the page qualifies; a button in the header and a one-time bar ask for it
+    const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+    let installEv = null;
+    const hideInstall = () => { $('installBtn').hidden = true; $('installBar').hidden = true; };
+    async function doInstall() {
+      if (!installEv) {
+        // no prompt from the browser (iPhone, or not offered yet): say how to do it by hand
+        toast(/iPhone|iPad/i.test(navigator.userAgent) ? 'В Safari: «Поделиться» → «На экран Домой»' : 'В меню браузера ⋮ выберите «Установить приложение» или «Добавить на главный экран»');
+        return;
+      }
+      installEv.prompt();
+      const res = await installEv.userChoice.catch(() => null);
+      installEv = null;
+      hideInstall();
+      if (res && res.outcome === 'accepted') toast('Устанавливаю: иконка SMC Chart появится на экране', 'up');
+    }
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      installEv = e;
+      if (standalone) return;
+      $('installBtn').hidden = false;
+      if (!store.get('smc.installNo', false)) $('installBar').hidden = false;
+    });
+    window.addEventListener('appinstalled', () => { installEv = null; hideInstall(); toast('Приложение установлено', 'up'); });
+    $('installBtn').addEventListener('click', doInstall);
+    $('installYes').addEventListener('click', doInstall);
+    $('installNo').addEventListener('click', () => { $('installBar').hidden = true; store.set('smc.installNo', true); });
+    // phones without the browser's prompt (iPhone): the button still shows the way
+    if (!standalone && /iPhone|iPad/i.test(navigator.userAgent)) $('installBtn').hidden = false;
   }
 
   // ---------- look menu ----------
