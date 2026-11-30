@@ -981,6 +981,9 @@ select.num { width: auto; }
   const vzLevels = [];
 
   function applyTheme() {
+    // the phone's status bar takes the header's colour, so it blends with the page instead of a black strip
+    const tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.content = css('--panel') || '#0c1016';
     chart.applyOptions({
       layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--muted'), fontFamily: css('--font-num') },
       grid: { vertLines: { color: css('--line') }, horzLines: { color: css('--line') } },
