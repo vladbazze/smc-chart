@@ -339,6 +339,51 @@ select.num { width: auto; }
 }
 .theme-opts button small { grid-column: 2; font-weight: 500; font-size: 11.5px; color: var(--muted); }
 .theme-opts button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+/* several charts: the menu, and the page that holds them */
+.lay-prev { grid-row: span 2; width: 54px; height: 32px; box-sizing: border-box; border-radius: 6px; padding: 2px; gap: 2px; display: grid; background: var(--line); }
+.lay-prev i { background: var(--panel); border-radius: 3px; }
+.lay-prev.l2 { grid-template-columns: 1fr 1fr; }
+.lay-prev.l3 { grid-template-columns: 1.4fr 1fr; grid-template-rows: 1fr 1fr; }
+.lay-prev.l3 i:first-child { grid-row: span 2; }
+.lay-prev.l4 { grid-template: 1fr 1fr / 1fr 1fr; }
+.lay-extra { display: grid; gap: 8px; margin-top: 10px; }
+.lay-note { margin: 0; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+html.host, html.host body { height: 100%; overflow: hidden; background: var(--line); }
+html.host body > :not(#host) { display: none !important; }
+#host { position: fixed; inset: 0; display: grid; gap: 2px; background: var(--line);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+#host iframe { border: 0; width: 100%; height: 100%; min-width: 0; min-height: 0; display: block; background: var(--bg); }
+#host[data-n="2"] { grid-template-columns: 1fr 1fr; }
+#host[data-n="3"] { grid-template-columns: 1.45fr 1fr; grid-template-rows: 1fr 1fr; }
+#host[data-n="3"] > iframe:first-child { grid-row: span 2; }
+#host[data-n="4"] { grid-template: 1fr 1fr / 1fr 1fr; }
+@media (orientation: portrait) {
+  #host[data-n="2"] { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  #host[data-n="3"] { grid-template-columns: 1fr; grid-template-rows: 1.3fr 1fr 1fr; }
+  #host[data-n="3"] > iframe:first-child { grid-row: auto; }
+}
+@media (orientation: portrait) and (max-width: 700px) { #host[data-n="4"] { grid-template: repeat(4, 1fr) / 1fr; } }
+#host[data-max] { grid-template: 1fr / 1fr !important; }
+#host[data-max] > iframe { grid-area: 1 / 1 / 2 / 2 !important; }
+/* inside one of several charts the header keeps icons only */
+html.pane .btn-t, html.pane .tag, html.pane .chip-t { display: none; }
+html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }   /* every button stays in reach, even in a narrow chart */
+/* a small chart (phone, or 4 on a laptop): the header is one row that scrolls sideways; coin, timeframe and buttons first */
+@media (max-width: 700px), (max-height: 560px) {
+  html.pane header.strip { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; gap: 6px; padding-top: 4px; padding-bottom: 4px; }
+  html.pane header.strip > * { flex: none; }
+  html.pane header .spacer, html.pane header #cd, html.pane header .chg { display: none; }
+  html.pane header .sym input { width: 86px; font-size: 13px; padding: 3px 6px; }
+  html.pane header #tf { order: 1; }
+  html.pane header .hdr-btns { order: 2; }
+  html.pane header #layoutBtn { order: -1; }
+  html.pane header #symSeg { order: 3; }
+  html.pane header .quote { order: 5; }
+  html.pane header #status { order: 6; }
+  html.pane header .quote .px { font-size: 13px; }
+  html.pane header .seg button, html.pane .hdr-btns .btn { padding: 3px 7px; font-size: 11.5px; }
+  html.pane .hdr-btns { flex-wrap: nowrap; gap: 4px; }
+}
 .th-prev { grid-row: span 2; width: 54px; height: 32px; border-radius: 6px; border: 1px solid rgba(0,0,0,.18); position: relative; overflow: hidden; }
 .th-prev i { position: absolute; bottom: 6px; width: 7px; border-radius: 1px; }
 .th-prev i:nth-child(1) { left: 9px; height: 12px; } .th-prev i:nth-child(2) { left: 20px; height: 18px; bottom: 9px; } .th-prev i:nth-child(3) { left: 31px; height: 10px; bottom: 14px; } .th-prev i:nth-child(4) { left: 42px; height: 15px; bottom: 8px; }
@@ -474,6 +519,7 @@ select.num { width: auto; }
     <button class="btn" id="redoBtn" disabled title="Вернуть (Ctrl+Y или Ctrl+Shift+Z)" aria-label="Вернуть">↷</button>
     <button class="btn" id="toolsToggle" aria-pressed="true" title="Показать или скрыть инструменты рисования">✎ <span class="btn-t">Рисование</span></button>
     <button class="btn" id="setToggle" aria-pressed="false" title="Индикаторы и настройки">⚙ <span class="btn-t">Индикаторы</span></button>
+    <button class="btn" id="layoutBtn" aria-pressed="false" title="Несколько графиков: 3 таймфрейма одной монеты или 2–4 актива рядом"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="vertical-align:-1px"><rect x="0.7" y="0.7" width="10.6" height="10.6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.4"/></svg> <span class="btn-t">Графики</span></button>
     <button class="btn" id="themeBtn" aria-pressed="false" title="Оформление: стандарт, серый, графит"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="vertical-align:-1px"><circle cx="6" cy="6" r="5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 1a5 5 0 0 1 0 10z" fill="currentColor"/></svg> <span class="btn-t">Оформление</span></button>
     <button class="btn" id="simToggle" aria-pressed="false" title="Тренажёр: торговля на истории и на живом рынке без риска">▶ <span class="btn-t">Тренажёр</span></button>
     <button class="btn" id="syncBtn" aria-pressed="false" title="Аккаунт: рисунки и настройки на всех устройствах">☁ <span class="btn-t" id="syncBtnT">Аккаунт</span></button>
@@ -507,6 +553,21 @@ select.num { width: auto; }
 
 <div class="stage">
   <div class="plot">
+    <div class="settings theme-pop" id="layoutPop" hidden role="dialog" aria-label="Несколько графиков">
+      <div class="set-head"><span>Графики на экране</span><button class="btn sm" id="layoutClose" aria-label="Закрыть">✕</button></div>
+      <div class="theme-opts" id="layoutSeg" role="group" aria-label="Раскладка">
+        <button data-lay="1"><span class="lay-prev"><i></i></span>Один график<small>как обычно</small></button>
+        <button data-lay="tf"><span class="lay-prev l3"><i></i><i></i><i></i></span>3 таймфрейма<small>одна монета: 15m крупно, рядом 1H и 4H</small></button>
+        <button data-lay="2"><span class="lay-prev l2"><i></i><i></i></span>2 актива<small>например BTC и ETH рядом</small></button>
+        <button data-lay="3"><span class="lay-prev l3"><i></i><i></i><i></i></span>3 актива<small>BTC, ETH, SOL</small></button>
+        <button data-lay="4"><span class="lay-prev l4"><i></i><i></i><i></i><i></i></span>4 актива<small>сетка 2 × 2</small></button>
+      </div>
+      <div class="lay-extra" id="layExtra" hidden>
+        <label class="check"><input type="checkbox" id="layLink"> Одна монета на всех графиках</label>
+        <button class="btn" id="layMax">Развернуть этот график</button>
+      </div>
+      <p class="lay-note" style="margin-top:10px">Монета и таймфрейм у каждого графика свои — переключаются в его шапке. Курсор общий: время видно на всех графиках, цена — на графиках той же монеты. Рисунки одной монеты общие для всех её таймфреймов.</p>
+    </div>
     <div class="settings theme-pop" id="themePop" hidden role="dialog" aria-label="Оформление">
       <div class="set-head"><span>Оформление</span><button class="btn sm" id="themeClose" aria-label="Закрыть">✕</button></div>
       <div class="theme-opts" id="themeSeg" role="group" aria-label="Оформление">
@@ -859,9 +920,95 @@ select.num { width: auto; }
   </aside>
 </div>
 
+<script>
+// Several charts on one screen: the page then holds one copy of itself per chart (index.html?pane=N&s=…&tf=…).
+// The layout lives in localStorage 'smc.layout' = { kind: 'tf' | '2' | '3' | '4', n, link, panes: [{ s, tf }] }.
+(() => {
+  const ls = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+  const qs = new URLSearchParams(location.search);
+  if (qs.has('pane')) {
+    window.__smcPane = { i: +qs.get('pane') || 0, s: (qs.get('s') || 'BTCUSDT').toUpperCase(), tf: qs.get('tf') || '1h' };
+    document.documentElement.classList.add('pane');
+  }
+  const DEF_SYMS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT'];
+  // kind '1' goes back to one chart (the one the choice was made on); cur = { s, tf } of that chart
+  window.__smcLayout = (kind, cur) => {
+    const old = ls.get('smc.layout') || {};
+    if (kind === '1') { ls.set('smc.symbol', cur.s); ls.set('smc.tf', cur.tf); ls.set('smc.layout', { ...old, n: 1 }); return; }
+    if (kind === 'tf') { ls.set('smc.layout', { kind, n: 3, link: true, panes: ['15m', '1h', '4h'].map(tf => ({ s: cur.s, tf })) }); return; }
+    const n = +kind, panes = [{ s: cur.s, tf: cur.tf }], used = new Set([cur.s]);
+    const prev = old.kind && old.kind !== 'tf' && Array.isArray(old.panes) ? old.panes : [];
+    for (const p of [...prev, ...DEF_SYMS.map(s => ({ s, tf: cur.tf }))]) {
+      if (panes.length >= n) break;
+      if (!p || !p.s || used.has(p.s)) continue;
+      used.add(p.s); panes.push({ s: p.s, tf: p.tf || cur.tf });
+    }
+    ls.set('smc.layout', { kind, n, link: false, panes });
+  };
+  if (window.__smcPane || window.top !== window.self) return;
+  const L = ls.get('smc.layout');
+  if (!L || !(L.n > 1) || !Array.isArray(L.panes) || L.panes.length < L.n) return;
+  window.__smcHost = true;
+  const root = document.documentElement;
+  root.classList.add('host');
+  const theme = () => {
+    const t = ls.get('smc.theme') || 'std';
+    if (t === 'std') root.removeAttribute('data-theme'); else root.dataset.theme = t;
+    const tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.content = getComputedStyle(root).getPropertyValue('--panel').trim() || '#0c1016';
+  };
+  theme();
+  window.addEventListener('storage', e => { if (e.key === 'smc.theme') theme(); });
+  const grid = document.createElement('div');
+  grid.id = 'host'; grid.dataset.n = L.n;
+  const frames = L.panes.slice(0, L.n).map((p, i) => {
+    const f = document.createElement('iframe');
+    f.src = location.pathname + '?pane=' + i + '&s=' + encodeURIComponent(p.s) + '&tf=' + encodeURIComponent(p.tf);
+    f.allow = 'clipboard-read; clipboard-write; fullscreen';
+    f.title = 'График ' + (i + 1);
+    grid.appendChild(f);
+    return f;
+  });
+  document.body.appendChild(grid);
+  const TO = location.origin === 'null' ? '*' : location.origin;
+  const save = () => ls.set('smc.layout', L);
+  const send = (msg, except) => frames.forEach((f, i) => { if (i !== except && f.contentWindow) f.contentWindow.postMessage(msg, TO); });
+  window.addEventListener('message', e => {
+    const m = e.data, from = frames.findIndex(f => f.contentWindow === e.source);
+    if (from < 0 || !m || !m.smc) return;
+    if (m.smc === 'pane') {   // a chart switched its coin or timeframe
+      const p = L.panes[from], symChanged = p.s !== m.s;
+      p.s = m.s; p.tf = m.tf;
+      if (symChanged && L.link) { L.panes.forEach(q => { q.s = m.s; }); send({ smc: 'sym', s: m.s }, from); }
+      save();
+    } else if (m.smc === 'link') {
+      L.link = !!m.on;
+      if (L.link) { const s = L.panes[from].s; L.panes.forEach(q => { q.s = s; }); send({ smc: 'sym', s }, from); }
+      save();
+    } else if (m.smc === 'layout') {
+      window.__smcLayout(m.kind, L.panes[from]);
+      location.reload();
+    } else if (m.smc === 'xhair') send(m, from);
+    else if (m.smc === 'max') {
+      const on = grid.dataset.max !== String(from);
+      if (on) grid.dataset.max = from; else delete grid.dataset.max;
+      frames.forEach((f, i) => { f.hidden = on && i !== from; });
+      send({ smc: 'maxed', i: on ? from : -1 }, -1);
+    } else if (m.smc === 'fs') {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fsEl) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else { const rq = root.requestFullscreen || root.webkitRequestFullscreen; if (rq) { const pr = rq.call(root, { navigationUI: 'hide' }); if (pr && pr.catch) pr.catch(() => {}); } }
+    }
+  });
+})();
+</script>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <script>
 (() => {
+  if (window.__smcHost) return;   // the page only holds several charts (see the script above)
   // Binance USDT-M perpetual futures
   // replay (trainer): all = the full candles, idx = the last one shown, clock = when that candle closed
   const rp = { on: false, all: null, idx: 0, clock: 0, playing: false, speed: 3, timer: null, startT: 0,
@@ -874,6 +1021,11 @@ select.num { width: auto; }
   const TZ = -new Date().getTimezoneOffset() * 60; // show local time on the axis
 
   const $ = id => document.getElementById(id);
+  // one of several charts on the screen: its coin and timeframe come from the address and are kept by the page around it;
+  // the account sync and the trainer run in the first chart only
+  const PANE = window.__smcPane || null;
+  const MAIN = !PANE || PANE.i === 0;
+  const toHost = m => { if (PANE) parent.postMessage(m, location.origin === 'null' ? '*' : location.origin); };
   let syncHook = null;   // set by the account sync below: notes that a synced key changed
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -881,8 +1033,8 @@ select.num { width: auto; }
   };
 
   const state = {
-    symbol: store.get('smc.symbol', 'BTCUSDT'),
-    tf: store.get('smc.tf', '1h'),
+    symbol: PANE ? PANE.s : store.get('smc.symbol', 'BTCUSDT'),
+    tf: PANE && TF_SEC[PANE.tf] ? PANE.tf : store.get('smc.tf', '1h'),
     tool: 'cursor',
     bars: [], times: [],
     fvgs: [],
@@ -3186,7 +3338,37 @@ select.num { width: auto; }
     const l = param && param.point ? chart.timeScale().coordinateToLogical(param.point.x) : null;
     legendIdx = l == null ? null : Math.round(l);
     renderLegend();
+    if (PANE) postCross(param && param.point ? { t: l == null ? null : logicalToTime(l), p: series.coordinateToPrice(param.point.y) } : null);
   });
+  // the shared crosshair: where the cursor is on this chart is shown on the others (time on all, price on the same coin)
+  let crossSent = false;
+  function postCross(pt) {
+    if (!pt || pt.t == null) { if (crossSent) { crossSent = false; toHost({ smc: 'xhair', t: null }); } return; }
+    crossSent = true;
+    toHost({ smc: 'xhair', s: state.symbol, t: pt.t, p: pt.p });
+  }
+  function drawRemoteCross(paneW, paneH, priceH) {
+    const m = state.xhair;
+    if (!m || m.t == null || state.hoverXY) return;
+    const x = xOfTime(m.t);
+    if (x == null || x < 0 || x > paneW) return;
+    const c = css('--muted');
+    ctx.save();
+    ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.setLineDash([4, 4]); ctx.globalAlpha = 0.9;
+    const xx = Math.round(x) + 0.5;
+    ctx.beginPath(); ctx.moveTo(xx, 0); ctx.lineTo(xx, paneH); ctx.stroke();
+    if (m.s === state.symbol && m.p != null) {
+      const y = yOf(m.p);
+      if (y != null && y >= 0 && y <= priceH) {
+        const yy = Math.round(y) + 0.5;
+        ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(paneW, yy); ctx.stroke();
+        ctx.setLineDash([]); ctx.globalAlpha = 1;
+        ctx.fillStyle = css('--accent');
+        ctx.beginPath(); ctx.arc(xx, yy, 3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
 
   function finishDrawing(id) {
     state.pending = null;
@@ -3257,7 +3439,18 @@ select.num { width: auto; }
   const cv = $('overlay'), mainCtx = cv.getContext('2d');
   const uv = $('underlay'), uctx = uv.getContext('2d');
   let ctx = mainCtx;   // drawing functions paint on `ctx`; it points at the underlay while zones under the candles are drawn
+  let lastPaint = 0, lastInput = 0;
+  // a small chart's header scrolls sideways; the mouse wheel scrolls it too
+  if (PANE) document.querySelector('header.strip').addEventListener('wheel', e => {
+    const h = e.currentTarget;
+    if (h.scrollWidth > h.clientWidth + 1 && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { h.scrollLeft += e.deltaY; e.preventDefault(); }
+  }, { passive: false });
+  if (PANE) for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'])
+    window.addEventListener(ev, () => { lastInput = Date.now(); }, { capture: true, passive: true });
   function render() {
+    // several charts on screen: the ones not being touched redraw about 15 times a second instead of every frame
+    if (PANE && Date.now() - lastInput > 1500 && performance.now() - lastPaint < 66) { requestAnimationFrame(render); return; }
+    lastPaint = performance.now();
     const dpr = window.devicePixelRatio || 1;
     const w = cv.clientWidth, h = cv.clientHeight;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
@@ -3310,6 +3503,7 @@ select.num { width: auto; }
       drawDivs();
       drawBandLabels(paneW, paneH);
       drawBandGrips(paneW, paneH);
+      if (PANE) drawRemoteCross(paneW, paneH, priceH);
       ctx.restore();
       drawLevelLabels(paneW, w);
       drawSimTags(paneW, w);
@@ -4029,6 +4223,7 @@ select.num { width: auto; }
     if (chart.clearCrosshairPosition) chart.clearCrosshairPosition();
     state.hover = null;
     legendIdx = null; renderLegend();   // the legend goes back to the latest candle
+    if (PANE) postCross(null);
   };
   window.addEventListener('pointerup', e => { if (e.pointerType === 'touch') setTimeout(clearCross, 0); });
   window.addEventListener('touchend', e => { if (!e.touches.length) setTimeout(clearCross, 0); });
@@ -4366,7 +4561,8 @@ select.num { width: auto; }
     }[tool] || '');
   }
   function setTf(tf) {
-    state.tf = tf; store.set('smc.tf', tf);
+    state.tf = tf;
+    if (PANE) toHost({ smc: 'pane', s: state.symbol, tf }); else store.set('smc.tf', tf);
     for (const b of $('tf').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.tf === tf);
     vzSyncInputs();
   }
@@ -4555,7 +4751,7 @@ select.num { width: auto; }
     $('toolsToggle').setAttribute('aria-pressed', uiCfg.tools);
     $('setToggle').setAttribute('aria-pressed', !$('settings').hidden);
   }
-  function setSettings(open) { $('settings').hidden = !open; if (open) { setSyncPop(false); setThemePop(false); } applyUi(); }
+  function setSettings(open) { $('settings').hidden = !open; if (open) { setSyncPop(false); setThemePop(false); setLayoutPop(false); } applyUi(); }
   $('aiClose').addEventListener('click', closeAi);
   $('aiAsk').addEventListener('click', aiAsk);
   $('aiCopy').addEventListener('click', aiCopyText);
@@ -4596,7 +4792,9 @@ select.num { width: auto; }
   function setSymbol(v) {
     symInput.value = v;
     if (v === state.symbol) return;
-    state.symbol = v; store.set('smc.symbol', v); markSymbol(); load();
+    state.symbol = v;
+    if (PANE) toHost({ smc: 'pane', s: v, tf: state.tf }); else store.set('smc.symbol', v);
+    markSymbol(); load();
   }
   function commitSymbol() {
     const v = symInput.value.trim().toUpperCase().replace(/\.P$/, '');
@@ -4774,8 +4972,9 @@ select.num { width: auto; }
     const root = document.documentElement;
     const can = !!(root.requestFullscreen || root.webkitRequestFullscreen);
     const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
-    $('fsBtn').hidden = !can;
+    $('fsBtn').hidden = !can || (PANE && !MAIN);
     $('fsBtn').addEventListener('click', () => {
+      if (PANE) { toHost({ smc: 'fs' }); return; }
       if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
       else (root.requestFullscreen || root.webkitRequestFullscreen).call(root, { navigationUI: 'hide' })?.catch?.(() => {});
     });
@@ -4819,7 +5018,7 @@ select.num { width: auto; }
   function setThemePop(open) {
     $('themePop').hidden = !open;
     $('themeBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; setSyncPop(false); applyUi(); }
+    if (open) { $('settings').hidden = true; setSyncPop(false); setLayoutPop(false); applyUi(); }
   }
   $('themeBtn').addEventListener('click', () => setThemePop($('themePop').hidden));
   $('themeClose').addEventListener('click', () => setThemePop(false));
@@ -4918,7 +5117,7 @@ select.num { width: auto; }
   }
   // live: every price update of the coin on screen
   function simTick(sym, px) {
-    if (rp.on || !(px > 0)) return;
+    if (!MAIN || rp.on || !(px > 0)) return;
     const prev = livePx[sym];
     livePx[sym] = px;
     liveChk[sym] = Date.now();
@@ -4929,7 +5128,7 @@ select.num { width: auto; }
   // live: minutes not seen tick by tick (page closed, phone asleep, another coin) are checked on 1-minute candles
   let catchBusy = false;
   async function simCatchUp(all) {
-    if (catchBusy) return;
+    if (!MAIN || catchBusy) return;
     const a = accs.live, syms = [...new Set(a.trades.map(t => t.sym))];
     if (!syms.length) return;
     catchBusy = true;
@@ -5599,7 +5798,7 @@ select.num { width: auto; }
   function setSyncPop(open) {
     $('syncPop').hidden = !open;
     $('syncBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; setThemePop(false); applyUi(); renderSyncPop(); }
+    if (open) { $('settings').hidden = true; setThemePop(false); setLayoutPop(false); applyUi(); renderSyncPop(); }
   }
 
   async function gh(path, opts = {}) {
@@ -5701,7 +5900,7 @@ select.num { width: auto; }
       if (syncAgain) { syncAgain = false; syncSchedule(800); }
     }
   }
-  syncHook = k => {
+  if (MAIN) syncHook = k => {
     if (!sync.token || !isSyncKey(k)) return;
     syncSeq++;
     if (!sync.dirty) { sync.dirty = true; saveSync(); }
@@ -5763,8 +5962,8 @@ select.num { width: auto; }
     const url = location.origin + location.pathname + '#sync=' + sync.token;
     setSyncState('ok', (await copyText(url)) ? 'Ссылка скопирована. Отправьте её себе и откройте на телефоне.' : 'Скопируйте ссылку вручную: ' + url);
   });
-  document.addEventListener('visibilitychange', () => { if (sync.token) syncNow(); });
-  setInterval(() => { if (sync.token && !document.hidden) syncNow(); }, 45000);
+  document.addEventListener('visibilitychange', () => { if (MAIN && sync.token) syncNow(); });
+  setInterval(() => { if (MAIN && sync.token && !document.hidden) syncNow(); }, 45000);
   // login link: #sync=<key>; the key is taken out of the address right away
   function syncFromHash() {
     const m = location.hash.match(/sync=([\w-]+)/);
@@ -5773,10 +5972,72 @@ select.num { width: auto; }
     if (m[1] !== sync.token) syncConnect(m[1]); else syncNow();
     return true;
   }
-  window.addEventListener('hashchange', syncFromHash);
-  if (!syncFromHash()) {
-    if (sync.token) { setSyncState(sync.dirty ? 'busy' : 'ok', ''); syncNow(); }
-    else setSyncState('', '');
+  if (MAIN) {
+    window.addEventListener('hashchange', syncFromHash);
+    if (!syncFromHash()) {
+      if (sync.token) { setSyncState(sync.dirty ? 'busy' : 'ok', ''); syncNow(); }
+      else setSyncState('', '');
+    }
+  } else {
+    $('syncBtn').hidden = true;
+    $('simToggle').hidden = true;
+  }
+
+  // ---------- several charts on screen ----------
+  function setLayoutPop(open) {
+    $('layoutPop').hidden = !open;
+    $('layoutBtn').setAttribute('aria-pressed', open);
+    if (open) { $('settings').hidden = true; setThemePop(false); setSyncPop(false); applyUi(); renderLayoutPop(); }
+  }
+  function renderLayoutPop() {
+    const L = store.get('smc.layout', null);
+    const cur = PANE && L && L.n > 1 ? (L.kind === 'tf' ? 'tf' : String(L.n)) : '1';
+    for (const b of $('layoutSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.lay === cur);
+    $('layExtra').hidden = !PANE;
+    $('layLink').checked = !!(L && L.link);
+  }
+  $('layoutBtn').addEventListener('click', () => setLayoutPop($('layoutPop').hidden));
+  $('layoutClose').addEventListener('click', () => setLayoutPop(false));
+  $('layoutSeg').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const kind = b.dataset.lay;
+    if (PANE) { toHost({ smc: 'layout', kind }); return; }
+    if (kind === '1') { setLayoutPop(false); return; }
+    window.__smcLayout(kind, { s: state.symbol, tf: state.tf });
+    location.reload();
+  });
+  $('layLink').addEventListener('change', e => toHost({ smc: 'link', on: e.target.checked }));
+  $('layMax').addEventListener('click', () => { toHost({ smc: 'max' }); setLayoutPop(false); });
+  if (PANE) {
+    window.addEventListener('message', e => {
+      const m = e.data;
+      if (e.source !== parent || !m || !m.smc) return;
+      if (m.smc === 'sym') { if (m.s !== state.symbol && !rp.on) setSymbol(m.s); }
+      else if (m.smc === 'xhair') state.xhair = m.t == null ? null : m;
+      else if (m.smc === 'maxed') $('layMax').textContent = m.i === PANE.i ? 'Вернуть все графики' : 'Развернуть этот график';
+    });
+    // changes made on another chart: drawings of the same coin and the look apply in place, indicator settings reload the chart
+    const RELOAD_KEYS = ['smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.style'];
+    let reloadTimer = null;
+    const takeDrawings = () => {
+      if (drag.on || brush.on || state.pending) { setTimeout(takeDrawings, 600); return; }
+      state.drawings = store.get('smc.draw.' + state.symbol, []);
+      if (!state.drawings.some(d => d.id === state.selected)) state.selected = null;
+      histReset(); updateSelUI();
+    };
+    window.addEventListener('storage', e => {
+      const k = e.key;
+      if (!k) return;
+      if (k === 'smc.draw.' + state.symbol && !rp.on) takeDrawings();
+      else if (k === 'smc.theme') {
+        const t = store.get(k, 'std');
+        if (THEMES.includes(t) && t !== themeName) { themeName = t; setThemeAttr(); applyTheme(); if (state.bars.length) { refreshVolume(); refreshRsi(); } }
+      } else if (k === 'smc.paper' && !MAIN) simAdopt(store.get(k, null));
+      else if (RELOAD_KEYS.includes(k)) { clearTimeout(reloadTimer); reloadTimer = setTimeout(() => location.reload(), 900); }
+      // the first chart sends to the account whatever the other charts changed
+      if (MAIN && syncHook && isSyncKey(k)) syncHook(k);
+    });
   }
 
   // ---------- start ----------
