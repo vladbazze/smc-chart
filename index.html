@@ -4135,7 +4135,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (touch && key !== 'body') {
       // a finger moves the handle by how much it moves, so the handle can be pulled from just beside it and stays visible
       const hp = key === 'p1' || key === 'p2' ? [xOfTime(d[key].t), yOf(d[key].p)]
-        : key === 'entry' || key === 'stop' || key === 'target' ? [x, yOf(d[key])]
+        : key === 'entry' ? [xOfCandle(d.t1), yOf(d.entry)]
+        : key === 'stop' || key === 'target' ? [x, yOf(d[key])]
         : key === 'h' ? [x, yOf(d.p1.p)] : null;
       if (hp && hp[0] != null && hp[1] != null) { drag.ox = hp[0] - x; drag.oy = hp[1] - y; }
     }
@@ -4156,7 +4157,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       if (d.type === 'trend' || d.type === 'ray' || d.type === 'channel') d[key] = level(d[key === 'p1' ? 'p2' : 'p1'], pt);
       else d[key] = mods.shift ? { t: pt.t, p: s[key].p } : pt;
     }
-    else if (key === 'entry' || key === 'stop' || key === 'target') d[key] = roundTick(pt.p);
+    else if (key === 'entry') {
+      // the entry handle, like TradingView's: its price is the entry, its candle is where the position (and its tracking) starts
+      d.entry = roundTick(pt.p);
+      if (!mods.shift && pt.t < Math.max(d.t1, d.t2)) d.t1 = pt.t;
+    }
+    else if (key === 'stop' || key === 'target') d[key] = roundTick(pt.p);
     else if (key === 'end') { if (pt.t > d.t1) d.t2 = pt.t; }
     else if (key === 'off') d.off = pt.p - lineP(d.p1, d.p2, pt.t);
     else if (key === 'body' && drag.startPt) {
