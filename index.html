@@ -118,10 +118,13 @@ header.strip { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
 .ti .tdot { fill: var(--raise); }
 .seg.tools button[aria-pressed="true"] .ti .tdot { fill: var(--panel); }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.quote { display: flex; align-items: baseline; gap: 10px; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
-.quote .px { font-size: 17px; font-weight: 600; }
+.quote { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; font-family: var(--font-num); font-variant-numeric: tabular-nums; line-height: 1.15; }
+/* the price on its own line, coloured by the last tick; under it the day's change and the time left in the candle */
+.quote .px { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; transition: color .25s; }
+.quote .q2 { display: flex; align-items: baseline; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .quote .chg { font-size: 12px; }
 .quote .cd { font-size: 12px; color: var(--muted); }
+.quote .cd:not(:empty)::before { content: ' · '; white-space: pre; }
 .up { color: var(--bull); } .down { color: var(--bear); }
 .spacer { flex: 1; }
 .chip {
@@ -312,6 +315,7 @@ select.num { width: auto; }
   header.strip > * { flex: none; }
   header .sym input { width: 92px; font-size: 13px; padding: 3px 6px; }
   header .tag, header .spacer, #status .chip-t, header #cd { display: none; }
+  header .quote { flex-direction: row; align-items: baseline; gap: 8px; }
   header .quote .px { font-size: 14px; }
   .hdr-btns { flex-wrap: nowrap; gap: 4px; }
   .hdr-btns .btn-t { display: none; }
@@ -391,6 +395,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   html.pane header #symSeg { order: 3; }
   html.pane header .quote { order: 5; }
   html.pane header #status { order: 6; }
+  html.pane header .quote { flex-direction: row; align-items: baseline; gap: 8px; }
   html.pane header .quote .px { font-size: 13px; }
   html.pane header .seg button, html.pane .hdr-btns .btn { padding: 3px 7px; font-size: 11.5px; }
   html.pane .hdr-btns { flex-wrap: nowrap; gap: 4px; }
@@ -496,7 +501,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   .tag, .btn-t, .cd-l, .chip-t, .legend .ohlc { display: none; }
   header.strip { gap: 6px 8px; }
   .seg button { padding: 5px 7px; }
-  .quote .px { font-size: 15px; }
+  .quote .px { font-size: 19px; }
   .chip::before { width: 8px; height: 8px; }
   .legend { font-size: 10.5px; gap: 1px 8px; max-width: calc(100% - 70px); }
 }
@@ -520,7 +525,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     <button data-tf="1m">1m</button><button data-tf="5m">5m</button><button data-tf="15m">15m</button>
     <button data-tf="1h">1H</button><button data-tf="4h">4H</button><button data-tf="1d">1D</button>
   </div>
-  <div class="quote"><span class="px" id="px">—</span><span class="chg" id="chg"></span><span class="cd" id="cd" title="Сколько осталось до закрытия текущей свечи"></span></div>
+  <div class="quote"><span class="px" id="px">—</span><span class="q2"><span class="chg" id="chg"></span><span class="cd" id="cd" title="Сколько осталось до закрытия текущей свечи"></span></span></div>
   <span class="spacer"></span>
   <span class="chip" id="status"><span class="chip-t">Загрузка</span></span>
   <div class="hdr-btns">
@@ -1469,16 +1474,21 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (state.ws) { state.ws.onclose = null; state.ws.close(); state.ws = null; }
   }
 
+  let quotePrev = null, quoteSym = null;
   function updateQuote() {
     const last = state.bars[state.bars.length - 1];
     if (!last) return;
     const prec = precisionFor(last.close);
-    $('px').textContent = fmt(last.close, prec);
+    const pxEl = $('px');
+    if (quoteSym !== state.symbol) { quoteSym = state.symbol; quotePrev = null; pxEl.className = 'px'; }
+    if (quotePrev != null && last.close !== quotePrev) pxEl.className = 'px ' + (last.close > quotePrev ? 'up' : 'down');
+    quotePrev = last.close;
+    pxEl.textContent = fmt(last.close, prec);
     document.title = `${fmt(last.close, prec)} · ${state.symbol}.P`;
     const chg = $('chg');
     if (state.open24) {
       const p = (last.close - state.open24) / state.open24 * 100;
-      chg.textContent = (p >= 0 ? '+' : '') + p.toFixed(2) + '% 24ч';
+      chg.textContent = (p >= 0 ? '+' : '') + p.toFixed(2).replace('.', ',') + '% · 24ч';
       chg.className = 'chg ' + (p >= 0 ? 'up' : 'down');
     } else chg.textContent = '';
   }
@@ -1549,7 +1559,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       cdShown = txt;
       const el = $('cd');
       el.replaceChildren();
-      if (txt) { const l = document.createElement('span'); l.className = 'cd-l'; l.textContent = 'закрытие через '; el.append(l, txt); }
+      if (txt) { const l = document.createElement('span'); l.className = 'cd-l'; l.textContent = 'до закрытия '; el.append(l, txt); }
     }
     const y = yOf(last.close);
     if (y == null || y < 0 || y > paneH) return;
