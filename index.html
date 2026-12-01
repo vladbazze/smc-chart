@@ -163,7 +163,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .plot { position: relative; flex: 1; min-width: 0; min-height: 0; }
 #chart { position: absolute; inset: 0; z-index: 1; }
 /* zones drawn under the candles (FVG): the chart's own background is transparent so they show through */
-#underlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+#underlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; visibility: hidden; }  /* copied into the chart's canvas, see underPrim */
 #overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
 .seg.tools { flex-wrap: wrap; }
 .btn.sm { padding: 3px 8px; font-size: 11.5px; }
@@ -332,6 +332,17 @@ select.num { width: auto; }
 }
 /* look menu */
 .theme-pop { width: min(300px, calc(100% - 16px)); }
+/* chart background and grid, like TradingView's canvas settings */
+.bg-sec { display: grid; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.bg-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.bg-row > span:first-child { min-width: 44px; font-weight: 600; }
+.bg-row .seg button { padding: 4px 7px; font-size: 11.5px; }
+.sw-pick { width: 30px; height: 24px; border-radius: 6px; border: 1px solid var(--line); cursor: pointer; padding: 0;
+  background-image: linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%), linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%);
+  background-size: 8px 8px; background-position: 0 0, 4px 4px; }
+.sw-pick[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--accent); }
+.sw-pick i { display: block; width: 100%; height: 100%; border-radius: 5px; }
+#bgPal .pal-grid { grid-template-columns: repeat(10, minmax(0, 20px)); }
 .theme-opts { display: grid; gap: 6px; }
 .theme-opts button {
   display: grid; grid-template-columns: 54px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left;
@@ -574,6 +585,26 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <button data-theme="std"><span class="th-prev th-std"><i></i><i></i><i></i><i></i></span>Стандарт<small>светлое или тёмное, как в системе</small></button>
         <button data-theme="grey"><span class="th-prev th-grey"><i></i><i></i><i></i><i></i></span>Серый<small>серое полотно, зелёные и красные свечи</small></button>
         <button data-theme="graphite"><span class="th-prev th-graphite"><i></i><i></i><i></i><i></i></span>Графит<small>тёмно-серое полотно, чёрно-белые свечи</small></button>
+      </div>
+      <div class="bg-sec">
+        <div class="bg-row"><span>Фон</span>
+          <div class="seg" id="bgMode" role="group" aria-label="Фон графика"><button data-m="theme">Как в оформлении</button><button data-m="solid">Цвет</button><button data-m="grad">Градиент</button></div>
+        </div>
+        <div class="bg-row" id="bgColors" hidden><span></span>
+          <button class="sw-pick" id="bgC1" data-k="c1" aria-expanded="false" title="Цвет фона (верх градиента)"><i></i></button>
+          <button class="sw-pick" id="bgC2" data-k="c2" aria-expanded="false" title="Низ градиента"><i></i></button>
+        </div>
+        <div class="bg-row"><span>Сетка</span>
+          <div class="seg" id="gridMode" role="group" aria-label="Линии сетки"><button data-g="both">Вся</button><button data-g="v">Верт.</button><button data-g="h">Гориз.</button><button data-g="none">Нет</button></div>
+          <button class="sw-pick" id="gridC" data-k="gc" aria-expanded="false" title="Цвет сетки"><i></i></button>
+        </div>
+        <div class="palette" id="bgPal" hidden>
+          <div class="pal-grid" id="bgGrid" role="group" aria-label="Палитра"></div>
+          <div class="pal-row">
+            <label class="pal-row">Свой цвет <input type="color" id="bgCustom" aria-label="Свой цвет"></label>
+            <button class="btn sm" id="bgReset" hidden>Цвет по умолчанию</button>
+          </div>
+        </div>
       </div>
     </div>
     <div class="rp-bar" id="rpBar" hidden role="toolbar" aria-label="Повтор истории">
@@ -1077,6 +1108,29 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 15 },
     rightPriceScale: { scaleMargins: { top: 0.08, bottom: 0.08 } },
   });
+  // The zones under the candles (FVG, the fills of zones and positions) are painted on the #underlay canvas, then copied into the
+  // chart's own canvas by a primitive on an empty series made before the candles: above the background and the grid, below the candles.
+  const underPrim = {
+    req: null,
+    attached(p) { this.req = p.requestUpdate; },
+    detached() { this.req = null; },
+    updateAllViews() {},
+    paneViews() { return underViews; },
+  };
+  const underRenderer = {
+    draw(target) {
+      const src = document.getElementById('underlay');
+      if (!src || !src.width) return;
+      target.useBitmapCoordinateSpace(({ context, mediaSize, bitmapSize }) => {
+        const k = src.width / Math.max(1, src.clientWidth || mediaSize.width);
+        const sw = Math.min(src.width, Math.round(mediaSize.width * k)), sh = Math.min(src.height, Math.round(mediaSize.height * k));
+        if (sw > 0 && sh > 0) context.drawImage(src, 0, 0, sw, sh, 0, 0, bitmapSize.width, bitmapSize.height);
+      });
+    },
+  };
+  const underViews = [{ renderer: () => underRenderer, zOrder: () => 'normal' }];
+  chart.addLineSeries({ priceScaleId: 'under', lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, color: 'rgba(0,0,0,0)' })
+    .attachPrimitive(underPrim);
   const series = chart.addCandlestickSeries({ borderVisible: false });
   const lineOpts = { lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false };
   const fitSeries = chart.addLineSeries({ ...lineOpts, lineWidth: 2 });
@@ -1132,13 +1186,42 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   const vzKS = chart.addLineSeries({ ...vzOpts, lineWidth: 2 });
   const vzLevels = [];
 
+  // chart background and grid (Оформление → Фон / Сетка): 'theme' keeps the look's own canvas
+  const bgCfg = Object.assign({ mode: 'theme', c1: '#131722', c2: '#2a2e39', grid: 'both', gc: null }, store.get('smc.bg', {}));
+  function bgBackground() {
+    if (bgCfg.mode === 'solid') return { type: 'solid', color: bgCfg.c1 };
+    if (bgCfg.mode === 'grad') return { type: 'gradient', topColor: bgCfg.c1, bottomColor: bgCfg.c2 };
+    return { type: 'solid', color: 'transparent' };
+  }
+  function lum(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return 0.5;
+    const n = parseInt(m[1], 16);
+    return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  }
+  // the price and time scales stay readable on any background
+  function bgText() {
+    if (bgCfg.mode === 'theme') return css('--muted');
+    const l = bgCfg.mode === 'grad' ? (lum(bgCfg.c1) + lum(bgCfg.c2)) / 2 : lum(bgCfg.c1);
+    return l < 0.5 ? '#b2b5be' : '#434651';
+  }
+  // grid colour: the chosen one, or a faint line that suits the background
+  function gridColor() {
+    if (bgCfg.gc) return bgCfg.gc;
+    if (bgCfg.mode === 'theme') return css('--line');
+    const l = bgCfg.mode === 'grad' ? (lum(bgCfg.c1) + lum(bgCfg.c2)) / 2 : lum(bgCfg.c1);
+    return l < 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.09)';
+  }
   function applyTheme() {
     // the phone's status bar takes the header's colour, so it blends with the page instead of a black strip
     const tc = document.querySelector('meta[name="theme-color"]');
     if (tc) tc.content = css('--panel') || '#0c1016';
     chart.applyOptions({
-      layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--muted'), fontFamily: css('--font-num') },
-      grid: { vertLines: { color: css('--line') }, horzLines: { color: css('--line') } },
+      layout: { background: bgBackground(), textColor: bgText(), fontFamily: css('--font-num') },
+      grid: {
+        vertLines: { color: gridColor(), visible: bgCfg.grid === 'both' || bgCfg.grid === 'v' },
+        horzLines: { color: gridColor(), visible: bgCfg.grid === 'both' || bgCfg.grid === 'h' },
+      },
       rightPriceScale: { borderColor: css('--line') },
       timeScale: { borderColor: css('--line') },
     });
@@ -3439,6 +3522,20 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   const cv = $('overlay'), mainCtx = cv.getContext('2d');
   const uv = $('underlay'), uctx = uv.getContext('2d');
   let ctx = mainCtx;   // drawing functions paint on `ctx`; it points at the underlay while zones under the candles are drawn
+  // a cheap fingerprint of everything painted on the underlay: when it changes, the chart repaints and copies it
+  let uHash = 0, uHashLast = -1;
+  const mixU = v => { uHash = (Math.imul(uHash, 31) + v) | 0; };
+  const mixStr = t => { t = String(t); for (let i = 0; i < t.length; i++) mixU(t.charCodeAt(i)); };
+  for (const m of ['fillRect', 'strokeRect', 'clearRect', 'rect', 'moveTo', 'lineTo', 'arc', 'quadraticCurveTo', 'bezierCurveTo', 'fill', 'stroke', 'fillText', 'strokeText', 'drawImage', 'setLineDash']) {
+    const f = uctx[m];
+    if (typeof f !== 'function') continue;
+    uctx[m] = function (...a) {
+      mixStr(m);
+      for (const x of a) typeof x === 'number' ? mixU(Math.round(x * 4)) : Array.isArray(x) ? x.forEach(y => mixU(Math.round(y * 4))) : typeof x === 'string' && mixStr(x);
+      if (m === 'fill' || m === 'stroke' || m === 'fillRect' || m === 'strokeRect' || m === 'fillText') { mixStr(this.fillStyle); mixStr(this.strokeStyle); mixU(Math.round(this.globalAlpha * 100)); mixU(Math.round(this.lineWidth * 4)); }
+      return f.apply(this, a);
+    };
+  }
   let lastPaint = 0, lastInput = 0;
   // a small chart's header scrolls sideways; the mouse wheel scrolls it too
   if (PANE) document.querySelector('header.strip').addEventListener('wheel', e => {
@@ -3461,6 +3558,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     uctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    uHash = 0; mixU(uv.width); mixU(uv.height);
     uctx.clearRect(0, 0, w, h);
     if (state.bars.length) {
       const paneW = chart.timeScale().width();
@@ -3510,6 +3608,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       drawCountdown(paneW, w, paneH);
       drawPosTags(paneW, w);   // above the countdown, so the selected position's prices are never hidden
     }
+    if (uHash !== uHashLast) { uHashLast = uHash; if (underPrim.req) underPrim.req(); }
     requestAnimationFrame(render);
   }
 
@@ -4688,7 +4787,6 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const open = $('swPalette').hidden;
     $('swPalette').hidden = !open; $('swMore').setAttribute('aria-expanded', open);
   });
-  for (const b of document.querySelectorAll('#themeSeg button')) b.addEventListener('click', () => setLook(b.dataset.theme));
   $('swWidth').addEventListener('click', e => { const b = e.target.closest('button'); if (b) applyStyle({ width: +b.dataset.w }); });
   $('swDash').addEventListener('click', e => { const b = e.target.closest('button'); if (b) applyStyle({ dash: b.dataset.dash }); });
   $('swDel').addEventListener('click', () => deleteSelected());
@@ -5027,10 +5125,43 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     $('themePop').hidden = !open;
     $('themeBtn').setAttribute('aria-pressed', open);
     if (open) { $('settings').hidden = true; setSyncPop(false); setLayoutPop(false); applyUi(); }
+    else if (bgPick) { bgPick = null; renderBg(); }
   }
   $('themeBtn').addEventListener('click', () => setThemePop($('themePop').hidden));
   $('themeClose').addEventListener('click', () => setThemePop(false));
   for (const b of document.querySelectorAll('#themeSeg button')) b.addEventListener('click', () => setLook(b.dataset.theme));
+
+  // background and grid
+  let bgPick = null;   // which colour the palette is open for: 'c1' | 'c2' | 'gc'
+  for (const c of PALETTE) $('bgGrid').append(swatch(c));
+  function renderBg() {
+    for (const b of $('bgMode').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.m === bgCfg.mode);
+    for (const b of $('gridMode').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.g === bgCfg.grid);
+    $('bgColors').hidden = bgCfg.mode === 'theme';
+    $('bgC2').hidden = bgCfg.mode !== 'grad';
+    $('bgC1').title = bgCfg.mode === 'grad' ? 'Верх градиента' : 'Цвет фона';
+    $('bgC1').firstChild.style.background = bgCfg.c1;
+    $('bgC2').firstChild.style.background = bgCfg.c2;
+    $('gridC').firstChild.style.background = gridColor();
+    $('gridC').hidden = bgCfg.grid === 'none';
+    for (const id of ['bgC1', 'bgC2', 'gridC']) $(id).setAttribute('aria-expanded', bgPick === $(id).dataset.k);
+    $('bgPal').hidden = !bgPick;
+    $('bgReset').hidden = bgPick !== 'gc';
+    if (bgPick) { const v = bgPick === 'gc' ? (bgCfg.gc || '#808080') : bgCfg[bgPick]; if (/^#[0-9a-f]{6}$/i.test(v)) $('bgCustom').value = v; }
+  }
+  function setBg(patch) {
+    Object.assign(bgCfg, patch);
+    store.set('smc.bg', bgCfg);
+    applyTheme(); renderBg();
+  }
+  $('bgMode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { bgPick = null; setBg({ mode: b.dataset.m }); } });
+  $('gridMode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { if (b.dataset.g === 'none' && bgPick === 'gc') bgPick = null; setBg({ grid: b.dataset.g }); } });
+  for (const id of ['bgC1', 'bgC2', 'gridC']) $(id).addEventListener('click', () => { const k = $(id).dataset.k; bgPick = bgPick === k ? null : k; renderBg(); });
+  $('bgGrid').addEventListener('click', e => { const b = e.target.closest('.swatch'); if (b && bgPick) setBg({ [bgPick]: b.dataset.color }); });
+  $('bgCustom').addEventListener('input', e => { if (bgPick) setBg({ [bgPick]: e.target.value }); });
+  $('bgReset').addEventListener('click', () => { bgPick = null; setBg({ gc: null }); });
+  renderBg();
+
 
   // ---------- trainer: paper trading on the live market and on replayed history ----------
   // Two separate accounts. «Повтор истории» hides the candles after a chosen moment and brings them back one by one;
@@ -5781,7 +5912,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // Synced: drawings of every symbol, indicator settings, drawing style, calculator, footprint steps.
   // Kept per device: symbol and timeframe on screen, panel layout, the Claude API key.
   const SYNC_FILE = 'smc-chart-sync.json';
-  const SYNC_KEYS = ['smc.paper', 'smc.theme', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc'];
+  const SYNC_KEYS = ['smc.paper', 'smc.theme', 'smc.bg', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc'];
   const isSyncKey = k => SYNC_KEYS.includes(k) || k.startsWith('smc.draw.') || k.startsWith('smc.fpq.');
   const sync = Object.assign({ token: '', login: '', gist: '', rev: 0, dirty: false, at: 0 }, store.get('smc.sync', {}));
   const saveSync = () => { try { localStorage.setItem('smc.sync', JSON.stringify(sync)); } catch {} };
@@ -6026,7 +6157,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       else if (m.smc === 'maxed') $('layMax').textContent = m.i === PANE.i ? 'Вернуть все графики' : 'Развернуть этот график';
     });
     // changes made on another chart: drawings of the same coin and the look apply in place, indicator settings reload the chart
-    const RELOAD_KEYS = ['smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.style'];
+    const RELOAD_KEYS = ['smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.style', 'smc.bg'];
     let reloadTimer = null;
     const takeDrawings = () => {
       if (drag.on || brush.on || state.pending) { setTimeout(takeDrawings, 600); return; }
