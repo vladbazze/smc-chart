@@ -3852,8 +3852,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if ([x1, x2, ye, ys, yt].some(v => v == null)) return null;
     return { x1: Math.min(x1, x2), x2: Math.max(x1, x2), ye, ys, yt };
   }
-  // How the position played out on the candles inside its time span, like TradingView's position tool:
-  // it starts when the price touches the entry, then runs until the stop or the target is hit (along each candle's path).
+  // How the position played out on the candles inside its time span: it starts on the candle at its left edge
+  // (the entry handle sets that candle), then runs until the stop or the target is hit (along each candle's path).
   function posTrack(d) {
     const b = state.bars, n = b.length;
     if (!n) return null;
@@ -3861,13 +3861,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const tA = Math.min(d.t1, d.t2), tB = Math.max(d.t1, d.t2);
     let i = 0;
     while (i < n && b[i].time + step() <= tA) i++;      // the candle the position starts in
-    let start = -1;
-    for (; i < n && b[i].time <= tB; i++) if (b[i].low <= d.entry && b[i].high >= d.entry) { start = i; break; }
-    if (start < 0) return null;
+    if (i >= n || b[i].time > tB) return null;
+    const start = i;
     for (let k = start; k < n && b[k].time <= tB; k++) {
       const c = b[k];
       const path = c.close >= c.open ? [c.open, c.low, c.high, c.close] : [c.open, c.high, c.low, c.close];
-      let p0 = k === start ? d.entry : b[k - 1].close;
+      let p0 = k === start ? c.open : b[k - 1].close;
       for (const p1 of path) {
         const lo = Math.min(p0, p1), hi = Math.max(p0, p1);
         const hitS = d.stop >= lo && d.stop <= hi, hitT = d.target >= lo && d.target <= hi;
