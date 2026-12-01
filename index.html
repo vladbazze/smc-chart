@@ -3852,8 +3852,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if ([x1, x2, ye, ys, yt].some(v => v == null)) return null;
     return { x1: Math.min(x1, x2), x2: Math.max(x1, x2), ye, ys, yt };
   }
-  // How the position played out on the candles inside its time span: it starts on the candle at its left edge
-  // (the entry handle sets that candle), then runs until the stop or the target is hit (along each candle's path).
+  // How the position played out on the candles inside its time span: it opens when the price touches the entry,
+  // then runs until the stop or the target is hit (along each candle's path). Once open, it is drawn from the left edge.
   function posTrack(d) {
     const b = state.bars, n = b.length;
     if (!n) return null;
@@ -3862,11 +3862,14 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     let i = 0;
     while (i < n && b[i].time + step() <= tA) i++;      // the candle the position starts in
     if (i >= n || b[i].time > tB) return null;
-    const start = i;
-    for (let k = start; k < n && b[k].time <= tB; k++) {
+    const start = i;                                     // the left edge: where the drawing starts
+    let open = -1;                                       // the candle that touched the entry
+    for (; i < n && b[i].time <= tB; i++) if (b[i].low <= d.entry && b[i].high >= d.entry) { open = i; break; }
+    if (open < 0) return null;
+    for (let k = open; k < n && b[k].time <= tB; k++) {
       const c = b[k];
       const path = c.close >= c.open ? [c.open, c.low, c.high, c.close] : [c.open, c.high, c.low, c.close];
-      let p0 = k === start ? c.open : b[k - 1].close;
+      let p0 = k === open ? d.entry : b[k - 1].close;
       for (const p1 of path) {
         const lo = Math.min(p0, p1), hi = Math.max(p0, p1);
         const hitS = d.stop >= lo && d.stop <= hi, hitT = d.target >= lo && d.target <= hi;
@@ -3878,7 +3881,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       }
     }
     // still running: up to the last candle inside the span
-    let end = start;
+    let end = open;
     while (end + 1 < n && b[end + 1].time <= tB) end++;
     const last = b[end].close;
     return { start, end, exit: last, done: end === n - 1 ? null : 'time', dir };
