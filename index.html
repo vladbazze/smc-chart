@@ -4163,7 +4163,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         const a = Math.min(0.8, ((d.style || {}).fill ?? 0.18) * 1.6 + 0.2);
         ctx.fillStyle = hexA(win ? bull : bear, a);
         const right = Math.max(xe, xs + 2);
-        underFill(() => ctx.fillRect(xs, Math.min(ye, yx), right - xs, Math.abs(yx - ye)));
+        // while the trade is open the fill runs to the position's right edge; once closed it ends at the exit candle
+        const fillR = tr.done ? right : Math.max(right, x2);
+        underFill(() => ctx.fillRect(xs, Math.min(ye, yx), fillR - xs, Math.abs(yx - ye)));
         ctx.save();
         ctx.strokeStyle = fg; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]); ctx.globalAlpha = 0.85;
         ctx.beginPath(); ctx.moveTo(xs, ye); ctx.lineTo(right, yx); ctx.stroke();
