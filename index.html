@@ -373,6 +373,8 @@ select.num { width: auto; }
 .coin-row:hover { background: var(--raise); }
 .coin-row[aria-selected="true"] { background: var(--raise); box-shadow: inset 3px 0 0 var(--accent); }
 .coin-row b { font-weight: 700; }
+.coin-row small { font: 11px var(--font-ui, inherit); color: var(--muted); margin-left: 6px; font-weight: 400; }
+#coinGroup button { padding: 5px 10px; font-size: 12px; }
 .coin-row .cp { color: var(--muted); }
 .coin-row .cc { text-align: right; }
 .coin-edit summary { cursor: pointer; font-size: 12px; color: var(--muted); }
@@ -586,14 +588,15 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
 <div class="stage">
   <div class="plot">
     <div class="settings coin-pop" id="coinPop" hidden role="dialog" aria-label="Монеты">
-      <div class="set-head"><span>Монеты бота</span><button class="btn sm" id="coinClose" aria-label="Закрыть">✕</button></div>
+      <div class="set-head"><span>Активы</span><button class="btn sm" id="coinClose" aria-label="Закрыть">✕</button></div>
+      <div class="seg" id="coinGroup" role="group" aria-label="Группа"><button data-g="crypto">Монеты бота</button><button data-g="tradfi">Металлы, нефть, акции</button></div>
       <div class="coin-tools">
         <input id="coinFind" type="search" placeholder="Найти: SOL, PEPE…" autocomplete="off" spellcheck="false" aria-label="Поиск монеты">
         <div class="seg" id="coinSort" role="group" aria-label="Порядок"><button data-s="list">Как в боте</button><button data-s="up">Рост</button><button data-s="down">Падение</button></div>
       </div>
       <div class="coin-list" id="coinList" role="listbox" aria-label="Монеты"></div>
       <p class="lay-note" id="coinNote"></p>
-      <details class="coin-edit">
+      <details class="coin-edit" id="coinEditBox">
         <summary>Изменить список</summary>
         <textarea id="coinText" rows="5" spellcheck="false" aria-label="Список монет"></textarea>
         <p class="lay-note">Через пробел, запятую или с новой строки: BTC, ETH, 1000PEPE… Можно вставить список из конфига бота как есть.</p>
@@ -4971,7 +4974,33 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   let coins = store.get('smc.coins', null);
   if (!Array.isArray(coins) || !coins.length) coins = BOT_COINS.slice();
-  let coinSort = 'list', tickers = null, tickersAt = 0;
+  let coinSort = 'list', coinGroup = 'crypto', tickers = null, tickersAt = 0, tradfi = null;
+  // Binance TradFi perpetuals (USDT-M, same API): metals, energy, stocks, index funds. Names for the ones we know;
+  // any other TradFi contract Binance lists is found in exchangeInfo and shown under its ticker.
+  const TRADFI_NAMES = {
+    XAU: 'Золото', XAG: 'Серебро', XPT: 'Платина', XPD: 'Палладий', COPPER: 'Медь', HG: 'Медь',
+    CL: 'Нефть WTI', BZ: 'Нефть Brent', NATGAS: 'Природный газ', NG: 'Природный газ',
+    SPX: 'S&P 500', SPY: 'S&P 500 (SPY)', QQQ: 'Nasdaq 100 (QQQ)', NDX: 'Nasdaq 100', DJI: 'Dow Jones', IWM: 'Russell 2000',
+    TSLA: 'Tesla', NVDA: 'Nvidia', AAPL: 'Apple', MSFT: 'Microsoft', AMZN: 'Amazon', GOOGL: 'Alphabet', META: 'Meta', NFLX: 'Netflix',
+    AMD: 'AMD', MSTR: 'Strategy', COIN: 'Coinbase', HOOD: 'Robinhood', PLTR: 'Palantir', CRCL: 'Circle', INTC: 'Intel', BABA: 'Alibaba',
+  };
+  async function loadTradfi() {
+    if (tradfi) return;
+    try {
+      const r = await fetch(REST + '/exchangeInfo');
+      if (!r.ok) throw new Error(r.status);
+      const info = await r.json(), out = [];
+      for (const x of info.symbols || []) {
+        if (x.status !== 'TRADING' || x.quoteAsset !== 'USDT' || !/PERPETUAL/.test(x.contractType || '')) continue;
+        const sub = (x.underlyingSubType || []).join(' ');
+        const isTf = /TRADI?FI/i.test(x.contractType) || /tradfi|stock|equit|commodit|metal|energy|etf/i.test(sub) ||
+          /^(COMMODITY|EQUITY|STOCK|ETF|FOREX)$/i.test(x.underlyingType || '') || TRADFI_NAMES[x.baseAsset] != null;
+        if (isTf && x.symbol === x.baseAsset + 'USDT') out.push(x.baseAsset);
+      }
+      const order = Object.keys(TRADFI_NAMES), rank = c => { const k = order.indexOf(c); return k < 0 ? order.length : k; };
+      tradfi = out.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));   // metals, energy, indices, stocks, then the rest
+    } catch { tradfi = []; }
+  }
   async function loadTickers() {
     if (tickers && Date.now() - tickersAt < 20000) return;
     try {
@@ -4987,7 +5016,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     for (const b of $('coinSort').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.s === coinSort);
     // Binance lists small-priced coins per 1000 (PEPE → 1000PEPE)
     const binName = c => tickers && !tickers.get(c + 'USDT') && tickers.get('1000' + c + 'USDT') ? '1000' + c : c;
-    let rows = coins.map((c, i) => { c = binName(c); return { c, i, t: tickers ? tickers.get(c + 'USDT') : null }; });
+    const src = coinGroup === 'tradfi' ? (tradfi || []) : coins;
+    for (const b of $('coinGroup').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.g === coinGroup);
+    $('coinEditBox').hidden = coinGroup === 'tradfi';
+    $('coinFind').placeholder = coinGroup === 'tradfi' ? 'Найти: XAU, TSLA…' : 'Найти: SOL, PEPE…';
+    $('coinSort').querySelector('[data-s="list"]').textContent = coinGroup === 'tradfi' ? 'По группам' : 'Как в боте';
+    let rows = src.map((c, i) => { c = binName(c); return { c, i, t: tickers ? tickers.get(c + 'USDT') : null }; });
     const missing = tickers ? rows.filter(r => !r.t).map(r => r.c) : [];
     if (tickers) rows = rows.filter(r => r.t);
     if (q) rows = rows.filter(r => r.c.includes(q));
@@ -5001,6 +5035,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       b.className = 'coin-row'; b.type = 'button'; b.dataset.sym = r.c + 'USDT';
       b.setAttribute('role', 'option'); b.setAttribute('aria-selected', b.dataset.sym === state.symbol);
       const n = document.createElement('b'); n.textContent = r.c;
+      if (TRADFI_NAMES[r.c]) { const sm = document.createElement('small'); sm.textContent = TRADFI_NAMES[r.c]; n.append(sm); }
       const p = document.createElement('span'); p.className = 'cp';
       const ch = document.createElement('span'); ch.className = 'cc';
       if (r.t) {
@@ -5010,6 +5045,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       }
       b.append(n, p, ch);
       list.append(b);
+    }
+    if (coinGroup === 'tradfi') {
+      $('coinNote').textContent = !tradfi ? 'Загружаю список Binance…' : !tradfi.length
+        ? 'Binance не отдал список TradFi-контрактов. Можно открыть контракт по тикеру в поиске: XAU, XAG, CL, TSLA.'
+        : `${rows.length} контрактов TradFi на фьючерсах Binance. Форекса и индексов вроде DXY и GER40 на Binance нет.`;
+      return;
     }
     $('coinNote').textContent = (tickers ? `${rows.length} из ${coins.length - missing.length}` : `${coins.length} монет`) +
       (missing.length ? ` · нет на фьючерсах Binance: ${missing.join(', ')}` : '');
@@ -5029,6 +5070,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('coinFind').addEventListener('input', renderCoins);
   $('coinFind').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('coinList').querySelector('.coin-row'); if (b) b.click(); } });
   $('coinSort').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { coinSort = b.dataset.s; renderCoins(); } });
+  $('coinGroup').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    coinGroup = b.dataset.g; renderCoins();
+    if (coinGroup === 'tradfi') Promise.all([loadTradfi(), loadTickers()]).then(() => { if (!$('coinPop').hidden) renderCoins(); });
+  });
   $('coinList').addEventListener('click', e => { const b = e.target.closest('.coin-row'); if (b) { setSymbol(b.dataset.sym); setCoinPop(false); } });
   $('coinSave').addEventListener('click', () => { const v = parseCoins($('coinText').value); if (v.length) { coins = v; store.set('smc.coins', coins); renderCoins(); } });
   $('coinReset').addEventListener('click', () => { coins = BOT_COINS.slice(); store.set('smc.coins', null); $('coinText').value = coins.join(', '); renderCoins(); });

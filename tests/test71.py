@@ -16,9 +16,12 @@ with sync_playwright() as pw:
         if u.startswith('file'): return r.continue_()
         if 'unpkg' in u: return r.fulfill(body=lib,content_type='application/javascript')
         q=parse_qs(urlparse(u).query)
+        if 'exchangeInfo' in u:
+            syms=[{'symbol':b+'USDT','baseAsset':b,'quoteAsset':'USDT','status':'TRADING','contractType':ct,'underlyingType':ut,'underlyingSubType':st} for b,ct,ut,st in [('BTC','PERPETUAL','COIN',['PoW']),('XAU','TRADIFI_PERPETUAL','COMMODITY',[]),('XAG','PERPETUAL','COIN',['TradFi']),('CL','PERPETUAL','COIN',[]),('TSLA','TRADIFI_PERPETUAL','EQUITY',[]),('QQQ','PERPETUAL','INDEX',['TradFi']),('ETH','PERPETUAL','COIN',['Layer-1'])]]
+            return r.fulfill(body=json.dumps({'symbols':syms}),content_type='application/json',headers={'access-control-allow-origin':'*'})
         if 'ticker/24hr' in u and 'symbol=' not in u:
             import random
-            arr=[{'symbol':c+'USDT','lastPrice':str(round(random.uniform(0.1,90000),4)),'priceChangePercent':str(round(random.uniform(-15,8),2)),'quoteVolume':'1000000'} for c in ['BTC','ETH','SOL','XRP','1000PEPE','DOGE','ADA','HYPE','TRUMP','S','KAS','1000SHIB','BCH','LINK','AVAX']]
+            arr=[{'symbol':c+'USDT','lastPrice':str(round(random.uniform(0.1,90000),4)),'priceChangePercent':str(round(random.uniform(-15,8),2)),'quoteVolume':'1000000'} for c in ['BTC','ETH','SOL','XRP','1000PEPE','DOGE','ADA','HYPE','TRUMP','S','KAS','1000SHIB','BCH','LINK','AVAX','XAU','XAG','CL','TSLA','QQQ']]
             return r.fulfill(body=json.dumps(arr),content_type='application/json',headers={'access-control-allow-origin':'*'})
         if 'klines' in u:
             iv=q['interval'][0]
@@ -39,7 +42,11 @@ with sync_playwright() as pw:
         print(' find pep', p.evaluate("[...document.querySelectorAll('#coinList .coin-row b')].map(b=>b.textContent).join(',')"))
         p.click('#coinList .coin-row'); p.wait_for_timeout(800)
         print(' symbol', p.evaluate("__s.symbol"), p.evaluate("document.getElementById('coinPop').hidden"))
-        p.click('#coinBtn'); p.click('.coin-edit summary'); p.fill('#coinText','BTC/USDT:USDT, ETH/USDT:USDT\nSHIB1000/USDT:USDT PEPEUSDT'); p.click('#coinSave'); p.wait_for_timeout(200)
+        p.click('#coinBtn'); p.fill('#coinFind',''); p.click('#coinSort button[data-s="list"]'); p.click('#coinGroup button[data-g="tradfi"]'); p.wait_for_timeout(600)
+        print(' tradfi', p.evaluate("[...document.querySelectorAll('#coinList .coin-row b')].map(b=>b.textContent).join(' | ')"), '/', p.evaluate("document.getElementById('coinNote').textContent"))
+        p.screenshot(path=f'tradfi_{name}.png')
+        p.click('#coinList .coin-row'); p.wait_for_timeout(800); print(' opened', p.evaluate("__s.symbol"))
+        p.click('#coinBtn'); p.click('#coinGroup button[data-g="crypto"]'); p.click('.coin-edit summary'); p.fill('#coinText','BTC/USDT:USDT, ETH/USDT:USDT\nSHIB1000/USDT:USDT PEPEUSDT'); p.click('#coinSave'); p.wait_for_timeout(200)
         print(' saved', p.evaluate("localStorage.getItem('smc.coins')"))
         c.close()
     b.close()

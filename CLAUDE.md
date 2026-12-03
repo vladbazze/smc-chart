@@ -33,6 +33,7 @@ often in the «Серый» look, and also on a Windows laptop.
   and linked coin go through `postMessage`.
 - Coin list (☰ «Монеты» next to the symbol): `BOT_COINS` = the trading bots' list in Binance names, editable and synced
   (`smc.coins`); prices and 24h change from one `/ticker/24hr` call.
+  Second tab: Binance TradFi perpetuals (metals, oil, stocks, index funds) found in `/exchangeInfo`, names in `TRADFI_NAMES`.
 - «Разбор участка» copies a text summary of a chart range for Vlad to paste to Claude for analysis.
 
 ## Conventions
