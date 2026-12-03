@@ -377,6 +377,9 @@ select.num { width: auto; }
 #coinGroup button { padding: 5px 10px; font-size: 12px; }
 .coin-row .cp { color: var(--muted); }
 .coin-row .cc { text-align: right; }
+.coin-head { position: sticky; top: 0; z-index: 1; padding: 5px 10px; font-size: 11px; font-weight: 700; letter-spacing: .03em;
+  color: var(--muted); background: var(--panel); border-bottom: 1px solid var(--line); }
+.coin-head span { font-weight: 400; margin-left: 4px; }
 .coin-edit summary { cursor: pointer; font-size: 12px; color: var(--muted); }
 .coin-edit textarea { width: 100%; box-sizing: border-box; margin-top: 8px; font: 12px var(--font-num); background: var(--raise); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; }
 .lay-note { margin: 0; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
@@ -567,6 +570,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     <button data-tool="hray" title="Горизонтальный луч: от точки вправо (J)" aria-label="Горизонтальный луч"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.2" class="tdot"/><path d="M7.2 12H21.5"/><path d="M18.5 9l3 3-3 3"/></svg></button>
     <button data-tool="trend" title="Линия по двум точкам (T)" aria-label="Линия"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 17.4L17.4 6.6"/><circle cx="5" cy="19" r="2.2" class="tdot"/><circle cx="19" cy="5" r="2.2" class="tdot"/></svg></button>
     <button data-tool="ray" title="Луч: от первой точки через вторую до края графика" aria-label="Луч"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="19" r="2.2" class="tdot"/><path d="M6.6 17.4L21 3"/><path d="M15.5 3H21v5.5"/></svg></button>
+    <button data-tool="path" title="Путь: ломаная со стрелкой на конце (W) · закончить — клик по последней точке, двойной клик или Enter" aria-label="Путь"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18.5l4.4-4.4M10.3 13.4l1.4 1.1M14.6 14.1L21 7.5"/><path d="M15.5 7.5H21V13"/><circle cx="8.7" cy="12.7" r="2" class="tdot"/><circle cx="13" cy="15.6" r="2" class="tdot"/></svg></button>
     <button data-tool="brush" title="Кисть: зажмите и рисуйте от руки (B)" aria-label="Кисть"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17.5c2.5 0 2.8-4.5 5.6-4.5 2.6 0 2.2 4.5 5 4.5 3 0 3.4-7.5 6.4-10"/></svg></button>
     <button data-tool="channel" title="Параллельный канал (C)" aria-label="Канал"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5L14.5 3M9.5 21L21 9.5"/><path d="M6.2 17.8L17.8 6.2" stroke-dasharray="2 2.4"/></svg></button>
     <button data-tool="fib" title="Коррекция по Фибоначчи (F)" aria-label="Фибо"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4.5h18M3 9.5h13M3 14h16M3 19.5h18"/></svg></button>
@@ -592,7 +596,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       <div class="seg" id="coinGroup" role="group" aria-label="Группа"><button data-g="crypto">Монеты бота</button><button data-g="tradfi">Металлы, нефть, акции</button></div>
       <div class="coin-tools">
         <input id="coinFind" type="search" placeholder="Найти: SOL, PEPE…" autocomplete="off" spellcheck="false" aria-label="Поиск монеты">
-        <div class="seg" id="coinSort" role="group" aria-label="Порядок"><button data-s="list">Как в боте</button><button data-s="up">Рост</button><button data-s="down">Падение</button></div>
+        <div class="seg" id="coinSort" role="group" aria-label="Порядок"><button data-s="sector">По секторам</button><button data-s="list">Как в боте</button><button data-s="up">Рост</button><button data-s="down">Падение</button></div>
       </div>
       <div class="coin-list" id="coinList" role="listbox" aria-label="Монеты"></div>
       <p class="lay-note" id="coinNote"></p>
@@ -1585,9 +1589,21 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const p = v => String(v).padStart(2, '0');
     return h ? `${p(h)}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}`;
   }
+  // The current price and the time left in the candle, drawn on top of every other price tag (levels, positions, orders),
+  // like TradingView: the chart's own last-price label sits under the overlay, so a level near the price would hide it.
   function drawCountdown(paneW, w, paneH) {
-    if (rp.on) { if (cdShown) { cdShown = ''; $('cd').replaceChildren(); } return; }
     const last = state.bars[state.bars.length - 1];
+    if (!last) return;
+    const col = css('--price-line') || (last.close >= last.open ? css('--bull') : css('--bear'));
+    const yp = yOf(last.close);
+    if (yp != null && yp >= 0 && yp <= paneH) {
+      ctx.fillStyle = col;
+      ctx.fillRect(paneW, Math.round(yp) - 10, w - paneW, 20);
+      ctx.fillStyle = '#fff';
+      ctx.font = `12px ${css('--font-num')}`;
+      ctx.fillText(last.close.toFixed(precisionFor(last.close)), paneW + 6, Math.round(yp) + 4.5);
+    }
+    if (rp.on) { if (cdShown) { cdShown = ''; $('cd').replaceChildren(); } return; }
     const txt = countdownText();
     if (txt !== cdShown) {
       cdShown = txt;
@@ -1595,9 +1611,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       el.replaceChildren();
       if (txt) { const l = document.createElement('span'); l.className = 'cd-l'; l.textContent = 'до закрытия '; el.append(l, txt); }
     }
-    const y = yOf(last.close);
+    const y = yp == null ? null : Math.round(yp);
     if (y == null || y < 0 || y > paneH) return;
-    ctx.fillStyle = css('--price-line') || (last.close >= last.open ? css('--bull') : css('--bear'));
+    ctx.fillStyle = col;
     ctx.fillRect(paneW, y + 10, w - paneW, 17);
     ctx.fillStyle = '#fff';
     ctx.font = `600 11px ${css('--font-num')}`;
@@ -3423,6 +3439,18 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       else { const a = state.pending; setTool('cursor'); openAi(a.t, pt.t); }
       return;
     }
+    if (state.tool === 'path') {
+      const pts = state.pathPts || (state.pathPts = []), last = pts[pts.length - 1];
+      // a second click on the last point (a double click does this too) finishes the path
+      if (last && pts.length >= 2 && param.point) {
+        const lx = xOfTime(last.t), ly = yOf(last.p);
+        if (lx != null && ly != null && Math.hypot(lx - param.point.x, ly - param.point.y) < 12) { finishPath(); return; }
+      }
+      pts.push(pt);
+      if (pts.length >= 40) { finishPath(); return; }
+      setHint(pts.length < 2 ? 'Кликните следующую точку пути' : 'Следующая точка · закончить: клик по последней точке, двойной клик или Enter');
+      return;
+    }
     if (state.tool === 'channel') {
       if (!state.pending) {
         state.pending = pt;
@@ -3497,6 +3525,22 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     ctx.restore();
   }
 
+  function finishPath() {
+    const pts = state.pathPts || [];
+    state.pathPts = null;
+    if (pts.length < 2) { setTool('cursor'); return; }
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    state.drawings.push({ id, type: 'path', pts: pts.map(q => ({ t: q.t, p: q.p })), style: newStyle('path') });
+    finishDrawing(id);
+  }
+  // a path's points on screen; points off the time scale are null
+  const pathXY = d => d.pts.map(q => { const x = xOfTime(q.t), y = yOf(q.p); return x == null || y == null ? null : [x, y]; });
+  function pathDist(d, x, y) {
+    const xy = pathXY(d).filter(Boolean);
+    let m = Infinity;
+    for (let j = 1; j < xy.length; j++) m = Math.min(m, segDist(x, y, ...xy[j - 1], ...xy[j]));
+    return m;
+  }
   function finishDrawing(id) {
     state.pending = null;
     state.selected = id;
@@ -3531,6 +3575,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         }
       }
       else if (d.type === 'brush') dist = brushDist(d, x, y);
+      else if (d.type === 'path') dist = pathDist(d, x, y);
       else if (d.type === 'proj') {
         for (const pts of [projPolyline(d.proj), projPolyline(d.fit)])
           for (let j = 1; j < pts.length; j++) dist = Math.min(dist, segDist(x, y, ...pts[j - 1], ...pts[j]));
@@ -3647,10 +3692,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       drawBandGrips(paneW, paneH);
       if (PANE) drawRemoteCross(paneW, paneH, priceH);
       ctx.restore();
+      axisTags = [];
       drawLevelLabels(paneW, w);
       drawSimTags(paneW, w);
+      drawPosTags(paneW, w);
+      drawAxisTags(paneW, w, paneH);
       drawCountdown(paneW, w, paneH);
-      drawPosTags(paneW, w);   // above the countdown, so the selected position's prices are never hidden
     }
     if (uHash !== uHashLast) { uHashLast = uHash; if (underPrim.req) underPrim.req(); }
     requestAnimationFrame(render);
@@ -3806,6 +3853,24 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function strokeShape(d) {
     if (d.type === 'vprof') return drawRangeProfile(d);
     if (d.type === 'brush') { strokeBrush(brushXY(d.pts)); return []; }
+    if (d.type === 'path') {
+      const xy = pathXY(d).filter(Boolean);
+      if (xy.length < 2) return xy;
+      ctx.save();
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(...xy[0]); for (const q of xy.slice(1)) ctx.lineTo(...q); ctx.stroke();
+      // the arrow at the end, along the last segment
+      const [ax, ay] = xy[xy.length - 2], [bx, by] = xy[xy.length - 1];
+      const ang = Math.atan2(by - ay, bx - ax), len = 9 + ctx.lineWidth * 2;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(bx - len * Math.cos(ang - 0.45), by - len * Math.sin(ang - 0.45));
+      ctx.lineTo(bx, by);
+      ctx.lineTo(bx - len * Math.cos(ang + 0.45), by - len * Math.sin(ang + 0.45));
+      ctx.stroke();
+      ctx.restore();
+      return xy;
+    }
     if (d.type === 'fib') {
       const x1 = xOfTime(d.p1.t), x2 = xOfTime(d.p2.t), y1 = yOf(d.p1.p), y2 = yOf(d.p2.p);
       if ([x1, x2, y1, y2].some(v => v == null)) return [];
@@ -4150,11 +4215,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       ctx.beginPath(); ctx.moveTo(g.x2, Math.round(y) + 0.5); ctx.lineTo(paneW, Math.round(y) + 0.5); ctx.stroke();
     }
     ctx.setLineDash([]); ctx.globalAlpha = 1;
-    ctx.font = `600 11px ${css('--font-num')}`;
     for (const [p, y, c, tc] of rows) {
       if (y < 0 || y > maxY) continue;
-      ctx.fillStyle = c; ctx.fillRect(paneW, y - 9, w - paneW, 18);
-      ctx.fillStyle = tc; ctx.fillText(fmt(p, prec), paneW + 5, y + 4);
+      axisTags.push({ y, p, bg: c, fg: tc, text: fmt(p, prec) });
     }
     ctx.restore();
   }
@@ -4237,6 +4300,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       for (const h of posHandles(d)) if (Math.hypot(h.x - x, h.y - y) < tol) return h.k;
       return insidePos(d, x, y) ? 'body' : null;
     }
+    if (d.type === 'path') {
+      const xy = pathXY(d);
+      for (let i = xy.length - 1; i >= 0; i--) if (xy[i] && Math.hypot(xy[i][0] - x, xy[i][1] - y) < tol) return 'v' + i;
+      return pathDist(d, x, y) < tol ? 'body' : null;
+    }
     for (const k of ['p1', 'p2']) {
       if (!d[k]) continue;
       const hx = xOfTime(d[k].t), hy = yOf(d[k].p);
@@ -4280,6 +4348,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (touch && key !== 'body') {
       // a finger moves the handle by how much it moves, so the handle can be pulled from just beside it and stays visible
       const hp = key === 'p1' || key === 'p2' ? [xOfTime(d[key].t), yOf(d[key].p)]
+        : /^v\d+$/.test(key) ? [xOfTime(d.pts[+key.slice(1)].t), yOf(d.pts[+key.slice(1)].p)]
         : key === 'entry' ? [xOfCandle(d.t1), yOf(d.entry)]
         : key === 'stop' || key === 'target' ? [x, yOf(d[key])]
         : key === 'h' ? [x, yOf(d.p1.p)] : null;
@@ -4309,6 +4378,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     }
     else if (key === 'stop' || key === 'target') d[key] = roundTick(pt.p);
     else if (key === 'end') { if (pt.t > d.t1) d.t2 = pt.t; }
+    else if (/^v\d+$/.test(key)) d.pts[+key.slice(1)] = { t: pt.t, p: pt.p };
     else if (key === 'off') d.off = pt.p - lineP(d.p1, d.p2, pt.t);
     else if (key === 'body' && drag.startPt) {
       const dt = pt.t - drag.startPt.t, dp = mods.shift ? 0 : pt.p - drag.startPt.p;
@@ -4317,6 +4387,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         d.entry = roundTick(s.entry + dp); d.stop = roundTick(s.stop + dp); d.target = roundTick(s.target + dp);
       } else if (d.type === 'brush') {
         d.pts = s.pts.map(([t, p]) => [t + dt, p + dp]);
+      } else if (d.type === 'path') {
+        d.pts = s.pts.map(q => ({ t: q.t + dt, p: q.p + dp }));
       } else {
         d.p1 = { t: s.p1.t + dt, p: s.p1.p + dp };
         d.p2 = { t: s.p2.t + dt, p: s.p2.p + dp };
@@ -4351,7 +4423,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // ---------- touch aiming: on a phone the point being placed sits above the finger, so the finger never covers it ----------
   // Press, slide to aim (crosshair and a dot show where the point goes), let go to place it.
   const AIM_OFF = 80;
-  const AIM_TOOLS = new Set(['h', 'hray', 'trend', 'ray', 'channel', 'fib', 'rect', 'vprof', 'long', 'short', 'ruler', 'ai', 'frsel', 'rpick']);
+  const AIM_TOOLS = new Set(['h', 'hray', 'trend', 'ray', 'path', 'channel', 'fib', 'rect', 'vprof', 'long', 'short', 'ruler', 'ai', 'frsel', 'rpick']);
   const aim = { on: false, x: 0, y: 0 };
   function aimAt(cx, cy) {
     const r = chartEl.getBoundingClientRect();
@@ -4635,6 +4707,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     }
     if (state.tool === 'brush') return;
     if (state.tool === 'cursor' || !state.hover) return;
+    if (state.tool === 'path' && state.pathPts && state.pathPts.length) {
+      ctx.globalAlpha = 0.7;
+      strokeDrawing({ type: 'path', pts: [...state.pathPts, state.hover], style: newStyle('path') }, null, false);
+      ctx.globalAlpha = 1;
+    }
     const firstLeg = state.tool === 'trend' || state.tool === 'ray' || (state.tool === 'channel' && !state.pending2);
     const p2 = firstLeg ? level(state.pending, state.hover) : state.hover;
     if (state.tool === 'channel' && state.pending) {
@@ -4665,10 +4742,31 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     ctx.font = `600 11px ${css('--font-num')}`;
     for (const d of levels) {
       const y = yOf(d.p1.p); if (y == null) continue;
-      ctx.fillStyle = styleOf(d).color;
-      ctx.fillRect(paneW, y - 9, w - paneW, 18);
-      ctx.fillStyle = '#fff';
-      ctx.fillText(fmt(d.p1.p, prec), paneW + 5, y + 4);
+      axisTags.push({ y, p: d.p1.p, bg: styleOf(d).color, fg: '#fff', text: fmt(d.p1.p, prec) });
+    }
+  }
+  // Price tags on the scale (levels, orders, the selected position) never cover the current price or each other:
+  // a tag above the price stacks upward from it, a tag below stacks downward under the countdown.
+  let axisTags = [];
+  function drawAxisTags(paneW, w, paneH) {
+    const tags = axisTags; axisTags = [];
+    if (!tags.length) return;
+    const last = state.bars[state.bars.length - 1], yp = last ? yOf(last.close) : null;
+    const H = 9, GAP = 1;
+    if (yp != null && yp >= 0 && yp <= paneH) {
+      const top = Math.round(yp) - 10, bot = Math.round(yp) + (rp.on ? 10 : 27);
+      let lim = top;
+      for (const t of tags.filter(t => t.p >= last.close).sort((a, b) => b.y - a.y)) { if (t.y + H > lim - GAP) t.y = lim - GAP - H; lim = t.y - H; }
+      lim = bot;
+      for (const t of tags.filter(t => t.p < last.close).sort((a, b) => a.y - b.y)) { if (t.y - H < lim + GAP) t.y = lim + GAP + H; lim = t.y + H; }
+    } else {
+      let lim = -Infinity;
+      for (const t of tags.sort((a, b) => a.y - b.y)) { if (t.y - H < lim + GAP) t.y = lim + GAP + H; lim = t.y + H; }
+    }
+    ctx.font = `600 11px ${css('--font-num')}`;
+    for (const t of tags) {
+      ctx.fillStyle = t.bg; ctx.fillRect(paneW, t.y - H, w - paneW, 2 * H);
+      ctx.fillStyle = t.fg; ctx.fillText(t.text, paneW + 5, t.y + 4);
     }
   }
 
@@ -4691,7 +4789,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
 
   function setTool(tool) {
-    state.tool = tool; state.pending = null; state.pending2 = null;
+    state.tool = tool; state.pending = null; state.pending2 = null; state.pathPts = null;
     for (const b of $('tools').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.tool === tool);
     setHint({
       h: 'Кликните на графике, чтобы поставить уровень',
@@ -4702,6 +4800,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       channel: 'Кликните первую точку основной линии канала',
       fib: 'Кликните начало движения (для коррекции вниз — лой, вверх — хай)',
       brush: 'Зажмите и рисуйте · выйти из кисти — «Курсор» или Esc',
+      path: 'Кликайте точки пути · закончить: клик по последней точке, двойной клик, Enter или ещё раз «Путь»',
       vprof: 'Кликните начало участка для профиля объёма',
       long: 'Кликните цену входа в лонг',
       short: 'Кликните цену входа в шорт',
@@ -4875,7 +4974,13 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     state.selected = null; saveDrawings(); updateSelUI();
   }
 
-  $('tools').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTool(b.dataset.tool); });
+  $('tools').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    // tapping «Путь» again while drawing one finishes it (handy on a phone)
+    if (b.dataset.tool === 'path' && state.tool === 'path' && state.pathPts && state.pathPts.length >= 2) { finishPath(); return; }
+    setTool(b.dataset.tool);
+  });
   $('tf').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (b && b.dataset.tf !== state.tf) { setTf(b.dataset.tf); load(); }
@@ -4974,7 +5079,42 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   let coins = store.get('smc.coins', null);
   if (!Array.isArray(coins) || !coins.length) coins = BOT_COINS.slice();
-  let coinSort = 'list', coinGroup = 'crypto', tickers = null, tickersAt = 0, tradfi = null;
+  let coinSort = 'sector', coinGroup = 'crypto', tickers = null, tickersAt = 0, tradfi = null, subTypes = new Map();
+  // Sectors: our own split for the bots' coins; any other coin goes by the sector Binance gives it (underlyingSubType)
+  const SECTORS = [
+    ['pow', 'Биткоин и PoW', 'BTC LTC BCH ETC KAS'],
+    ['l1', 'Layer 1 — блокчейны', 'ETH SOL BNB ADA AVAX SUI DOT TRX TON NEAR APT ATOM HBAR ICP ALGO SEI TIA EGLD XTZ NEO FLOW MINA CFX ZIL CELO S BERA MOVE IOTA KAVA HYPE INJ VET'],
+    ['pay', 'Платежи', 'XRP XLM'],
+    ['l2', 'Layer 2 и масштабирование', 'ARB OP IMX STRK ZK POL MNT'],
+    ['btceco', 'Экосистема биткоина', 'STX ORDI'],
+    ['defi', 'DeFi', 'UNI AAVE LDO CRV RUNE JUP ENA PENDLE DYDX SNX COMP 1INCH GMX CAKE ETHFI JTO'],
+    ['rwa', 'RWA — реальные активы', 'ONDO'],
+    ['infra', 'Оракулы и инфраструктура', 'LINK PYTH GRT ZRO TRB ENS THETA JASMY'],
+    ['storage', 'Хранение данных', 'FIL AR'],
+    ['ai', 'AI', 'TAO RENDER WLD VIRTUAL FET'],
+    ['meme', 'Мемы', 'DOGE 1000PEPE WIF 1000SHIB 1000BONK 1000FLOKI POPCAT BRETT TRUMP'],
+    ['game', 'Игры и метавселенные', 'SAND MANA AXS GALA APE'],
+    ['priv', 'Приватность', 'ZEC DASH ROSE'],
+    ['fan', 'Спорт и фан-токены', 'CHZ'],
+    // the TradFi tab
+    ['metal', 'Металлы', 'XAU XAG XPT XPD COPPER HG'],
+    ['energy', 'Нефть и газ', 'CL BZ NATGAS NG'],
+    ['index', 'Индексы и фонды', 'SPX SPY QQQ NDX DJI IWM'],
+    ['stock', 'Акции', 'TSLA NVDA AAPL MSFT AMZN GOOGL META NFLX AMD MSTR COIN HOOD PLTR CRCL INTC BABA'],
+  ];
+  const SECTOR_OF = new Map();
+  for (const [k, , list] of SECTORS) for (const c of list.split(' ')) if (!SECTOR_OF.has(c)) SECTOR_OF.set(c, k);
+  const BIN_SECTOR = { 'layer-1': 'l1', 'layer-2': 'l2', meme: 'meme', ai: 'ai', defi: 'defi', gaming: 'game', metaverse: 'game', nft: 'game',
+    storage: 'storage', infrastructure: 'infra', oracle: 'infra', rwa: 'rwa', payment: 'pay', payments: 'pay', payfi: 'pay', privacy: 'priv',
+    pow: 'pow', 'bitcoin eco': 'btceco', 'btc eco': 'btceco', fan: 'fan', sports: 'fan' };
+  function sectorOf(c) {
+    if (SECTOR_OF.has(c)) return SECTOR_OF.get(c);
+    for (const st of subTypes.get(c) || []) { const k = BIN_SECTOR[String(st).toLowerCase()]; if (k) return k; }
+    const st = (subTypes.get(c) || [])[0];
+    return st ? 'x:' + st : 'other';
+  }
+  const sectorName = k => k === 'other' ? 'Другое' : k.startsWith('x:') ? k.slice(2) : (SECTORS.find(s => s[0] === k) || [, k])[1];
+  const sectorRank = k => { const i = SECTORS.findIndex(s => s[0] === k); return i >= 0 ? i : k === 'other' ? 999 : 500; };
   // Binance TradFi perpetuals (USDT-M, same API): metals, energy, stocks, index funds. Names for the ones we know;
   // any other TradFi contract Binance lists is found in exchangeInfo and shown under its ticker.
   const TRADFI_NAMES = {
@@ -4985,13 +5125,14 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     AMD: 'AMD', MSTR: 'Strategy', COIN: 'Coinbase', HOOD: 'Robinhood', PLTR: 'Palantir', CRCL: 'Circle', INTC: 'Intel', BABA: 'Alibaba',
   };
   async function loadTradfi() {
-    if (tradfi) return;
+    if (tradfi) return;   // also reads every coin's sector
     try {
       const r = await fetch(REST + '/exchangeInfo');
       if (!r.ok) throw new Error(r.status);
       const info = await r.json(), out = [];
       for (const x of info.symbols || []) {
         if (x.status !== 'TRADING' || x.quoteAsset !== 'USDT' || !/PERPETUAL/.test(x.contractType || '')) continue;
+        if (Array.isArray(x.underlyingSubType) && x.underlyingSubType.length) subTypes.set(x.baseAsset, x.underlyingSubType);
         const sub = (x.underlyingSubType || []).join(' ');
         const isTf = /TRADI?FI/i.test(x.contractType) || /tradfi|stock|equit|commodit|metal|energy|etf/i.test(sub) ||
           /^(COMMODITY|EQUITY|STOCK|ETF|FOREX)$/i.test(x.underlyingType || '') || TRADFI_NAMES[x.baseAsset] != null;
@@ -5020,17 +5161,31 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     for (const b of $('coinGroup').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.g === coinGroup);
     $('coinEditBox').hidden = coinGroup === 'tradfi';
     $('coinFind').placeholder = coinGroup === 'tradfi' ? 'Найти: XAU, TSLA…' : 'Найти: SOL, PEPE…';
-    $('coinSort').querySelector('[data-s="list"]').textContent = coinGroup === 'tradfi' ? 'По группам' : 'Как в боте';
+    $('coinSort').querySelector('[data-s="list"]').hidden = coinGroup === 'tradfi';
+    $('coinSort').querySelector('[data-s="sector"]').textContent = coinGroup === 'tradfi' ? 'По группам' : 'По секторам';
+    if (coinGroup === 'tradfi' && coinSort === 'list') coinSort = 'sector';
     let rows = src.map((c, i) => { c = binName(c); return { c, i, t: tickers ? tickers.get(c + 'USDT') : null }; });
     const missing = tickers ? rows.filter(r => !r.t).map(r => r.c) : [];
     if (tickers) rows = rows.filter(r => r.t);
     if (q) rows = rows.filter(r => r.c.includes(q));
-    if (coinSort !== 'list' && tickers) rows.sort((a, b) => coinSort === 'up' ? b.t.c - a.t.c : a.t.c - b.t.c);
+    if ((coinSort === 'up' || coinSort === 'down') && tickers) rows.sort((a, b) => coinSort === 'up' ? b.t.c - a.t.c : a.t.c - b.t.c);
+    const bySector = coinSort === 'sector' && !q;
+    if (bySector) { for (const r of rows) r.sec = sectorOf(r.c); rows.sort((a, b) => sectorRank(a.sec) - sectorRank(b.sec) || a.sec.localeCompare(b.sec) || a.i - b.i); }
     // a typed coin that is not in the list can still be opened
     if (q && /^[A-Z0-9]{2,15}$/.test(q) && !rows.some(r => r.c === q) && (!tickers || tickers.get(q + 'USDT'))) rows.push({ c: q, i: -1, t: tickers ? tickers.get(q + 'USDT') : null });
     const list = $('coinList');
     list.replaceChildren();
+    const counts = {};
+    if (bySector) for (const r of rows) counts[r.sec] = (counts[r.sec] || 0) + 1;
+    let lastSec = null;
     for (const r of rows) {
+      if (bySector && r.sec !== lastSec) {
+        lastSec = r.sec;
+        const h = document.createElement('div');
+        h.className = 'coin-head'; h.textContent = sectorName(r.sec);
+        const n = document.createElement('span'); n.textContent = counts[r.sec]; h.append(n);
+        list.append(h);
+      }
       const b = document.createElement('button');
       b.className = 'coin-row'; b.type = 'button'; b.dataset.sym = r.c + 'USDT';
       b.setAttribute('role', 'option'); b.setAttribute('aria-selected', b.dataset.sym === state.symbol);
@@ -5062,7 +5217,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     $('settings').hidden = true; setThemePop(false); setSyncPop(false); setLayoutPop(false); applyUi();
     $('coinText').value = coins.join(', ');
     renderCoins();
-    loadTickers().then(() => { if (!$('coinPop').hidden) renderCoins(); });
+    Promise.all([loadTickers(), loadTradfi()]).then(() => { if (!$('coinPop').hidden) renderCoins(); });
     if (!matchMedia('(pointer: coarse)').matches) $('coinFind').focus();
   }
   $('coinBtn').addEventListener('click', () => setCoinPop($('coinPop').hidden));
@@ -5147,9 +5302,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (ctrl && e.code === 'KeyY') { e.preventDefault(); redo(); return; }
     if (rp.on && e.code === 'Space') { e.preventDefault(); rpToggle(); return; }
     if (rp.on && e.code === 'ArrowRight' && !ctrl) { e.preventDefault(); rpPause(); rpStep(); return; }
+    // Enter or Esc finish a path being drawn (with two points or more)
+    if ((e.key === 'Enter' || e.key === 'Escape') && state.tool === 'path' && state.pathPts && state.pathPts.length >= 2) { e.preventDefault(); finishPath(); return; }
     if (e.key === 'Escape') { setSettings(false); setSyncPop(false); setThemePop(false); setTool('cursor'); state.ruler = null; state.selected = null; updateSelUI(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
-    const map = { KeyH: 'h', KeyT: 'trend', KeyC: 'channel', KeyF: 'fib', KeyR: 'rect', KeyP: 'vprof', KeyL: 'long', KeyS: 'short', KeyM: 'ruler', KeyA: 'ai', KeyB: 'brush', KeyJ: 'hray' };
+    const map = { KeyH: 'h', KeyT: 'trend', KeyC: 'channel', KeyF: 'fib', KeyR: 'rect', KeyP: 'vprof', KeyL: 'long', KeyS: 'short', KeyM: 'ruler', KeyA: 'ai', KeyB: 'brush', KeyJ: 'hray', KeyW: 'path' };
     if (map[e.code] && !ctrl && !e.altKey) setTool(map[e.code]);
   });
 
@@ -5649,8 +5806,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       for (const [k, col] of [['entry', css('--accent')], ['stop', css('--bear')], ['take', css('--bull')]]) {
         if (t[k] == null) continue;
         const y = yOf(t[k]); if (y == null) continue;
-        ctx.fillStyle = col; ctx.fillRect(paneW, y - 9, w - paneW, 18);
-        ctx.fillStyle = '#fff'; ctx.fillText(fmt(t[k], prec), paneW + 5, y + 4);
+        axisTags.push({ y, p: t[k], bg: col, fg: '#fff', text: fmt(t[k], prec) });
       }
     }
   }
