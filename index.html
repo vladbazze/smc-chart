@@ -362,6 +362,21 @@ select.num { width: auto; }
 .lay-prev.l3 i:first-child { grid-row: span 2; }
 .lay-prev.l4 { grid-template: 1fr 1fr / 1fr 1fr; }
 .lay-extra { display: grid; gap: 8px; margin-top: 10px; }
+.coin-pop { left: 8px; right: auto; width: min(380px, calc(100% - 16px)); }
+.coin-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.coin-tools input { flex: 1 1 140px; min-width: 0; font: 13px var(--font-num); background: var(--raise); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.coin-tools .seg button { padding: 4px 8px; font-size: 11.5px; }
+.coin-list { display: grid; max-height: min(52vh, 440px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 8px; }
+.coin-row { display: grid; grid-template-columns: 1fr auto 64px; gap: 10px; align-items: baseline; padding: 7px 10px; border: 0; border-bottom: 1px solid var(--line);
+  background: none; color: var(--fg); text-align: left; cursor: pointer; font: 13px var(--font-num); font-variant-numeric: tabular-nums; }
+.coin-row:last-child { border-bottom: 0; }
+.coin-row:hover { background: var(--raise); }
+.coin-row[aria-selected="true"] { background: var(--raise); box-shadow: inset 3px 0 0 var(--accent); }
+.coin-row b { font-weight: 700; }
+.coin-row .cp { color: var(--muted); }
+.coin-row .cc { text-align: right; }
+.coin-edit summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+.coin-edit textarea { width: 100%; box-sizing: border-box; margin-top: 8px; font: 12px var(--font-num); background: var(--raise); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; }
 .lay-note { margin: 0; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
 html.host, html.host body { height: 100%; overflow: hidden; background: var(--line); }
 html.host body > :not(#host) { display: none !important; }
@@ -512,6 +527,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
 <header class="strip">
   <div class="sym">
     <input id="symbol" list="symbols" value="BTCUSDT" spellcheck="false" autocomplete="off" aria-label="Торговая пара">
+    <button class="btn" id="coinBtn" aria-pressed="false" title="Монеты бота: список с ценой и изменением за 24 часа"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="vertical-align:-1px"><path d="M1 2.5h10M1 6h10M1 9.5h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> <span class="btn-t">Монеты</span></button>
     <span class="tag" title="Бессрочный фьючерс Binance USDT-M">PERP</span>
     <datalist id="symbols">
       <option value="BTCUSDT"><option value="ETHUSDT"><option value="SOLUSDT">
@@ -569,6 +585,21 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
 
 <div class="stage">
   <div class="plot">
+    <div class="settings coin-pop" id="coinPop" hidden role="dialog" aria-label="Монеты">
+      <div class="set-head"><span>Монеты бота</span><button class="btn sm" id="coinClose" aria-label="Закрыть">✕</button></div>
+      <div class="coin-tools">
+        <input id="coinFind" type="search" placeholder="Найти: SOL, PEPE…" autocomplete="off" spellcheck="false" aria-label="Поиск монеты">
+        <div class="seg" id="coinSort" role="group" aria-label="Порядок"><button data-s="list">Как в боте</button><button data-s="up">Рост</button><button data-s="down">Падение</button></div>
+      </div>
+      <div class="coin-list" id="coinList" role="listbox" aria-label="Монеты"></div>
+      <p class="lay-note" id="coinNote"></p>
+      <details class="coin-edit">
+        <summary>Изменить список</summary>
+        <textarea id="coinText" rows="5" spellcheck="false" aria-label="Список монет"></textarea>
+        <p class="lay-note">Через пробел, запятую или с новой строки: BTC, ETH, 1000PEPE… Можно вставить список из конфига бота как есть.</p>
+        <div class="pal-row"><button class="btn sm" id="coinSave">Сохранить</button><button class="btn sm" id="coinReset">Вернуть список бота</button></div>
+      </details>
+    </div>
     <div class="settings theme-pop" id="layoutPop" hidden role="dialog" aria-label="Несколько графиков">
       <div class="set-head"><span>Графики на экране</span><button class="btn sm" id="layoutClose" aria-label="Закрыть">✕</button></div>
       <div class="theme-opts" id="layoutSeg" role="group" aria-label="Раскладка">
@@ -4867,7 +4898,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     $('toolsToggle').setAttribute('aria-pressed', uiCfg.tools);
     $('setToggle').setAttribute('aria-pressed', !$('settings').hidden);
   }
-  function setSettings(open) { $('settings').hidden = !open; if (open) { setSyncPop(false); setThemePop(false); setLayoutPop(false); } applyUi(); }
+  function setSettings(open) { $('settings').hidden = !open; if (open) { setSyncPop(false); setThemePop(false); setLayoutPop(false); setCoinPop(false); } applyUi(); }
   $('aiClose').addEventListener('click', closeAi);
   $('aiAsk').addEventListener('click', aiAsk);
   $('aiCopy').addEventListener('click', aiCopyText);
@@ -4918,6 +4949,89 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     setSymbol(v);
   }
   $('symSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSymbol(b.dataset.sym); });
+
+  // ---------- the bots' coins: a list with price and 24h change ----------
+  // The trading bots' list (top-100 by market cap, futures on Binance and Bybit), in Binance names; editable in the popup.
+  const BOT_COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'ADA', 'AVAX', 'LINK', 'SUI', 'LTC', 'DOT', 'TRX', 'BCH', 'NEAR', 'APT', 'UNI',
+    'ATOM', 'XLM', 'HBAR', 'AAVE', 'ETC', 'FIL', 'ARB', 'OP', 'INJ', 'ICP', 'VET', 'ALGO', 'SEI', 'TIA', 'IMX', 'GRT', 'STX', 'LDO', 'SAND', 'MANA',
+    'AXS', 'CRV', 'RUNE', 'EGLD', 'THETA', 'KAS', 'WLD', 'JUP', 'PYTH', 'ONDO', 'ENA', '1000PEPE', 'TAO', 'RENDER', 'WIF', '1000SHIB', '1000BONK',
+    '1000FLOKI', 'POPCAT', 'JTO', 'STRK', 'ZK', 'ENS', 'FLOW', 'XTZ', 'NEO', 'KAVA', 'ZEC', 'DASH', 'CHZ', 'GALA', 'APE', 'DYDX', 'SNX', 'COMP',
+    '1INCH', 'PENDLE', 'JASMY', 'IOTA', 'ROSE', 'MINA', 'CFX', 'AR', 'ORDI', 'TRB', 'GMX', 'ZRO', 'ETHFI', 'CAKE', 'HYPE', 'VIRTUAL', 'BRETT',
+    'TRUMP', 'MOVE', 'S', 'BERA', 'ZIL', 'CELO'];
+  // 'PEPE/USDT:USDT', 'shib1000', 'BTCUSDT' → Binance futures base names
+  function parseCoins(text) {
+    const out = [];
+    for (let t of String(text).toUpperCase().split(/[\s,;"'\[\]]+/)) {
+      t = t.replace(/:USDT$/, '').replace(/\/USDT$/, '').replace(/USDT$/, '').replace(/\.P$/, '');
+      const m = /^(\w+?)1000$/.exec(t);
+      if (m) t = '1000' + m[1];
+      if (t && /^[A-Z0-9]{1,15}$/.test(t) && !out.includes(t)) out.push(t);
+    }
+    return out;
+  }
+  let coins = store.get('smc.coins', null);
+  if (!Array.isArray(coins) || !coins.length) coins = BOT_COINS.slice();
+  let coinSort = 'list', tickers = null, tickersAt = 0;
+  async function loadTickers() {
+    if (tickers && Date.now() - tickersAt < 20000) return;
+    try {
+      const r = await fetch(REST + '/ticker/24hr');
+      if (!r.ok) throw new Error(r.status);
+      const m = new Map();
+      for (const t of await r.json()) m.set(t.symbol, { p: +t.lastPrice, c: +t.priceChangePercent, v: +t.quoteVolume });
+      tickers = m; tickersAt = Date.now();
+    } catch { if (!tickers) $('coinNote').textContent = 'Не удалось загрузить цены Binance, список без цен.'; }
+  }
+  function renderCoins() {
+    const q = $('coinFind').value.trim().toUpperCase();
+    for (const b of $('coinSort').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.s === coinSort);
+    // Binance lists small-priced coins per 1000 (PEPE → 1000PEPE)
+    const binName = c => tickers && !tickers.get(c + 'USDT') && tickers.get('1000' + c + 'USDT') ? '1000' + c : c;
+    let rows = coins.map((c, i) => { c = binName(c); return { c, i, t: tickers ? tickers.get(c + 'USDT') : null }; });
+    const missing = tickers ? rows.filter(r => !r.t).map(r => r.c) : [];
+    if (tickers) rows = rows.filter(r => r.t);
+    if (q) rows = rows.filter(r => r.c.includes(q));
+    if (coinSort !== 'list' && tickers) rows.sort((a, b) => coinSort === 'up' ? b.t.c - a.t.c : a.t.c - b.t.c);
+    // a typed coin that is not in the list can still be opened
+    if (q && /^[A-Z0-9]{2,15}$/.test(q) && !rows.some(r => r.c === q) && (!tickers || tickers.get(q + 'USDT'))) rows.push({ c: q, i: -1, t: tickers ? tickers.get(q + 'USDT') : null });
+    const list = $('coinList');
+    list.replaceChildren();
+    for (const r of rows) {
+      const b = document.createElement('button');
+      b.className = 'coin-row'; b.type = 'button'; b.dataset.sym = r.c + 'USDT';
+      b.setAttribute('role', 'option'); b.setAttribute('aria-selected', b.dataset.sym === state.symbol);
+      const n = document.createElement('b'); n.textContent = r.c;
+      const p = document.createElement('span'); p.className = 'cp';
+      const ch = document.createElement('span'); ch.className = 'cc';
+      if (r.t) {
+        p.textContent = fmt(r.t.p, precisionFor(r.t.p));
+        ch.textContent = (r.t.c >= 0 ? '+' : '') + r.t.c.toFixed(2).replace('.', ',') + '%';
+        ch.classList.add(r.t.c >= 0 ? 'up' : 'down');
+      }
+      b.append(n, p, ch);
+      list.append(b);
+    }
+    $('coinNote').textContent = (tickers ? `${rows.length} из ${coins.length - missing.length}` : `${coins.length} монет`) +
+      (missing.length ? ` · нет на фьючерсах Binance: ${missing.join(', ')}` : '');
+  }
+  function setCoinPop(open) {
+    $('coinPop').hidden = !open;
+    $('coinBtn').setAttribute('aria-pressed', open);
+    if (!open) return;
+    $('settings').hidden = true; setThemePop(false); setSyncPop(false); setLayoutPop(false); applyUi();
+    $('coinText').value = coins.join(', ');
+    renderCoins();
+    loadTickers().then(() => { if (!$('coinPop').hidden) renderCoins(); });
+    if (!matchMedia('(pointer: coarse)').matches) $('coinFind').focus();
+  }
+  $('coinBtn').addEventListener('click', () => setCoinPop($('coinPop').hidden));
+  $('coinClose').addEventListener('click', () => setCoinPop(false));
+  $('coinFind').addEventListener('input', renderCoins);
+  $('coinFind').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('coinList').querySelector('.coin-row'); if (b) b.click(); } });
+  $('coinSort').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { coinSort = b.dataset.s; renderCoins(); } });
+  $('coinList').addEventListener('click', e => { const b = e.target.closest('.coin-row'); if (b) { setSymbol(b.dataset.sym); setCoinPop(false); } });
+  $('coinSave').addEventListener('click', () => { const v = parseCoins($('coinText').value); if (v.length) { coins = v; store.set('smc.coins', coins); renderCoins(); } });
+  $('coinReset').addEventListener('click', () => { coins = BOT_COINS.slice(); store.set('smc.coins', null); $('coinText').value = coins.join(', '); renderCoins(); });
   symInput.addEventListener('keydown', e => { if (e.key === 'Enter') { symInput.blur(); } });
   symInput.addEventListener('change', commitSymbol);
 
@@ -5134,7 +5248,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function setThemePop(open) {
     $('themePop').hidden = !open;
     $('themeBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; setSyncPop(false); setLayoutPop(false); applyUi(); }
+    if (open) { $('settings').hidden = true; setSyncPop(false); setLayoutPop(false); setCoinPop(false); applyUi(); }
     else if (bgPick) { bgPick = null; renderBg(); }
   }
   $('themeBtn').addEventListener('click', () => setThemePop($('themePop').hidden));
@@ -5922,7 +6036,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // Synced: drawings of every symbol, indicator settings, drawing style, calculator, footprint steps.
   // Kept per device: symbol and timeframe on screen, panel layout, the Claude API key.
   const SYNC_FILE = 'smc-chart-sync.json';
-  const SYNC_KEYS = ['smc.paper', 'smc.theme', 'smc.bg', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc'];
+  const SYNC_KEYS = ['smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc'];
   const isSyncKey = k => SYNC_KEYS.includes(k) || k.startsWith('smc.draw.') || k.startsWith('smc.fpq.');
   const sync = Object.assign({ token: '', login: '', gist: '', rev: 0, dirty: false, at: 0 }, store.get('smc.sync', {}));
   const saveSync = () => { try { localStorage.setItem('smc.sync', JSON.stringify(sync)); } catch {} };
@@ -5947,7 +6061,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function setSyncPop(open) {
     $('syncPop').hidden = !open;
     $('syncBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; setThemePop(false); setLayoutPop(false); applyUi(); renderSyncPop(); }
+    if (open) { $('settings').hidden = true; setThemePop(false); setLayoutPop(false); setCoinPop(false); applyUi(); renderSyncPop(); }
   }
 
   async function gh(path, opts = {}) {
@@ -6136,7 +6250,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function setLayoutPop(open) {
     $('layoutPop').hidden = !open;
     $('layoutBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; setThemePop(false); setSyncPop(false); applyUi(); renderLayoutPop(); }
+    if (open) { $('settings').hidden = true; setThemePop(false); setSyncPop(false); setCoinPop(false); applyUi(); renderLayoutPop(); }
   }
   function renderLayoutPop() {
     const L = store.get('smc.layout', null);

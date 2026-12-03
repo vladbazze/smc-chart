@@ -31,6 +31,8 @@ often in the «Серый» look, and also on a Windows laptop.
 - Several charts (⊞ «Графики»): the page becomes a host of iframes `index.html?pane=N&s=…&tf=…` (script before the
   chart library; `smc.layout`). `PANE`/`MAIN` in the main script: sync and trainer run only in pane 0; shared crosshair
   and linked coin go through `postMessage`.
+- Coin list (☰ «Монеты» next to the symbol): `BOT_COINS` = the trading bots' list in Binance names, editable and synced
+  (`smc.coins`); prices and 24h change from one `/ticker/24hr` call.
 - «Разбор участка» copies a text summary of a chart range for Vlad to paste to Claude for analysis.
 
 ## Conventions

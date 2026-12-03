@@ -1,0 +1,45 @@
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, HERE)
+import json, time, sys
+from urllib.parse import urlparse, parse_qs
+from playwright.sync_api import sync_playwright
+sys.path.insert(0,'.')
+from mkdata import consistent
+DATA=consistent()
+lib=open('node_modules/lightweight-charts/dist/lightweight-charts.standalone.production.js').read()
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path=os.environ.get('CHROME') or None,args=['--no-sandbox'])
+    pg=b.new_page(viewport={'width':1360,'height':860})
+    pg.on('pageerror',lambda e:print('PAGEERR',e))
+    def route(r):
+        u=r.request.url
+        if u.startswith('file'): return r.continue_()
+        if 'unpkg' in u: return r.fulfill(body=lib,content_type='application/javascript')
+        q=parse_qs(urlparse(u).query)
+        if 'ticker/24hr' in u and 'symbol=' not in u:
+            import random
+            arr=[{'symbol':c+'USDT','lastPrice':str(round(random.uniform(0.1,90000),4)),'priceChangePercent':str(round(random.uniform(-15,8),2)),'quoteVolume':'1000000'} for c in ['BTC','ETH','SOL','XRP','1000PEPE','DOGE','ADA','HYPE','TRUMP','S','KAS','1000SHIB','BCH','LINK','AVAX']]
+            return r.fulfill(body=json.dumps(arr),content_type='application/json',headers={'access-control-allow-origin':'*'})
+        if 'klines' in u:
+            iv=q['interval'][0]
+            if iv not in DATA: return r.fulfill(body='[]',content_type='application/json',headers={'access-control-allow-origin':'*'})
+            return r.fulfill(body=json.dumps(DATA[iv][-int(q['limit'][0]):]),content_type='application/json',headers={'access-control-allow-origin':'*'})
+        return r.fulfill(body='{"openPrice":"60000","serverTime":%d}'%int(time.time()*1000),content_type='application/json',headers={'access-control-allow-origin':'*'})
+
+    for name,(w,h,mob) in {'desk':(1360,860,False),'phone':(390,820,True)}.items():
+        c=b.new_context(viewport={'width':w,'height':h},is_mobile=mob,has_touch=mob,device_scale_factor=2 if mob else 1)
+        c.route('**/*',route); p=c.new_page(); p.on('pageerror',lambda e:print('PAGEERR',e))
+        p.goto('file://'+HERE+'/hook.html'); p.evaluate("localStorage.clear(); localStorage.setItem('smc.theme', JSON.stringify('grey'))"); p.reload(); p.wait_for_timeout(1500)
+        p.click('#coinBtn'); p.wait_for_timeout(700)
+        print(name, p.evaluate("document.querySelectorAll('#coinList .coin-row').length"), p.evaluate("document.getElementById('coinNote').textContent")[:120])
+        p.screenshot(path=f'coins_{name}.png')
+        p.click('#coinSort button[data-s="up"]'); p.wait_for_timeout(100)
+        print(' top up', p.evaluate("[...document.querySelectorAll('#coinList .coin-row b')].slice(0,3).map(b=>b.textContent).join(',')"))
+        p.fill('#coinFind','pep'); p.wait_for_timeout(100)
+        print(' find pep', p.evaluate("[...document.querySelectorAll('#coinList .coin-row b')].map(b=>b.textContent).join(',')"))
+        p.click('#coinList .coin-row'); p.wait_for_timeout(800)
+        print(' symbol', p.evaluate("__s.symbol"), p.evaluate("document.getElementById('coinPop').hidden"))
+        p.click('#coinBtn'); p.click('.coin-edit summary'); p.fill('#coinText','BTC/USDT:USDT, ETH/USDT:USDT\nSHIB1000/USDT:USDT PEPEUSDT'); p.click('#coinSave'); p.wait_for_timeout(200)
+        print(' saved', p.evaluate("localStorage.getItem('smc.coins')"))
+        c.close()
+    b.close()
