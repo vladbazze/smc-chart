@@ -83,6 +83,7 @@ body {
   background: var(--bg); color: var(--fg);
   font: 500 13px/1.4 var(--font-ui);
   display: flex; flex-direction: column; overflow: hidden;
+  box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 .strip {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
@@ -362,17 +363,27 @@ select.num { width: auto; }
 .lay-prev.l3 i:first-child { grid-row: span 2; }
 .lay-prev.l4 { grid-template: 1fr 1fr / 1fr 1fr; }
 .lay-extra { display: grid; gap: 8px; margin-top: 10px; }
-.coin-pop { left: 8px; right: auto; width: min(380px, calc(100% - 16px)); }
+.settings.coin-pop { left: 8px; right: auto; width: min(400px, calc(100% - 16px)); display: flex; flex-direction: column; overflow: hidden;
+  max-height: calc(100% - 16px - env(safe-area-inset-bottom, 0px)); }
+.settings.coin-pop > * { flex: none; }
 .coin-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .coin-tools input { flex: 1 1 140px; min-width: 0; font: 13px var(--font-num); background: var(--raise); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
 .coin-tools .seg button { padding: 4px 8px; font-size: 11.5px; }
-.coin-list { display: grid; max-height: min(52vh, 440px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 8px; }
-.coin-row { display: grid; grid-template-columns: 1fr auto 64px; gap: 10px; align-items: baseline; padding: 7px 10px; border: 0; border-bottom: 1px solid var(--line);
+.settings.coin-pop > .coin-list { flex: 1 1 auto; }
+.coin-list { display: block; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 8px; }
+.coin-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 62px 26px; gap: 8px; align-items: center; padding: 5px 4px 5px 10px; border: 0; border-bottom: 1px solid var(--line); width: 100%; box-sizing: border-box;
   background: none; color: var(--fg); text-align: left; cursor: pointer; font: 13px var(--font-num); font-variant-numeric: tabular-nums; }
 .coin-row:last-child { border-bottom: 0; }
 .coin-row:hover { background: var(--raise); }
 .coin-row[aria-selected="true"] { background: var(--raise); box-shadow: inset 3px 0 0 var(--accent); }
-.coin-row b { font-weight: 700; }
+.coin-row b { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.coin-ico { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; font: 700 10px var(--font-ui, inherit); color: #fff; }
+.coin-ico img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.coin-star { border: 0; background: none; padding: 2px; cursor: pointer; font-size: 16px; line-height: 1; color: var(--muted); opacity: .55; }
+.coin-star[aria-pressed="true"] { color: #f5a623; opacity: 1; }
+.coin-head { cursor: pointer; user-select: none; }
+.coin-head::before { content: '▾'; display: inline-block; width: 14px; }
+.coin-head[aria-expanded="false"]::before { content: '▸'; }
 .coin-row small { font: 11px var(--font-ui, inherit); color: var(--muted); margin-left: 6px; font-weight: 400; }
 #coinGroup button { padding: 5px 10px; font-size: 12px; }
 .coin-row .cp { color: var(--muted); }
@@ -593,10 +604,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   <div class="plot">
     <div class="settings coin-pop" id="coinPop" hidden role="dialog" aria-label="Монеты">
       <div class="set-head"><span>Активы</span><button class="btn sm" id="coinClose" aria-label="Закрыть">✕</button></div>
-      <div class="seg" id="coinGroup" role="group" aria-label="Группа"><button data-g="crypto">Монеты бота</button><button data-g="tradfi">Металлы, нефть, акции</button></div>
+      <div class="seg" id="coinGroup" role="group" aria-label="Группа"><button data-g="fav" title="Избранное">★</button><button data-g="crypto">Монеты бота</button><button data-g="tradfi">Металлы, нефть, акции</button></div>
       <div class="coin-tools">
         <input id="coinFind" type="search" placeholder="Найти: SOL, PEPE…" autocomplete="off" spellcheck="false" aria-label="Поиск монеты">
-        <div class="seg" id="coinSort" role="group" aria-label="Порядок"><button data-s="sector">По секторам</button><button data-s="list">Как в боте</button><button data-s="up">Рост</button><button data-s="down">Падение</button></div>
+        <div class="seg" id="coinSort" role="group" aria-label="Порядок"><button data-s="sector">По секторам</button><button data-s="list">Общий список</button><button data-s="up">Рост</button><button data-s="down">Падение</button></div>
       </div>
       <div class="coin-list" id="coinList" role="listbox" aria-label="Монеты"></div>
       <p class="lay-note" id="coinNote"></p>
@@ -5079,6 +5090,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   let coins = store.get('smc.coins', null);
   if (!Array.isArray(coins) || !coins.length) coins = BOT_COINS.slice();
+  let favs = store.get('smc.fav', []); if (!Array.isArray(favs)) favs = [];
+  const folded = new Set(store.get('smc.coinFold', []));
   let coinSort = 'sector', coinGroup = 'crypto', tickers = null, tickersAt = 0, tradfi = null, subTypes = new Map();
   // Sectors: our own split for the bots' coins; any other coin goes by the sector Binance gives it (underlyingSubType)
   const SECTORS = [
@@ -5157,13 +5170,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     for (const b of $('coinSort').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.s === coinSort);
     // Binance lists small-priced coins per 1000 (PEPE → 1000PEPE)
     const binName = c => tickers && !tickers.get(c + 'USDT') && tickers.get('1000' + c + 'USDT') ? '1000' + c : c;
-    const src = coinGroup === 'tradfi' ? (tradfi || []) : coins;
+    const src = coinGroup === 'tradfi' ? (tradfi || []) : coinGroup === 'fav' ? favs : coins;
     for (const b of $('coinGroup').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.g === coinGroup);
-    $('coinEditBox').hidden = coinGroup === 'tradfi';
+    $('coinEditBox').hidden = coinGroup !== 'crypto';
     $('coinFind').placeholder = coinGroup === 'tradfi' ? 'Найти: XAU, TSLA…' : 'Найти: SOL, PEPE…';
-    $('coinSort').querySelector('[data-s="list"]').hidden = coinGroup === 'tradfi';
     $('coinSort').querySelector('[data-s="sector"]').textContent = coinGroup === 'tradfi' ? 'По группам' : 'По секторам';
-    if (coinGroup === 'tradfi' && coinSort === 'list') coinSort = 'sector';
     let rows = src.map((c, i) => { c = binName(c); return { c, i, t: tickers ? tickers.get(c + 'USDT') : null }; });
     const missing = tickers ? rows.filter(r => !r.t).map(r => r.c) : [];
     if (tickers) rows = rows.filter(r => r.t);
@@ -5180,26 +5191,20 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     let lastSec = null;
     for (const r of rows) {
       if (bySector && r.sec !== lastSec) {
+        // a sector heading: tap folds or unfolds it
         lastSec = r.sec;
         const h = document.createElement('div');
-        h.className = 'coin-head'; h.textContent = sectorName(r.sec);
+        h.className = 'coin-head'; h.dataset.sec = r.sec; h.textContent = sectorName(r.sec);
+        h.setAttribute('role', 'button'); h.setAttribute('aria-expanded', !folded.has(r.sec));
         const n = document.createElement('span'); n.textContent = counts[r.sec]; h.append(n);
         list.append(h);
       }
-      const b = document.createElement('button');
-      b.className = 'coin-row'; b.type = 'button'; b.dataset.sym = r.c + 'USDT';
-      b.setAttribute('role', 'option'); b.setAttribute('aria-selected', b.dataset.sym === state.symbol);
-      const n = document.createElement('b'); n.textContent = r.c;
-      if (TRADFI_NAMES[r.c]) { const sm = document.createElement('small'); sm.textContent = TRADFI_NAMES[r.c]; n.append(sm); }
-      const p = document.createElement('span'); p.className = 'cp';
-      const ch = document.createElement('span'); ch.className = 'cc';
-      if (r.t) {
-        p.textContent = fmt(r.t.p, precisionFor(r.t.p));
-        ch.textContent = (r.t.c >= 0 ? '+' : '') + r.t.c.toFixed(2).replace('.', ',') + '%';
-        ch.classList.add(r.t.c >= 0 ? 'up' : 'down');
-      }
-      b.append(n, p, ch);
-      list.append(b);
+      if (bySector && folded.has(r.sec)) continue;
+      list.append(coinRow(r));
+    }
+    if (coinGroup === 'fav') {
+      $('coinNote').textContent = favs.length ? `${rows.length} в избранном` : 'Здесь пока пусто: отмечайте активы звёздочкой ☆ в списках.';
+      return;
     }
     if (coinGroup === 'tradfi') {
       $('coinNote').textContent = !tradfi ? 'Загружаю список Binance…' : !tradfi.length
@@ -5209,6 +5214,46 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     }
     $('coinNote').textContent = (tickers ? `${rows.length} из ${coins.length - missing.length}` : `${coins.length} монет`) +
       (missing.length ? ` · нет на фьючерсах Binance: ${missing.join(', ')}` : '');
+  }
+  // Logos: Binance's own asset icons; if there is none, a coloured circle with the first letter
+  const logoMiss = new Set();
+  const logoBase = c => c.replace(/^1000+/, '').replace(/^1M/, '');
+  function coinIcon(c) {
+    const box = document.createElement('span');
+    box.className = 'coin-ico';
+    const base = logoBase(c);
+    const letter = () => {
+      box.replaceChildren(); box.textContent = base.slice(0, 1);
+      let h = 0; for (const ch of base) h = (h * 31 + ch.charCodeAt(0)) % 360;
+      box.style.background = `hsl(${h} 45% 45%)`;
+    };
+    if (logoMiss.has(base)) { letter(); return box; }
+    const img = new Image();
+    img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.referrerPolicy = 'no-referrer';
+    img.onerror = () => { logoMiss.add(base); letter(); };
+    img.src = `https://bin.bnbstatic.com/static/assets/logos/${base}.png`;
+    box.append(img);
+    return box;
+  }
+  function coinRow(r) {
+    const row = document.createElement('div');
+    row.className = 'coin-row'; row.dataset.sym = r.c + 'USDT'; row.tabIndex = 0;
+    row.setAttribute('role', 'option'); row.setAttribute('aria-selected', row.dataset.sym === state.symbol);
+    const n = document.createElement('b'); n.textContent = r.c;
+    if (TRADFI_NAMES[r.c]) { const sm = document.createElement('small'); sm.textContent = TRADFI_NAMES[r.c]; n.append(sm); }
+    const p = document.createElement('span'); p.className = 'cp';
+    const ch = document.createElement('span'); ch.className = 'cc';
+    if (r.t) {
+      p.textContent = fmt(r.t.p, precisionFor(r.t.p));
+      ch.textContent = (r.t.c >= 0 ? '+' : '') + r.t.c.toFixed(2).replace('.', ',') + '%';
+      ch.classList.add(r.t.c >= 0 ? 'up' : 'down');
+    }
+    const fav = favs.includes(r.c);
+    const star = document.createElement('button');
+    star.type = 'button'; star.className = 'coin-star'; star.textContent = fav ? '★' : '☆';
+    star.setAttribute('aria-pressed', fav); star.setAttribute('aria-label', fav ? 'Убрать из избранного' : 'В избранное');
+    row.append(coinIcon(r.c), n, p, ch, star);
+    return row;
   }
   function setCoinPop(open) {
     $('coinPop').hidden = !open;
@@ -5229,9 +5274,29 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const b = e.target.closest('button');
     if (!b) return;
     coinGroup = b.dataset.g; renderCoins();
-    if (coinGroup === 'tradfi') Promise.all([loadTradfi(), loadTickers()]).then(() => { if (!$('coinPop').hidden) renderCoins(); });
+    if (coinGroup !== 'crypto') Promise.all([loadTradfi(), loadTickers()]).then(() => { if (!$('coinPop').hidden) renderCoins(); });
   });
-  $('coinList').addEventListener('click', e => { const b = e.target.closest('.coin-row'); if (b) { setSymbol(b.dataset.sym); setCoinPop(false); } });
+  $('coinList').addEventListener('click', e => {
+    const head = e.target.closest('.coin-head');
+    if (head) {
+      const k = head.dataset.sec;
+      if (folded.has(k)) folded.delete(k); else folded.add(k);
+      store.set('smc.coinFold', [...folded]);
+      renderCoins();
+      return;
+    }
+    const row = e.target.closest('.coin-row');
+    if (!row) return;
+    const c = row.dataset.sym.replace(/USDT$/, '');
+    if (e.target.closest('.coin-star')) {
+      favs = favs.includes(c) ? favs.filter(x => x !== c) : [...favs, c];
+      store.set('smc.fav', favs);
+      renderCoins();
+      return;
+    }
+    setSymbol(row.dataset.sym); setCoinPop(false);
+  });
+  $('coinList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('coin-row')) e.target.click(); });
   $('coinSave').addEventListener('click', () => { const v = parseCoins($('coinText').value); if (v.length) { coins = v; store.set('smc.coins', coins); renderCoins(); } });
   $('coinReset').addEventListener('click', () => { coins = BOT_COINS.slice(); store.set('smc.coins', null); $('coinText').value = coins.join(', '); renderCoins(); });
   symInput.addEventListener('keydown', e => { if (e.key === 'Enter') { symInput.blur(); } });
@@ -6239,7 +6304,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // Synced: drawings of every symbol, indicator settings, drawing style, calculator, footprint steps.
   // Kept per device: symbol and timeframe on screen, panel layout, the Claude API key.
   const SYNC_FILE = 'smc-chart-sync.json';
-  const SYNC_KEYS = ['smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc'];
+  const SYNC_KEYS = ['smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc'];
   const isSyncKey = k => SYNC_KEYS.includes(k) || k.startsWith('smc.draw.') || k.startsWith('smc.fpq.');
   const sync = Object.assign({ token: '', login: '', gist: '', rev: 0, dirty: false, at: 0 }, store.get('smc.sync', {}));
   const saveSync = () => { try { localStorage.setItem('smc.sync', JSON.stringify(sync)); } catch {} };

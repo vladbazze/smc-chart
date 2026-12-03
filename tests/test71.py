@@ -7,6 +7,9 @@ sys.path.insert(0,'.')
 from mkdata import consistent
 DATA=consistent()
 lib=open('node_modules/lightweight-charts/dist/lightweight-charts.standalone.production.js').read()
+import re as _re
+FULL='full' in sys.argv
+ALLC=_re.findall(r"'([0-9A-Z]+)'", open('../index.html').read().split('const BOT_COINS = [')[1].split('];')[0])+['XAU','XAG','CL','TSLA','QQQ']
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.environ.get('CHROME') or None,args=['--no-sandbox'])
     pg=b.new_page(viewport={'width':1360,'height':860})
@@ -21,7 +24,7 @@ with sync_playwright() as pw:
             return r.fulfill(body=json.dumps({'symbols':syms}),content_type='application/json',headers={'access-control-allow-origin':'*'})
         if 'ticker/24hr' in u and 'symbol=' not in u:
             import random
-            arr=[{'symbol':c+'USDT','lastPrice':str(round(random.uniform(0.1,90000),4)),'priceChangePercent':str(round(random.uniform(-15,8),2)),'quoteVolume':'1000000'} for c in ['BTC','ETH','SOL','XRP','1000PEPE','DOGE','ADA','HYPE','TRUMP','S','KAS','1000SHIB','BCH','LINK','AVAX','XAU','XAG','CL','TSLA','QQQ']]
+            arr=[{'symbol':c+'USDT','lastPrice':str(round(random.uniform(0.1,90000),4)),'priceChangePercent':str(round(random.uniform(-15,8),2)),'quoteVolume':'1000000'} for c in (ALLC if FULL else ['BTC','ETH','SOL','XRP','1000PEPE','DOGE','ADA','HYPE','TRUMP','S','KAS','1000SHIB','BCH','LINK','AVAX','XAU','XAG','CL','TSLA','QQQ'])]
             return r.fulfill(body=json.dumps(arr),content_type='application/json',headers={'access-control-allow-origin':'*'})
         if 'klines' in u:
             iv=q['interval'][0]
@@ -42,7 +45,14 @@ with sync_playwright() as pw:
         print(' find pep', p.evaluate("[...document.querySelectorAll('#coinList .coin-row b')].map(b=>b.textContent).join(',')"))
         p.click('#coinList .coin-row'); p.wait_for_timeout(800)
         print(' symbol', p.evaluate("__s.symbol"), p.evaluate("document.getElementById('coinPop').hidden"))
-        p.click('#coinBtn'); p.fill('#coinFind',''); p.click('#coinSort button[data-s="list"]'); p.click('#coinGroup button[data-g="tradfi"]'); p.wait_for_timeout(600)
+        p.click('#coinBtn'); p.fill('#coinFind',''); p.click('#coinSort button[data-s="sector"]'); p.wait_for_timeout(100)
+        heads=p.evaluate("[...document.querySelectorAll('#coinList .coin-head')].map(h=>h.textContent)"); print(' heads', heads[:6])
+        n0=p.evaluate("document.querySelectorAll('#coinList .coin-row').length"); p.click('#coinList .coin-head'); p.wait_for_timeout(100)
+        n1=p.evaluate("document.querySelectorAll('#coinList .coin-row').length"); print(' fold', n0, '->', n1); p.click('#coinList .coin-head')
+        p.click('#coinList .coin-row:nth-of-type(2) .coin-star'); p.wait_for_timeout(100); print(' favs', p.evaluate("localStorage.getItem('smc.fav')"))
+        p.click('#coinGroup button[data-g="fav"]'); p.wait_for_timeout(300); print(' fav tab', p.evaluate("[...document.querySelectorAll('#coinList .coin-row b')].map(b=>b.textContent)"))
+        sc=p.evaluate("(()=>{const l=document.getElementById('coinList'); l.scrollTop=1e6; const r=l.lastElementChild&&l.lastElementChild.getBoundingClientRect(), pr=document.getElementById('coinPop').getBoundingClientRect(); return r? [Math.round(r.bottom), Math.round(pr.bottom)] : null})()"); print(' last row bottom vs popup', sc)
+        p.click('#coinGroup button[data-g="crypto"]'); p.click('#coinSort button[data-s="list"]'); p.click('#coinGroup button[data-g="tradfi"]'); p.wait_for_timeout(600)
         print(' tradfi', p.evaluate("[...document.querySelectorAll('#coinList .coin-row b')].map(b=>b.textContent).join(' | ')"), '/', p.evaluate("document.getElementById('coinNote').textContent"))
         p.screenshot(path=f'tradfi_{name}.png')
         p.click('#coinList .coin-row'); p.wait_for_timeout(800); print(' opened', p.evaluate("__s.symbol"))
