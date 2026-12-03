@@ -3835,6 +3835,14 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const st = styleOf(d);
     return extendSeg(x1, y1, x2, y2, st.extL, st.extR);
   }
+  // a zone's handles: its two corners, the other two corners and the middle of each side (stretch one side only)
+  function rectHandles(d) {
+    const x1 = xOfTime(d.p1.t), x2 = xOfTime(d.p2.t), y1 = yOf(d.p1.p), y2 = yOf(d.p2.p);
+    if ([x1, x2, y1, y2].some(v => v == null)) return [];
+    const xm = (x1 + x2) / 2, ym = (y1 + y2) / 2;
+    return [{ k: 'p1', x: x1, y: y1 }, { k: 'p2', x: x2, y: y2 }, { k: 'c12', x: x1, y: y2 }, { k: 'c21', x: x2, y: y1 },
+      { k: 'mx1', x: x1, y: ym }, { k: 'mx2', x: x2, y: ym }, { k: 'my1', x: xm, y: y1 }, { k: 'my2', x: xm, y: y2 }];
+  }
   function rectSpan(d, x1, x2) {
     const st = styleOf(d), W = paneWidth();
     let l = Math.min(x1, x2), r = Math.max(x1, x2);
@@ -3981,6 +3989,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         ctx.setLineDash(dash); ctx.lineWidth = lw;
       }
     }
+    if (d.type === 'rect') return rectHandles(d).map(h => [h.x, h.y]);
     return [[x1, y1], [x2, y2]];
   }
 
@@ -4318,6 +4327,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       for (let i = xy.length - 1; i >= 0; i--) if (xy[i] && Math.hypot(xy[i][0] - x, xy[i][1] - y) < tol) return 'v' + i;
       return pathDist(d, x, y) < tol ? 'body' : null;
     }
+    if (d.type === 'rect') for (const h of rectHandles(d)) if (Math.hypot(h.x - x, h.y - y) < tol) return h.k;
     for (const k of ['p1', 'p2']) {
       if (!d[k]) continue;
       const hx = xOfTime(d[k].t), hy = yOf(d[k].p);
@@ -4364,7 +4374,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         : /^v\d+$/.test(key) ? [xOfTime(d.pts[+key.slice(1)].t), yOf(d.pts[+key.slice(1)].p)]
         : key === 'entry' ? [xOfCandle(d.t1), yOf(d.entry)]
         : key === 'stop' || key === 'target' ? [x, yOf(d[key])]
-        : key === 'h' ? [x, yOf(d.p1.p)] : null;
+        : key === 'h' ? [x, yOf(d.p1.p)]
+        : d.type === 'rect' ? (h => h ? [h.x, h.y] : null)(rectHandles(d).find(h => h.k === key)) : null;
       if (hp && hp[0] != null && hp[1] != null) { drag.ox = hp[0] - x; drag.oy = hp[1] - y; }
     }
     renderHint();
@@ -4392,6 +4403,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     else if (key === 'stop' || key === 'target') d[key] = roundTick(pt.p);
     else if (key === 'end') { if (pt.t > d.t1) d.t2 = pt.t; }
     else if (/^v\d+$/.test(key)) d.pts[+key.slice(1)] = { t: pt.t, p: pt.p };
+    else if (key === 'c12') { d.p1 = { t: pt.t, p: d.p1.p }; d.p2 = { t: d.p2.t, p: pt.p }; }
+    else if (key === 'c21') { d.p2 = { t: pt.t, p: d.p2.p }; d.p1 = { t: d.p1.t, p: pt.p }; }
+    else if (key === 'mx1') d.p1 = { t: pt.t, p: d.p1.p };   // the side's middle: only that side moves
+    else if (key === 'mx2') d.p2 = { t: pt.t, p: d.p2.p };
+    else if (key === 'my1') d.p1 = { t: d.p1.t, p: pt.p };
+    else if (key === 'my2') d.p2 = { t: d.p2.t, p: pt.p };
     else if (key === 'off') d.off = pt.p - lineP(d.p1, d.p2, pt.t);
     else if (key === 'body' && drag.startPt) {
       const dt = pt.t - drag.startPt.t, dp = mods.shift ? 0 : pt.p - drag.startPt.p;
@@ -4555,6 +4572,31 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     }
     return pts.filter((_, i) => keep[i]);
   }
+  // Evens out the hand's jitter: points at least 3 px apart, then a few passes of a [1 2 1] average.
+  // A stroke that ends near its start is closed exactly, so circles come out round.
+  function smoothStroke(pts, passes = 3) {
+    if (pts.length < 3) return pts;
+    let a = [pts[0]];
+    for (const q of pts.slice(1)) { const L = a[a.length - 1]; if (Math.hypot(q.x - L.x, q.y - L.y) >= 3) a.push(q); }
+    if (a.length < 3) return pts;
+    let len = 0; for (let i = 1; i < a.length; i++) len += Math.hypot(a[i].x - a[i - 1].x, a[i].y - a[i - 1].y);
+    const gap = Math.hypot(a[0].x - a[a.length - 1].x, a[0].y - a[a.length - 1].y);
+    const closed = a.length > 8 && gap < Math.max(14, len * 0.06);
+    if (closed) a[a.length - 1] = { ...a[0] };
+    const keys = ['x', 'y', 't', 'p'], n = a.length;
+    for (let k = 0; k < passes; k++) {
+      const b = a.map(q => ({ ...q }));
+      for (let i = 0; i < n; i++) {
+        let iA = i - 1, iB = i + 1;
+        if (closed) { if (i === 0 || i === n - 1) { iA = n - 2; iB = 1; } }
+        else if (i === 0 || i === n - 1) continue;
+        for (const key of keys) b[i][key] = (a[iA][key] + 2 * a[i][key] + a[iB][key]) / 4;
+      }
+      a = b;
+    }
+    if (closed) a[n - 1] = { ...a[0] };
+    return a;
+  }
   function brushDown(e, cx, cy) {
     if (state.tool !== 'brush') return;
     e.stopPropagation();
@@ -4581,7 +4623,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     brush.pts = [];
     suppressClickUntil = Date.now() + 350;
     if (!pts.length) return;
-    pts = simplify(pts, 1.2);
+    pts = simplify(smoothStroke(pts), 0.6);
     if (pts.length > 400) { const k = Math.ceil(pts.length / 400); pts = pts.filter((_, i) => i % k === 0 || i === pts.length - 1); }
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     state.drawings.push({ id, type: 'brush', pts: pts.map(q => [q.t, q.p]), style: newStyle('brush') });
@@ -4714,7 +4756,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (brush.on && brush.pts.length) {
       const st = newStyle('brush');
       ctx.strokeStyle = st.color; ctx.lineWidth = st.width; ctx.setLineDash(DASH[st.dash] || []);
-      strokeBrush(brushXY(brush.pts.map(q => [q.t, q.p])));
+      // the stroke being drawn is shown already smoothed, the way it will be kept
+      const live = brush.pts.map(q => ({ ...q, x: xOfTime(q.t), y: yOf(q.p) })).filter(q => q.x != null && q.y != null);
+      strokeBrush(smoothStroke(live, 2).map(q => [q.x, q.y]));
       ctx.setLineDash([]);
       return;
     }
