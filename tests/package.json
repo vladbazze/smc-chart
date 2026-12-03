@@ -1,0 +1,4 @@
+{
+  "private": true,
+  "dependencies": { "lightweight-charts": "4.1.3" }
+}

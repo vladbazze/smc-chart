@@ -1,0 +1,50 @@
+# SMC Chart
+
+Vlad's own trading chart: Binance USDT-M perpetual futures (BTC/ETH/SOL presets, any symbol typed) with SMC tools.
+Live at https://vladbazze.github.io/smc-chart/ — GitHub Pages serves `main` as is (no build step).
+Vlad writes in Russian; the whole UI is Russian. He mostly uses it on an Android phone (installed as a PWA),
+often in the «Серый» look, and also on a Windows laptop.
+
+## Files
+
+- `index.html` — the whole app: CSS, markup and one big script (an IIFE). ~6k lines.
+- `manifest.webmanifest`, `sw.js` (network-first cache), `icon-192.png`, `icon-512.png` — the installable app.
+- `tests/` — Playwright smoke tests on mocked data, see `tests/README.md`.
+
+## How it is built
+
+- Chart: lightweight-charts 4.1.3 (UMD from unpkg). Everything else is drawn by hand on canvases:
+  - `#overlay` (`mainCtx`) above the chart: drawings, labels, positions' tags, bottom-panel grips, crosshair helpers.
+  - `#underlay` (`uctx`, hidden): zones that must sit under the candles (FVG, zone/position fills). It is copied into the
+    chart's own canvas by `underPrim`, a primitive on an empty series created before the candle series, so the order is
+    background → grid → zones → candles. `uctx` calls are fingerprinted (`uHash`); when it changes, `underPrim.req()` repaints.
+  - `let ctx` is swapped to `uctx` while under-candle things are drawn; `underFill(paint)` paints fills there.
+- `render()` runs every animation frame and redraws the overlay.
+- Future dates on the time axis: whitespace `futureSeries` (`FUTURE_BARS`).
+- Bottom panels (volume, delta, RSI, VZ oscillator) share the pane; heights in `bandH` (`smc.bandh`).
+- Settings live in localStorage under `smc.*` (`store.get/set`). Account sync = a private GitHub gist (`SYNC_KEYS`,
+  `syncHook`, `syncNow`); drawings `smc.draw.<SYMBOL>` are merged by id.
+- Looks: `data-theme` std / grey / graphite (CSS variables); background and grid in `bgCfg` (`smc.bg`).
+- Trainer (◄ replay + paper trading): `rp` (replay), `accs.live` (`smc.paper`) / `accs.replay`, fills `simSeg`.
+- Position tool (long/short): `posTrack` opens the trade when the price touches the entry, then draws the tracking from
+  the left edge; the entry handle moves both entry price and start candle. Calc card on double tap.
+- Several charts (⊞ «Графики»): the page becomes a host of iframes `index.html?pane=N&s=…&tf=…` (script before the
+  chart library; `smc.layout`). `PANE`/`MAIN` in the main script: sync and trainer run only in pane 0; shared crosshair
+  and linked coin go through `postMessage`.
+- «Разбор участка» copies a text summary of a chart range for Vlad to paste to Claude for analysis.
+
+## Conventions
+
+- Keep it one self-contained `index.html`, no build tools, no new libraries unless needed.
+- UI text in Russian; code comments in English, short, explaining why.
+- Touch matters as much as mouse: test phone portrait (390×820), phone landscape (860×390) and desktop.
+- Vlad's standing wishes: lines and labels black in the grey looks; zones under candles but above the grid; labels must not
+  sit on candles; per-tool colours remembered separately; a clean chart (indicators off) for new users.
+- Before pushing: `node --check` on the script (or open the page), `tests/build_hook.sh`, run the tests touching what changed.
+- Deploy = commit to `main` and push; Pages updates in about a minute
+  (`gh api repos/vladbazze/smc-chart/actions/runs --jq '.workflow_runs[0].conclusion'`).
+
+## Ideas not built yet
+
+- Alerts: in-app + PWA notifications, or a 24/7 Telegram bot (Cloudflare Worker reading the sync gist). Ask first.
+- Fractal time-stretch, a "copy and open Claude" button, OI / funding / liquidations panels.

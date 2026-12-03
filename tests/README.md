@@ -1,0 +1,26 @@
+# Tests
+
+Browser smoke tests: each `testNN.py` opens the chart in headless Chromium (Playwright) on mocked Binance data
+(`mkdata.py`), drives the UI and prints what it checked; some also save screenshots (`*.png`, not committed).
+A test has failed when it raises an exception or prints `PAGEERR`.
+
+Setup (once):
+
+    cd tests
+    npm install                  # lightweight-charts 4.1.3, served to the page instead of unpkg
+    pip install playwright && python -m playwright install chromium
+
+Run:
+
+    ./build_hook.sh              # after every change to index.html: makes hook.html (exposes state/chart/series)
+    python test65.py             # one test
+    for f in test*.py; do python $f; done
+
+Set `CHROME=/path/to/chrome` to use an installed Chrome instead of Playwright's Chromium.
+
+Most tests load `hook.html` from disk; `test65`/`test66` (several charts) serve the folder on 127.0.0.1:8765.
+What each test covers: 35 account sync · 39/40 trainer · 42 replay sub-steps · 43 size modes · 44 FVG ·
+45 number spinners · 46/49/50 zones under candles · 47/48 VZ per timeframe · 52 horizontal ray and icons ·
+53/54 position look and tracking · 55 clean chart for new users · 56 position double tap · 57 touch aim ·
+58 panel grips · 59 calc modes · 60/61 position edges and price tags · 62 landscape · 63 crosshair clear ·
+64 install prompt · 65/66 several charts · 67/68 position start and tracking · 69 background and grid · 70 header price.
