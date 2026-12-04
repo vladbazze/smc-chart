@@ -4390,6 +4390,21 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       const hx = xOfTime(d[k].t), hy = yOf(d[k].p);
       if (hx != null && hy != null && Math.hypot(hx - x, hy - y) < tol) return k;
     }
+    // a selected zone or circle is moved whole by grabbing anywhere inside it; size and style stay.
+    // Another drawing's line inside it still wins, so it can be tapped and picked.
+    const other = (d.type === 'rect' || d.type === 'circle') && (h => h && h !== d.id)(hitTest(x, y));
+    if (other) return null;
+    if (d.type === 'rect') {
+      const x1 = xOfTime(d.p1.t), x2 = xOfTime(d.p2.t), y1 = yOf(d.p1.p), y2 = yOf(d.p2.p);
+      if ([x1, x2, y1, y2].every(v => v != null)) {
+        const [l, r] = rectSpan(d, x1, x2);
+        if (x >= l && x <= r && y >= Math.min(y1, y2) && y <= Math.max(y1, y2)) return 'body';
+      }
+    }
+    if (d.type === 'circle') {
+      const x1 = xOfTime(d.p1.t), y1 = yOf(d.p1.p), x2 = xOfTime(d.p2.t), y2 = yOf(d.p2.p);
+      if ([x1, x2, y1, y2].every(v => v != null) && Math.hypot(x - x1, y - y1) <= Math.hypot(x2 - x1, y2 - y1) + tol / 2) return 'body';
+    }
     if (d.type === 'channel') {
       const g = chanGeom(d);
       if (g && Math.hypot(g.xm - x, g.ymo - y) < tol) return 'off';
@@ -4448,6 +4463,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const pt = pointFromXY(x, y, key !== 'body');
     if (!pt) return;
     if (key === 'h') d.p1 = { t: d.p1.t, p: pt.p };
+    else if (key === 'p1' && d.type === 'circle') {
+      // the centre carries the whole circle; only the rim point changes its size
+      d.p1 = pt; d.p2 = { t: s.p2.t + (pt.t - s.p1.t), p: s.p2.p + (pt.p - s.p1.p) };
+    }
     else if (key === 'p1' || key === 'p2') {
       // Shift: a trend line goes level with its other end; a zone corner keeps its price and only stretches in time
       if (d.type === 'trend' || d.type === 'ray' || d.type === 'channel') d[key] = level(d[key === 'p1' ? 'p2' : 'p1'], pt);
@@ -6146,6 +6165,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (e.pointerType === 'mouse' && state.tool === 'cursor' && !drag.on) {
       const h = simHit(e.clientX, e.clientY);
       if (h) chartEl.style.cursor = 'ns-resize'; else if (chartEl.style.cursor === 'ns-resize') chartEl.style.cursor = '';
+      // a hand over the part of the selected drawing that moves it whole
+      if (!h) {
+        const r = chartEl.getBoundingClientRect();
+        const g = state.selected ? findGrab(e.clientX - r.left, e.clientY - r.top, false) : null;
+        if (g === 'body') chartEl.style.cursor = 'move'; else if (chartEl.style.cursor === 'move') chartEl.style.cursor = '';
+      }
     }
   });
   window.addEventListener('touchmove', e => { if (simDrag) { if (e.cancelable) e.preventDefault(); const t = e.touches[0]; if (t) simMove(t.clientY); } }, { passive: false });

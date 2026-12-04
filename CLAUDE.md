@@ -39,6 +39,8 @@ often in the «Серый» look, and also on a Windows laptop.
   so they never cover the current price + countdown (`drawCountdown`) or each other; the crosshair price (`drawCrossLabel`) goes over all.
 - A tap selects a drawing (handles, drag); a double tap opens its settings: `state.calcFor` (position calculator) or
   `state.editFor` (style bar for any other drawing).
+- A selected zone (rect) or circle is dragged whole from anywhere inside (`findGrab` → 'body', 'move' cursor); a circle's centre handle
+  moves the whole circle too. Another drawing's line inside the zone still wins, so it stays pickable.
 - Path tool (`path`, key W): polyline with an arrow; `pts`, handles `v0…vN`; finished by a click on the last point,
   double click, Enter/Esc or tapping the tool again (`finishPath`).
 - Ctrl+click or Ctrl+drag a box (`boxSel`, `drawingBox`) picks several drawings (`state.multi`); Delete / «Удалить» removes them in one undo step.
