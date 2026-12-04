@@ -29,7 +29,7 @@ with sync_playwright() as pw:
         pg.evaluate(f"__c.timeScale().setVisibleLogicalRange({{from:{z['start']-25},to:{z['start']+35}}})"); pg.wait_for_timeout(400)
         box=pg.locator('#chart').bounding_box(); X,Y,W,H=box['x'],box['y'],box['width'],box['height']
         pg.click('#tools button[data-tool="ray"]'); pg.mouse.click(X+W*0.3,Y+H*0.28); pg.wait_for_timeout(150); pg.mouse.click(X+W*0.5,Y+H*0.28); pg.wait_for_timeout(300)
-        pg.click('#swMore'); pg.click('#swGrid button:nth-child(10)'); pg.click('#swDash button[data-dash="dash"]'); pg.fill('#swText','FVG 4H'); pg.press('#swText','Enter'); pg.wait_for_timeout(200)
+        pg.evaluate('__s.editFor=__s.selected; __ui()'); pg.click('#swMore'); pg.click('#swGrid button:nth-child(10)'); pg.click('#swDash button[data-dash="dash"]'); pg.fill('#swText','FVG 4H'); pg.press('#swText','Enter'); pg.wait_for_timeout(200)
         print('style', pg.evaluate("__s.drawings[0].style"))
         pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
         pg.screenshot(path=f'under_{theme}.png', clip={'x':0,'y':130,'width':1020,'height':340})

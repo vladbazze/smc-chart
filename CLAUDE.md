@@ -37,6 +37,8 @@ often in the «Серый» look, and also on a Windows laptop.
   logos from Binance's CDN (`coinIcon`, letter fallback). Second tab: Binance TradFi perpetuals (metals, oil, stocks, index funds) found in `/exchangeInfo`, names in `TRADFI_NAMES`.
 - Price tags on the scale (levels, orders, selected position) are collected in `axisTags` and stacked by `drawAxisTags`
   so they never cover the current price + countdown (drawn last by `drawCountdown`) or each other.
+- A tap selects a drawing (handles, drag); a double tap opens its settings: `state.calcFor` (position calculator) or
+  `state.editFor` (style bar for any other drawing).
 - Path tool (`path`, key W): polyline with an arrow; `pts`, handles `v0…vN`; finished by a click on the last point,
   double click, Enter/Esc or tapping the tool again (`finishPath`).
 - «Разбор участка» copies a text summary of a chart range for Vlad to paste to Claude for analysis.

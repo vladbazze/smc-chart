@@ -3407,11 +3407,14 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (state.tool === 'cursor') {
       if (state.ruler && state.ruler.b) state.ruler = null;
       const sel = param.point ? hitTest(param.point.x, param.point.y) : null, now = Date.now();
-      // a position: one tap selects it (to move it), a double tap opens its calculator
+      // one tap selects a drawing (to move it); a double tap opens its settings: the calculator of a position,
+      // the colour / width / text bar of any other drawing
       const dbl = sel && lastPick.id === sel && now - lastPick.t < 450;
       lastPick = { id: sel, t: now };
       state.selected = sel;
-      state.calcFor = dbl ? sel : sel && sel === state.calcFor ? sel : null;
+      const sd = sel ? state.drawings.find(d => d.id === sel) : null;
+      state.calcFor = dbl && isPos(sd) ? sel : sel && sel === state.calcFor ? sel : null;
+      state.editFor = dbl && sd && !isPos(sd) ? sel : sel && sel === state.editFor ? sel : null;
       updateSelUI();
       return;
     }
@@ -4440,10 +4443,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (!drag.moved) {
       // pressed and let go without moving: a tap on the selected drawing; a second quick tap on a position opens its calculator
       const id = drag.d && drag.d.id, now = Date.now();
-      if (id && lastPick.id === id && now - lastPick.t < 450 && isPos(drag.d)) state.calcFor = id;
+      if (id && lastPick.id === id && now - lastPick.t < 450) { if (isPos(drag.d)) state.calcFor = id; else state.editFor = id; }
       lastPick = { id, t: now };
       suppressClickUntil = Date.now() + 350;
-      renderCalc();
+      renderCalc(); renderStyleBar();
       return;
     }
     saveDrawings(true);
@@ -4920,7 +4923,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function renderStyleBar() {
     const d = selectedDrawing();
     const bar = $('stylebar');
-    if (!d || isPos(d)) { bar.hidden = true; return; }
+    if (!d || isPos(d) || state.editFor !== d.id) { bar.hidden = true; return; }
     bar.hidden = false;
     const st = styleOf(d);
     for (const b of [...$('swColors').children, ...$('swGrid').children, ...$('swRecent').children]) b.setAttribute('aria-pressed', b.dataset.color === st.color);

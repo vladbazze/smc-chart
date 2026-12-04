@@ -31,7 +31,7 @@ with sync_playwright() as pw:
         box=pg.locator('#chart').bounding_box(); X,Y,W,H=box['x'],box['y'],box['width'],box['height']
         pg.click('#tools button[data-tool="hray"]'); pg.mouse.click(X+W*0.4,Y+H*0.25); pg.wait_for_timeout(300)
         d=pg.evaluate("__s.drawings[0]"); print(theme, 'drawn', d['type'], 'tool', pg.evaluate('__s.tool'))
-        pg.fill('#swText','Ликвидность'); pg.press('#swText','Enter')
+        pg.evaluate('__s.editFor=__s.selected; __ui()'); pg.fill('#swText','Ликвидность'); pg.press('#swText','Enter')
         # move start point
         x0=pg.evaluate(f"__c.timeScale().timeToCoordinate({d['p1']['t']})"); y0=pg.evaluate(f"__ser.priceToCoordinate({d['p1']['p']})")
         pg.mouse.move(X+x0,Y+y0); pg.mouse.down(); pg.mouse.move(X+x0-80,Y+y0+30,steps=5); pg.mouse.up(); pg.wait_for_timeout(200)
