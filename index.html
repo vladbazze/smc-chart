@@ -395,6 +395,7 @@ select.num { width: auto; }
 .coin-head span { font-weight: 400; margin-left: 4px; }
 .coin-edit summary { cursor: pointer; font-size: 12px; color: var(--muted); }
 .coin-edit textarea { width: 100%; box-sizing: border-box; margin-top: 8px; font: 12px var(--font-num); background: var(--raise); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; }
+.sheet-tabs button { font-size: 12px; padding: 4px 10px; }
 .lay-note { margin: 0; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
 html.host, html.host body { height: 100%; overflow: hidden; background: var(--line); }
 html.host body > :not(#host) { display: none !important; }
@@ -426,6 +427,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   html.pane header .hdr-btns { order: 2; }
   html.pane header #layoutBtn { order: -1; }
   html.pane header #symSeg { order: 3; }
+  html.pane header #sheetSeg { order: 0; }   /* right after the coin, visible without scrolling the strip */
   html.pane header .quote { order: 5; }
   html.pane header #status { order: 6; }
   html.pane header .quote { flex-direction: row; align-items: baseline; gap: 8px; }
@@ -560,6 +562,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     <button data-tf="1h">1H</button><button data-tf="4h">4H</button><button data-tf="1d">1D</button>
   </div>
   <div class="quote"><span class="px" id="px">—</span><span class="q2"><span class="chg" id="chg"></span><span class="cd" id="cd" title="Сколько осталось до закрытия текущей свечи"></span></span></div>
+  <div class="seg sheet-tabs" id="sheetSeg" role="tablist" aria-label="Вкладка рисунков" title="Две вкладки рисунков на каждой монете: долгосрок (ожидания, старший ТФ) и интрадей"><button data-sh="main" role="tab">Долгосрок</button><button data-sh="intra" role="tab">Интрадей</button></div>
   <span class="spacer"></span>
   <span class="chip" id="status"><span class="chip-t">Загрузка</span></span>
   <div class="hdr-btns">
@@ -627,6 +630,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       <div class="theme-opts" id="layoutSeg" role="group" aria-label="Раскладка">
         <button data-lay="1"><span class="lay-prev"><i></i></span>Один график<small>как обычно</small></button>
         <button data-lay="tf"><span class="lay-prev l3"><i></i><i></i><i></i></span>3 таймфрейма<small>одна монета: 15m крупно, рядом 1H и 4H</small></button>
+        <button data-lay="tf2"><span class="lay-prev l2"><i></i><i></i></span>Старший ТФ + интрадей<small>одна монета: 4H с вкладкой «Долгосрок» и 15m с вкладкой «Интрадей»</small></button>
         <button data-lay="2"><span class="lay-prev l2"><i></i><i></i></span>2 актива<small>например BTC и ETH рядом</small></button>
         <button data-lay="3"><span class="lay-prev l3"><i></i><i></i><i></i></span>3 актива<small>BTC, ETH, SOL</small></button>
         <button data-lay="4"><span class="lay-prev l4"><i></i><i></i><i></i><i></i></span>4 актива<small>сетка 2 × 2</small></button>
@@ -1019,7 +1023,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   };
   const qs = new URLSearchParams(location.search);
   if (qs.has('pane')) {
-    window.__smcPane = { i: +qs.get('pane') || 0, s: (qs.get('s') || 'BTCUSDT').toUpperCase(), tf: qs.get('tf') || '1h' };
+    window.__smcPane = { i: +qs.get('pane') || 0, s: (qs.get('s') || 'BTCUSDT').toUpperCase(), tf: qs.get('tf') || '1h', sheet: qs.get('d') === 'intra' ? 'intra' : 'main' };
     document.documentElement.classList.add('pane');
   }
   const DEF_SYMS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT'];
@@ -1028,6 +1032,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const old = ls.get('smc.layout') || {};
     if (kind === '1') { ls.set('smc.symbol', cur.s); ls.set('smc.tf', cur.tf); ls.set('smc.layout', { ...old, n: 1 }); return; }
     if (kind === 'tf') { ls.set('smc.layout', { kind, n: 3, link: true, panes: ['15m', '1h', '4h'].map(tf => ({ s: cur.s, tf })) }); return; }
+    // one coin twice: the higher timeframe with the main drawings, and an intraday chart with drawings of its own
+    if (kind === 'tf2') { ls.set('smc.layout', { kind, n: 2, link: true, panes: [{ s: cur.s, tf: '4h', sheet: 'main' }, { s: cur.s, tf: '15m', sheet: 'intra' }] }); return; }
     const n = +kind, panes = [{ s: cur.s, tf: cur.tf }], used = new Set([cur.s]);
     const prev = old.kind && old.kind !== 'tf' && Array.isArray(old.panes) ? old.panes : [];
     for (const p of [...prev, ...DEF_SYMS.map(s => ({ s, tf: cur.tf }))]) {
@@ -1055,7 +1061,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   grid.id = 'host'; grid.dataset.n = L.n;
   const frames = L.panes.slice(0, L.n).map((p, i) => {
     const f = document.createElement('iframe');
-    f.src = location.pathname + '?pane=' + i + '&s=' + encodeURIComponent(p.s) + '&tf=' + encodeURIComponent(p.tf);
+    f.src = location.pathname + '?pane=' + i + '&s=' + encodeURIComponent(p.s) + '&tf=' + encodeURIComponent(p.tf) + (p.sheet === 'intra' ? '&d=intra' : '');
     f.allow = 'clipboard-read; clipboard-write; fullscreen';
     f.title = 'График ' + (i + 1);
     grid.appendChild(f);
@@ -1071,6 +1077,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (m.smc === 'pane') {   // a chart switched its coin or timeframe
       const p = L.panes[from], symChanged = p.s !== m.s;
       p.s = m.s; p.tf = m.tf;
+      if (m.sheet) p.sheet = m.sheet;
       if (symChanged && L.link) { L.panes.forEach(q => { q.s = m.s; }); send({ smc: 'sym', s: m.s }, from); }
       save();
     } else if (m.smc === 'link') {
@@ -1114,7 +1121,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // the account sync and the trainer run in the first chart only
   const PANE = window.__smcPane || null;
   const MAIN = !PANE || PANE.i === 0;
-  const toHost = m => { if (PANE) parent.postMessage(m, location.origin === 'null' ? '*' : location.origin); };
+  const toHost = m => { if (PANE) parent.postMessage({ sheet, ...m }, location.origin === 'null' ? '*' : location.origin); };
+  // Two tabs of drawings per coin: «Долгосрок» (smc.draw.BTCUSDT) and «Интрадей» (smc.draw.BTCUSDT@intra), chosen per chart
+  let sheet = PANE ? PANE.sheet : (localStorage.getItem('smc.sheet') === '"intra"' ? 'intra' : 'main');
+  const drawKey = sym => 'smc.draw.' + sym + (sheet === 'intra' ? '@intra' : '');
   let syncHook = null;   // set by the account sync below: notes that a synced key changed
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -1404,7 +1414,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       refreshVolume();
       state.older = { busy: false, done: kl.length < PAGE };
       chart.timeScale().setVisibleLogicalRange({ from: state.bars.length - 160, to: state.bars.length + 15 });
-      state.drawings = store.get('smc.draw.' + sym, []);
+      state.drawings = store.get(drawKey(sym), []);
       histReset();
       state.selected = null; state.multi = null; state.pending = null;
       updateSelUI();
@@ -3349,7 +3359,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       hist.at = separate ? 0 : Date.now();
       histUi();
     }
-    store.set('smc.draw.' + state.symbol, state.drawings);
+    store.set(drawKey(state.symbol), state.drawings);
   }
   function histGo(from, to) {
     if (!from.length) return;
@@ -3360,7 +3370,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (!state.drawings.some(d => d.id === state.selected)) state.selected = null;
     state.multi = null;
     state.pending = null; state.pending2 = null;
-    store.set('smc.draw.' + state.symbol, state.drawings);
+    store.set(drawKey(state.symbol), state.drawings);
     updateSelUI(); histUi();
   }
   const undo = () => histGo(hist.undo, hist.redo);
@@ -5152,6 +5162,18 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('swLabH').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLabel({ labelH: b.dataset.h }); });
   $('swText').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') e.target.blur(); });
 
+  function renderSheet() { for (const b of $('sheetSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.sh === sheet); }
+  function setSheet(sh) {
+    if (sh === sheet) return;
+    sheet = sh;
+    if (PANE) toHost({ smc: 'pane', s: state.symbol, tf: state.tf }); else store.set('smc.sheet', sh);
+    state.drawings = store.get(drawKey(state.symbol), []);
+    histReset();
+    state.selected = null; state.multi = null; state.pending = null; state.pending2 = null; state.pathPts = null;
+    updateSelUI(); renderHint(); renderSheet();
+  }
+  $('sheetSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSheet(b.dataset.sh); });
+  renderSheet();
   function deleteSelected() {
     const ids = state.multi ? state.multi : new Set(state.selected ? [state.selected] : []);
     if (!ids.size) return;
@@ -6585,7 +6607,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       if (cur === nv) continue;
       try { localStorage.setItem(k, nv); } catch {}
       if (k === 'smc.paper') { simAdopt(v); continue; }
-      if (k === 'smc.draw.' + state.symbol) {
+      if (k === drawKey(state.symbol)) {
         state.drawings = Array.isArray(v) ? v : [];
         if (!state.drawings.some(d => d.id === state.selected)) state.selected = null;
         histReset(); updateSelUI();
@@ -6720,7 +6742,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   function renderLayoutPop() {
     const L = store.get('smc.layout', null);
-    const cur = PANE && L && L.n > 1 ? (L.kind === 'tf' ? 'tf' : String(L.n)) : '1';
+    const cur = PANE && L && L.n > 1 ? (L.kind === 'tf' || L.kind === 'tf2' ? L.kind : String(L.n)) : '1';
     for (const b of $('layoutSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.lay === cur);
     $('layExtra').hidden = !PANE;
     $('layLink').checked = !!(L && L.link);
@@ -6751,14 +6773,14 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     let reloadTimer = null;
     const takeDrawings = () => {
       if (drag.on || brush.on || state.pending) { setTimeout(takeDrawings, 600); return; }
-      state.drawings = store.get('smc.draw.' + state.symbol, []);
+      state.drawings = store.get(drawKey(state.symbol), []);
       if (!state.drawings.some(d => d.id === state.selected)) state.selected = null;
       histReset(); updateSelUI();
     };
     window.addEventListener('storage', e => {
       const k = e.key;
       if (!k) return;
-      if (k === 'smc.draw.' + state.symbol && !rp.on) takeDrawings();
+      if (k === drawKey(state.symbol) && !rp.on) takeDrawings();
       else if (k === 'smc.theme') {
         const t = store.get(k, 'std');
         if (THEMES.includes(t) && t !== themeName) { themeName = t; setThemeAttr(); applyTheme(); if (state.bars.length) { refreshVolume(); refreshRsi(); } }
