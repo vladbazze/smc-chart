@@ -35,4 +35,13 @@ with sync_playwright() as pw:
     print('left', [d['id'] for d in pg.evaluate("__s.drawings")])
     pg.keyboard.press('Control+z'); pg.wait_for_timeout(200)
     print('after undo', [d['id'] for d in pg.evaluate("__s.drawings")])
+    # Ctrl + box over the lower two lines and a trend line
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(100)
+    pg.evaluate(f"__s.drawings.push({{id:'t',type:'trend',p1:{{t:{t(25)},p:{c}*0.97}},p2:{{t:{t(10)},p:{c}*0.975}}}},{{id:'far',type:'trend',p1:{{t:{t(60)},p:{c}*1.05}},p2:{{t:{t(50)},p:{c}*1.06}}}})"); pg.wait_for_timeout(200)
+    x1=X+pg.evaluate(f"__c.timeScale().timeToCoordinate({t(28)})"); x2=X+pg.evaluate(f"__c.timeScale().timeToCoordinate({t(5)})")
+    pg.keyboard.down('Control'); pg.mouse.move(x1,y(0.985)); pg.mouse.down(); pg.mouse.move((x1+x2)/2,y(0.97),steps=4); pg.mouse.move(x2,y(0.955),steps=4)
+    pg.screenshot(path='box_sel.png'); pg.mouse.up(); pg.keyboard.up('Control'); pg.wait_for_timeout(200)
+    print('box picked', sorted(pg.evaluate("__s.multi?[...__s.multi]:[__s.selected]")))
+    pg.click('#del') if pg.is_visible('#del') else pg.keyboard.press('Delete'); pg.wait_for_timeout(200)
+    print('left after delete', sorted(d['id'] for d in pg.evaluate("__s.drawings")))
     b.close()

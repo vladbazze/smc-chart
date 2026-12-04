@@ -41,7 +41,7 @@ often in the «Серый» look, and also on a Windows laptop.
   `state.editFor` (style bar for any other drawing).
 - Path tool (`path`, key W): polyline with an arrow; `pts`, handles `v0…vN`; finished by a click on the last point,
   double click, Enter/Esc or tapping the tool again (`finishPath`).
-- Ctrl+click picks several drawings (`state.multi`); Delete / «Удалить» removes them in one undo step.
+- Ctrl+click or Ctrl+drag a box (`boxSel`, `drawingBox`) picks several drawings (`state.multi`); Delete / «Удалить» removes them in one undo step.
 - Coin list: Binance BTC dominance index `BTCDOM` on top («Индексы рынка»); current BTC/USDT/ETH dominance line from
   CoinGecko `/global` (`loadDominance`). No free source of USDT.D history, so no USDT.D chart.
 - Circle tool (`circle`, key O): centre `p1`, rim through `p2`, round on screen; fill/border like a zone.

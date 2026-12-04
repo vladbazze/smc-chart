@@ -3712,6 +3712,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       drawUser(paneW);
       drawSim(paneW);
       drawPreview();
+      drawBoxSel();
       drawRuler();
       drawAim();
       ctx.restore();
@@ -4534,6 +4535,65 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
 
   chartEl.addEventListener('pointerdown', e => tryStartDrag(e, e.clientX, e.clientY, e.pointerType === 'touch'), true);
+
+  // ---------- Ctrl + drag: pick every drawing inside a box ----------
+  let boxSel = null;   // { x0, y0, x1, y1 } in chart coordinates while the box is drawn
+  // the screen box a drawing takes (lines across the whole chart count by their price)
+  function drawingBox(d) {
+    const W = paneWidth(), xs = [], ys = [];
+    const add = (t, p) => { const x = t == null ? null : xOfTime(t), y = p == null ? null : yOf(p); if (x != null) xs.push(x); if (y != null) ys.push(y); };
+    if (d.type === 'h') { const y = yOf(d.p1.p); return y == null ? null : { l: 0, r: W, t: y, b: y }; }
+    if (d.type === 'hray') { const x = xOfTime(d.p1.t), y = yOf(d.p1.p); return x == null || y == null ? null : { l: x, r: W, t: y, b: y }; }
+    if (isPos(d)) { add(d.t1, d.entry); add(d.t2, d.stop); add(null, d.target); }
+    if (d.p1) add(d.p1.t, d.p1.p);
+    if (d.p2) add(d.p2.t, d.p2.p);
+    if (d.type === 'channel' && d.p1 && d.p2 && d.off != null) { add(d.p1.t, d.p1.p + d.off); add(d.p2.t, d.p2.p + d.off); }
+    if (Array.isArray(d.pts)) for (const q of d.pts) Array.isArray(q) ? add(q[0], q[1]) : add(q.t, q.p);
+    if (d.type === 'circle' && xs.length >= 2 && ys.length >= 2) {
+      const r = Math.hypot(xs[1] - xs[0], ys[1] - ys[0]);
+      return { l: xs[0] - r, r: xs[0] + r, t: ys[0] - r, b: ys[0] + r };
+    }
+    if (!xs.length || !ys.length) return null;
+    return { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) };
+  }
+  chartEl.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || !(e.ctrlKey || e.metaKey) || state.tool !== 'cursor') return;
+    const r = chartEl.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    if (x > paneWidth()) return;
+    e.stopPropagation(); e.preventDefault();   // no panning while the box is drawn
+    boxSel = { x0: x, y0: y, x1: x, y1: y };
+  }, true);
+  window.addEventListener('pointermove', e => {
+    if (!boxSel) return;
+    const r = chartEl.getBoundingClientRect();
+    boxSel.x1 = e.clientX - r.left; boxSel.y1 = e.clientY - r.top;
+  });
+  window.addEventListener('pointerup', e => {
+    if (!boxSel) return;
+    const b = boxSel; boxSel = null;
+    // hardly moved: an ordinary Ctrl+click, which adds or drops one drawing
+    if (Math.hypot(b.x1 - b.x0, b.y1 - b.y0) < 5) { onChartClick({ point: { x: b.x0, y: b.y0 } }); return; }
+    const L = Math.min(b.x0, b.x1), R = Math.max(b.x0, b.x1), T = Math.min(b.y0, b.y1), B = Math.max(b.y0, b.y1);
+    const set = new Set(state.multi || (state.selected ? [state.selected] : []));
+    for (const d of state.drawings) {
+      const q = drawingBox(d);
+      if (q && q.l <= R && q.r >= L && q.t <= B && q.b >= T) set.add(d.id);
+    }
+    state.multi = set.size > 1 ? set : null;
+    state.selected = set.size ? [...set].pop() : null;
+    state.calcFor = null; state.editFor = null;
+    updateSelUI(); renderHint();
+  });
+  function drawBoxSel() {
+    if (!boxSel) return;
+    const { x0, y0, x1, y1 } = boxSel;
+    ctx.save();
+    ctx.fillStyle = css('--accent'); ctx.globalAlpha = 0.08;
+    ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+    ctx.globalAlpha = 1; ctx.strokeStyle = css('--accent'); ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+    ctx.strokeRect(Math.round(Math.min(x0, x1)) + 0.5, Math.round(Math.min(y0, y1)) + 0.5, Math.round(Math.abs(x1 - x0)), Math.round(Math.abs(y1 - y0)));
+    ctx.restore();
+  }
   chartEl.addEventListener('mousedown', e => tryStartDrag(e, e.clientX, e.clientY, false), true);
   chartEl.addEventListener('touchstart', e => { const t = e.touches[0]; if (t) tryStartDrag(e, t.clientX, t.clientY, true); }, { capture: true, passive: false });
   window.addEventListener('pointermove', e => moveDrag(e.clientX, e.clientY));
@@ -4887,7 +4947,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (active && mods.ctrl) parts.push('✓ магнит Ctrl');
     if (active && mods.shift) parts.push('✓ горизонтально Shift');
     if (state.multi) parts.push(`Выбрано рисунков: ${state.multi.size} · Delete или «Удалить» — удалить все · Esc — снять выбор`);
-    else if (!active && mods.ctrl && state.tool === 'cursor') parts.push('Ctrl + клик по рисункам — выбрать несколько');
+    else if (!active && mods.ctrl && state.tool === 'cursor') parts.push('Ctrl + клик по рисунку или Ctrl + рамка мышью — выбрать несколько');
     // phones: the point is placed above the finger (see touch aiming)
     if (state.tool !== 'cursor' && state.tool !== 'brush' && matchMedia('(pointer: coarse)').matches) parts.push('ведите пальцем, точка над ним; отпустите, чтобы поставить');
     const h = $('hint');
