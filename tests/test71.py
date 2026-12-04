@@ -19,12 +19,14 @@ with sync_playwright() as pw:
         if u.startswith('file'): return r.continue_()
         if 'unpkg' in u: return r.fulfill(body=lib,content_type='application/javascript')
         q=parse_qs(urlparse(u).query)
+        if 'coingecko' in u:
+            return r.fulfill(body=json.dumps({'data':{'market_cap_percentage':{'btc':58.31,'usdt':6.12,'eth':10.4}}}),content_type='application/json',headers={'access-control-allow-origin':'*'})
         if 'exchangeInfo' in u:
             syms=[{'symbol':b+'USDT','baseAsset':b,'quoteAsset':'USDT','status':'TRADING','contractType':ct,'underlyingType':ut,'underlyingSubType':st} for b,ct,ut,st in [('BTC','PERPETUAL','COIN',['PoW']),('XAU','TRADIFI_PERPETUAL','COMMODITY',[]),('XAG','PERPETUAL','COIN',['TradFi']),('CL','PERPETUAL','COIN',[]),('TSLA','TRADIFI_PERPETUAL','EQUITY',[]),('QQQ','PERPETUAL','INDEX',['TradFi']),('ETH','PERPETUAL','COIN',['Layer-1'])]]
             return r.fulfill(body=json.dumps({'symbols':syms}),content_type='application/json',headers={'access-control-allow-origin':'*'})
         if 'ticker/24hr' in u and 'symbol=' not in u:
             import random
-            arr=[{'symbol':c+'USDT','lastPrice':str(round(random.uniform(0.1,90000),4)),'priceChangePercent':str(round(random.uniform(-15,8),2)),'quoteVolume':'1000000'} for c in (ALLC if FULL else ['BTC','ETH','SOL','XRP','1000PEPE','DOGE','ADA','HYPE','TRUMP','S','KAS','1000SHIB','BCH','LINK','AVAX','XAU','XAG','CL','TSLA','QQQ'])]
+            arr=[{'symbol':c+'USDT','lastPrice':str(round(random.uniform(0.1,90000),4)),'priceChangePercent':str(round(random.uniform(-15,8),2)),'quoteVolume':'1000000'} for c in (ALLC if FULL else ['BTC','ETH','SOL','XRP','1000PEPE','DOGE','ADA','HYPE','TRUMP','S','KAS','1000SHIB','BCH','LINK','AVAX','XAU','XAG','CL','TSLA','QQQ','BTCDOM'])]
             return r.fulfill(body=json.dumps(arr),content_type='application/json',headers={'access-control-allow-origin':'*'})
         if 'klines' in u:
             iv=q['interval'][0]
@@ -37,6 +39,7 @@ with sync_playwright() as pw:
         c.route('**/*',route); p=c.new_page(); p.on('pageerror',lambda e:print('PAGEERR',e))
         p.goto('file://'+HERE+'/hook.html'); p.evaluate("localStorage.clear(); localStorage.setItem('smc.theme', JSON.stringify('grey'))"); p.reload(); p.wait_for_timeout(1500)
         p.click('#coinBtn'); p.wait_for_timeout(700)
+        print(' dom', p.evaluate("document.getElementById('domNote').textContent"), '| first', p.evaluate("(document.querySelector('#coinList .coin-row b')||{}).textContent"))
         print(name, p.evaluate("document.querySelectorAll('#coinList .coin-row').length"), p.evaluate("document.getElementById('coinNote').textContent")[:120])
         p.screenshot(path=f'coins_{name}.png')
         p.click('#coinSort button[data-s="up"]'); p.wait_for_timeout(100)

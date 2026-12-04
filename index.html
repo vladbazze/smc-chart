@@ -388,6 +388,8 @@ select.num { width: auto; }
 #coinGroup button { padding: 5px 10px; font-size: 12px; }
 .coin-row .cp { color: var(--muted); }
 .coin-row .cc { text-align: right; }
+.dom-note { margin: 0; font: 12px var(--font-num); color: var(--fg); }
+.dom-note b { font-weight: 700; }
 .coin-head { position: sticky; top: 0; z-index: 1; padding: 5px 10px; font-size: 11px; font-weight: 700; letter-spacing: .03em;
   color: var(--muted); background: var(--panel); border-bottom: 1px solid var(--line); }
 .coin-head span { font-weight: 400; margin-left: 4px; }
@@ -606,6 +608,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     <div class="settings coin-pop" id="coinPop" hidden role="dialog" aria-label="Монеты">
       <div class="set-head"><span>Активы</span><button class="btn sm" id="coinClose" aria-label="Закрыть">✕</button></div>
       <div class="seg" id="coinGroup" role="group" aria-label="Группа"><button data-g="fav" title="Избранное">★</button><button data-g="crypto">Монеты бота</button><button data-g="tradfi">Металлы, нефть, акции</button></div>
+      <p class="lay-note dom-note" id="domNote" hidden></p>
       <div class="coin-tools">
         <input id="coinFind" type="search" placeholder="Найти: SOL, PEPE…" autocomplete="off" spellcheck="false" aria-label="Поиск монеты">
         <div class="seg" id="coinSort" role="group" aria-label="Порядок"><button data-s="sector">По секторам</button><button data-s="list">Общий список</button><button data-s="up">Рост</button><button data-s="down">Падение</button></div>
@@ -1403,7 +1406,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       chart.timeScale().setVisibleLogicalRange({ from: state.bars.length - 160, to: state.bars.length + 15 });
       state.drawings = store.get('smc.draw.' + sym, []);
       histReset();
-      state.selected = null; state.pending = null;
+      state.selected = null; state.multi = null; state.pending = null;
       updateSelUI();
       computeFvg();
       computeStructure();
@@ -3355,6 +3358,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     hist.at = 0;
     state.drawings = JSON.parse(hist.cur);
     if (!state.drawings.some(d => d.id === state.selected)) state.selected = null;
+    state.multi = null;
     state.pending = null; state.pending2 = null;
     store.set('smc.draw.' + state.symbol, state.drawings);
     updateSelUI(); histUi();
@@ -3408,6 +3412,18 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (state.tool === 'cursor') {
       if (state.ruler && state.ruler.b) state.ruler = null;
       const sel = param.point ? hitTest(param.point.x, param.point.y) : null, now = Date.now();
+      // Ctrl+click gathers several drawings (to delete them together); Ctrl+click on one already in the group drops it
+      if (mods.ctrl) {
+        if (!sel) return;
+        const set = new Set(state.multi || (state.selected ? [state.selected] : []));
+        if (set.has(sel)) set.delete(sel); else set.add(sel);
+        state.multi = set.size > 1 ? set : null;
+        state.selected = set.has(sel) ? sel : set.size ? [...set].pop() : null;
+        state.calcFor = null; state.editFor = null;
+        updateSelUI(); renderHint();
+        return;
+      }
+      if (state.multi) { state.multi = null; renderHint(); }
       // one tap selects a drawing (to move it); a double tap opens its settings: the calculator of a position,
       // the colour / width / text bar of any other drawing
       const dbl = sel && lastPick.id === sel && now - lastPick.t < 450;
@@ -4074,7 +4090,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function drawUser() {
     const color = css('--draw');
     for (const d of state.drawings) {
-      const sel = d.id === state.selected;
+      const sel = d.id === state.selected || (state.multi && state.multi.has(d.id));
       if (isPos(d)) { drawPosition(d, sel); continue; }
       const handles = strokeDrawing(d, null, sel);
       if (sel) {
@@ -4374,6 +4390,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const block = () => { e.stopPropagation(); if (e.cancelable && !(e.type === 'pointerdown' && e.pointerType === 'mouse')) e.preventDefault(); };
     if (drag.on) { block(); return; }
     if (state.tool !== 'cursor') return;
+    if (e.ctrlKey || e.metaKey) return;   // Ctrl+click picks drawings into a group instead of dragging
     const r = chartEl.getBoundingClientRect();
     const x = cx - r.left, y = cy - r.top;
     const key = findGrab(x, y, touch);
@@ -4869,6 +4886,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const active = state.tool !== 'cursor' || drag.on;
     if (active && mods.ctrl) parts.push('✓ магнит Ctrl');
     if (active && mods.shift) parts.push('✓ горизонтально Shift');
+    if (state.multi) parts.push(`Выбрано рисунков: ${state.multi.size} · Delete или «Удалить» — удалить все · Esc — снять выбор`);
+    else if (!active && mods.ctrl && state.tool === 'cursor') parts.push('Ctrl + клик по рисункам — выбрать несколько');
     // phones: the point is placed above the finger (see touch aiming)
     if (state.tool !== 'cursor' && state.tool !== 'brush' && matchMedia('(pointer: coarse)').matches) parts.push('ведите пальцем, точка над ним; отпустите, чтобы поставить');
     const h = $('hint');
@@ -4912,7 +4931,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     $('vzoTfName').textContent = vzCfg.otfs[state.tf] ? state.tf.toUpperCase() : 'остальных ТФ';
     for (const [id, key] of [['vzoRsi', 'rsi'], ['vzoSt', 'st'], ['vzoK', 'k'], ['vzoD', 'd'], ['vzOb', 'ob'], ['vzOs', 'os']]) if (document.activeElement !== $(id)) $(id).value = O[key];
   }
-  function updateSelUI() { $('del').disabled = !state.selected; renderCalc(); renderStyleBar(); }
+  function updateSelUI() { $('del').disabled = !state.selected && !state.multi; renderCalc(); renderStyleBar(); }
 
   // ---------- line style: colour, thickness, dashes ----------
   const COLORS = ['#f0b54a', '#4c8dff', '#22a892', '#ea5455', '#a77bff', '#8a94a6'];
@@ -4951,7 +4970,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function renderStyleBar() {
     const d = selectedDrawing();
     const bar = $('stylebar');
-    if (!d || isPos(d) || state.editFor !== d.id) { bar.hidden = true; return; }
+    if (!d || isPos(d) || state.editFor !== d.id || state.multi) { bar.hidden = true; return; }
     bar.hidden = false;
     const st = styleOf(d);
     for (const b of [...$('swColors').children, ...$('swGrid').children, ...$('swRecent').children]) b.setAttribute('aria-pressed', b.dataset.color === st.color);
@@ -5057,9 +5076,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('swText').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') e.target.blur(); });
 
   function deleteSelected() {
-    if (!state.selected) return;
-    state.drawings = state.drawings.filter(d => d.id !== state.selected);
-    state.selected = null; saveDrawings(); updateSelUI();
+    const ids = state.multi ? state.multi : new Set(state.selected ? [state.selected] : []);
+    if (!ids.size) return;
+    state.drawings = state.drawings.filter(d => !ids.has(d.id));   // one step for undo, however many were picked
+    state.selected = null; state.multi = null; saveDrawings(); updateSelUI(); renderHint();
   }
 
   $('tools').addEventListener('click', e => {
@@ -5172,6 +5192,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   let coinSort = 'sector', coinGroup = 'crypto', tickers = null, tickersAt = 0, tradfi = null, subTypes = new Map();
   // Sectors: our own split for the bots' coins; any other coin goes by the sector Binance gives it (underlyingSubType)
   const SECTORS = [
+    ['mkt', 'Индексы рынка', 'BTCDOM'],
     ['pow', 'Биткоин и PoW', 'BTC LTC BCH ETC KAS'],
     ['l1', 'Layer 1 — блокчейны', 'ETH SOL BNB ADA AVAX SUI DOT TRX TON NEAR APT ATOM HBAR ICP ALGO SEI TIA EGLD XTZ NEO FLOW MINA CFX ZIL CELO S BERA MOVE IOTA KAVA HYPE INJ VET'],
     ['pay', 'Платежи', 'XRP XLM'],
@@ -5247,7 +5268,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     for (const b of $('coinSort').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.s === coinSort);
     // Binance lists small-priced coins per 1000 (PEPE → 1000PEPE)
     const binName = c => tickers && !tickers.get(c + 'USDT') && tickers.get('1000' + c + 'USDT') ? '1000' + c : c;
-    const src = coinGroup === 'tradfi' ? (tradfi || []) : coinGroup === 'fav' ? favs : coins;
+    // Binance's BTC dominance index (BTCDOMUSDT) heads the coins: a chart of dominance with all the tools
+    const src = coinGroup === 'tradfi' ? (tradfi || []) : coinGroup === 'fav' ? favs : coins.includes('BTCDOM') ? coins : ['BTCDOM', ...coins];
     for (const b of $('coinGroup').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.g === coinGroup);
     $('coinEditBox').hidden = coinGroup !== 'crypto';
     $('coinFind').placeholder = coinGroup === 'tradfi' ? 'Найти: XAU, TSLA…' : 'Найти: SOL, PEPE…';
@@ -5289,7 +5311,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         : `${rows.length} контрактов TradFi на фьючерсах Binance. Форекса и индексов вроде DXY и GER40 на Binance нет.`;
       return;
     }
-    $('coinNote').textContent = (tickers ? `${rows.length} из ${coins.length - missing.length}` : `${coins.length} монет`) +
+    $('coinNote').textContent = (tickers ? `${rows.length} из ${src.length - missing.length}` : `${src.length} монет`) +
       (missing.length ? ` · нет на фьючерсах Binance: ${missing.join(', ')}` : '');
   }
   // Logos: Binance's own asset icons; if there is none, a coloured circle with the first letter
@@ -5317,7 +5339,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     row.className = 'coin-row'; row.dataset.sym = r.c + 'USDT'; row.tabIndex = 0;
     row.setAttribute('role', 'option'); row.setAttribute('aria-selected', row.dataset.sym === state.symbol);
     const n = document.createElement('b'); n.textContent = r.c;
-    if (TRADFI_NAMES[r.c]) { const sm = document.createElement('small'); sm.textContent = TRADFI_NAMES[r.c]; n.append(sm); }
+    const label = TRADFI_NAMES[r.c] || (r.c === 'BTCDOM' ? 'Доминация BTC' : '');
+    if (label) { const sm = document.createElement('small'); sm.textContent = label; n.append(sm); }
     const p = document.createElement('span'); p.className = 'cp';
     const ch = document.createElement('span'); ch.className = 'cc';
     if (r.t) {
@@ -5332,6 +5355,26 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     row.append(coinIcon(r.c), n, p, ch, star);
     return row;
   }
+  let domAt = 0;
+  async function loadDominance() {
+    if (Date.now() - domAt < 300000) return;
+    try {
+      const r = await fetch('https://api.coingecko.com/api/v3/global');
+      if (!r.ok) throw new Error(r.status);
+      const g = (await r.json()).data, m = g.market_cap_percentage || {};
+      const pct = v => v == null ? '—' : v.toFixed(2).replace('.', ',') + '%';
+      const el = $('domNote');
+      el.replaceChildren();
+      el.append('Доминация сейчас: BTC ');
+      const b1 = document.createElement('b'); b1.textContent = pct(m.btc); el.append(b1);
+      el.append(' · USDT ');
+      const b2 = document.createElement('b'); b2.textContent = pct(m.usdt); el.append(b2);
+      el.append(' · ETH ' + pct(m.eth));
+      el.title = 'Доля в капитализации всего криптовалютного рынка, по данным CoinGecko';
+      el.hidden = false;
+      domAt = Date.now();
+    } catch { /* no data: the line stays hidden */ }
+  }
   function setCoinPop(open) {
     $('coinPop').hidden = !open;
     $('coinBtn').setAttribute('aria-pressed', open);
@@ -5340,6 +5383,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     $('coinText').value = coins.join(', ');
     renderCoins();
     Promise.all([loadTickers(), loadTradfi()]).then(() => { if (!$('coinPop').hidden) renderCoins(); });
+    loadDominance();
     if (!matchMedia('(pointer: coarse)').matches) $('coinFind').focus();
   }
   $('coinBtn').addEventListener('click', () => setCoinPop($('coinPop').hidden));
@@ -5446,7 +5490,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (rp.on && e.code === 'ArrowRight' && !ctrl) { e.preventDefault(); rpPause(); rpStep(); return; }
     // Enter or Esc finish a path being drawn (with two points or more)
     if ((e.key === 'Enter' || e.key === 'Escape') && state.tool === 'path' && state.pathPts && state.pathPts.length >= 2) { e.preventDefault(); finishPath(); return; }
-    if (e.key === 'Escape') { setSettings(false); setSyncPop(false); setThemePop(false); setTool('cursor'); state.ruler = null; state.selected = null; updateSelUI(); return; }
+    if (e.key === 'Escape') { setSettings(false); setSyncPop(false); setThemePop(false); setTool('cursor'); state.ruler = null; state.selected = null; state.multi = null; updateSelUI(); renderHint(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
     const map = { KeyH: 'h', KeyT: 'trend', KeyC: 'channel', KeyF: 'fib', KeyR: 'rect', KeyP: 'vprof', KeyL: 'long', KeyS: 'short', KeyM: 'ruler', KeyA: 'ai', KeyB: 'brush', KeyJ: 'hray', KeyW: 'path', KeyO: 'circle' };
     if (map[e.code] && !ctrl && !e.altKey) setTool(map[e.code]);
