@@ -586,6 +586,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     <button data-tool="channel" title="Параллельный канал (C)" aria-label="Канал"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5L14.5 3M9.5 21L21 9.5"/><path d="M6.2 17.8L17.8 6.2" stroke-dasharray="2 2.4"/></svg></button>
     <button data-tool="fib" title="Коррекция по Фибоначчи (F)" aria-label="Фибо"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4.5h18M3 9.5h13M3 14h16M3 19.5h18"/></svg></button>
     <button data-tool="rect" title="Зона по двум углам (R)" aria-label="Зона"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="1.5"/></svg></button>
+    <button data-tool="circle" title="Окружность: центр, затем точка на окружности (O)" aria-label="Окружность"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="1.8" class="tdot"/></svg></button>
     <button data-tool="vprof" title="Профиль объёма на выбранном участке (P)" aria-label="Профиль объёма"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3.5v17M4 6h9M4 10h15M4 14h7M4 18h4"/></svg></button>
     <button data-tool="long" title="Длинная позиция (L)" aria-label="Лонг"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--bull)"><path d="M4 20.5h16"/><path d="M12 17V4.5M7 9.5l5-5 5 5"/></svg></button>
     <button data-tool="short" title="Короткая позиция (S)" aria-label="Шорт"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--bear)"><path d="M4 3.5h16"/><path d="M12 7v12.5M7 14.5l5 5 5-5"/></svg></button>
@@ -3484,7 +3485,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       finishDrawing(id);
     } else if (!state.pending) {
       state.pending = pt;
-      setHint(state.tool === 'trend' || state.tool === 'ray' ? 'Кликните вторую точку · Esc — отмена' : state.tool === 'vprof' ? 'Кликните конец участка · Esc — отмена' : state.tool === 'fib' ? 'Кликните конец движения · Esc — отмена' : 'Кликните противоположный угол зоны · Esc — отмена');
+      setHint(state.tool === 'trend' || state.tool === 'ray' ? 'Кликните вторую точку · Esc — отмена' : state.tool === 'vprof' ? 'Кликните конец участка · Esc — отмена' : state.tool === 'fib' ? 'Кликните конец движения · Esc — отмена' : state.tool === 'circle' ? 'Кликните точку на окружности · Esc — отмена' : 'Кликните противоположный угол зоны · Esc — отмена');
     } else {
       state.drawings.push({ id, type: state.tool, p1: state.pending, p2: state.tool === 'trend' || state.tool === 'ray' ? level(state.pending, pt) : pt, style: newStyle(state.tool) });
       finishDrawing(id);
@@ -3609,6 +3610,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         const x1 = xOfTime(d.p1.t), x2 = xOfTime(d.p2.t), y1 = yOf(d.p1.p), y2 = yOf(d.p2.p);
         if ([x1, x2, y1, y2].some(v => v == null)) continue;
         if (d.type === 'trend' || d.type === 'ray') dist = segDist(x, y, ...lineSeg(d, x1, y1, x2, y2));
+        else if (d.type === 'circle') dist = Math.abs(Math.hypot(x - x1, y - y1) - Math.hypot(x2 - x1, y2 - y1));   // picked by its rim
         else {
           // a zone is picked by its edges (and its 0.5 line), not by its inside
           const [l, r] = rectSpan(d, x1, x2), top = Math.min(y1, y2), bot = Math.max(y1, y2);
@@ -3799,6 +3801,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     trend: { extL: false, extR: false },
     channel: { fill: 0.1, mid: true, extL: false, extR: false },
     rect: { fill: 0.14, border: true, mid: false, extL: false, extR: false },
+    circle: { fill: 0.12, border: true },
     fib: { fill: 0.1, extL: false, extR: false, prices: true, levels: null },
   };
   // Fibonacci: level 0 sits at the second click (end of the move), 1 at the first; 0.5 is the middle (premium / discount)
@@ -3978,6 +3981,13 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     }
     const x1 = xOfTime(d.p1.t), x2 = xOfTime(d.p2.t), y1 = yOf(d.p1.p), y2 = yOf(d.p2.p);
     if ([x1, x2, y1, y2].some(v => v == null)) return [];
+    if (d.type === 'circle') {
+      // centre at the first point, through the second; round on screen at any zoom
+      const st = styleOf(d), r = Math.hypot(x2 - x1, y2 - y1);
+      if (st.fill > 0) { ctx.globalAlpha = st.fill; underFill(() => { ctx.beginPath(); ctx.arc(x1, y1, r, 0, Math.PI * 2); ctx.fill(); }); ctx.globalAlpha = 1; }
+      if (st.border) underFill(() => { ctx.beginPath(); ctx.arc(x1, y1, r, 0, Math.PI * 2); ctx.stroke(); });
+      return [[x1, y1], [x2, y2]];
+    }
     if (d.type === 'trend' || d.type === 'ray') {
       const [ax, ay, bx, by] = lineSeg(d, x1, y1, x2, y2);
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
@@ -4456,7 +4466,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // ---------- touch aiming: on a phone the point being placed sits above the finger, so the finger never covers it ----------
   // Press, slide to aim (crosshair and a dot show where the point goes), let go to place it.
   const AIM_OFF = 80;
-  const AIM_TOOLS = new Set(['h', 'hray', 'trend', 'ray', 'path', 'channel', 'fib', 'rect', 'vprof', 'long', 'short', 'ruler', 'ai', 'frsel', 'rpick']);
+  const AIM_TOOLS = new Set(['h', 'hray', 'trend', 'ray', 'path', 'circle', 'channel', 'fib', 'rect', 'vprof', 'long', 'short', 'ruler', 'ai', 'frsel', 'rpick']);
   const aim = { on: false, x: 0, y: 0 };
   function aimAt(cx, cy) {
     const r = chartEl.getBoundingClientRect();
@@ -4765,13 +4775,31 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       ctx.setLineDash([]);
       return;
     }
-    if (state.tool === 'brush') return;
-    if (state.tool === 'cursor' || !state.hover) return;
+    if (state.tool === 'brush' || state.tool === 'cursor') return;
+    // the points already placed: on a phone the cursor goes away when the finger lifts, but these stay on screen
+    const dot = q => {
+      const x = xOfTime(q.t), y = yOf(q.p);
+      if (x == null || y == null) return;
+      ctx.fillStyle = css('--bg'); ctx.strokeStyle = styleCfg.color; ctx.lineWidth = 1.5; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    };
     if (state.tool === 'path' && state.pathPts && state.pathPts.length) {
+      const pts = state.hover ? [...state.pathPts, state.hover] : state.pathPts;
+      if (pts.length >= 2) {
+        ctx.globalAlpha = 0.7;
+        strokeDrawing({ type: 'path', pts, style: newStyle('path') }, null, false);
+        ctx.globalAlpha = 1;
+      }
+      state.pathPts.forEach(dot);
+    }
+    if (state.tool === 'channel' && state.pending && state.pending2 && !state.hover) {
       ctx.globalAlpha = 0.7;
-      strokeDrawing({ type: 'path', pts: [...state.pathPts, state.hover], style: newStyle('path') }, null, false);
+      strokeDrawing({ type: 'trend', p1: state.pending, p2: state.pending2, style: newStyle('trend') }, null, false);
       ctx.globalAlpha = 1;
     }
+    if (state.pending) dot(state.pending);
+    if (state.pending2) dot(state.pending2);
+    if (!state.hover) return;
     const firstLeg = state.tool === 'trend' || state.tool === 'ray' || (state.tool === 'channel' && !state.pending2);
     const p2 = firstLeg ? level(state.pending, state.hover) : state.hover;
     if (state.tool === 'channel' && state.pending) {
@@ -4782,7 +4810,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     }
     if (state.pending && (state.tool === 'ai' || state.tool === 'frsel')) drawAiBand(null, { t1: state.pending.t, t2: p2.t });
     if (state.pending && state.tool === 'vprof') strokeDrawing({ type: 'vprof', p1: state.pending, p2, style: newStyle('vprof') }, null, false);
-    if (state.pending && (state.tool === 'trend' || state.tool === 'ray' || state.tool === 'rect' || state.tool === 'fib')) {
+    if (state.pending && (state.tool === 'trend' || state.tool === 'ray' || state.tool === 'rect' || state.tool === 'fib' || state.tool === 'circle')) {
       ctx.globalAlpha = 0.7;
       strokeDrawing({ type: state.tool, p1: state.pending, p2, style: newStyle(state.tool) }, null, false);
       ctx.globalAlpha = 1;
@@ -4949,7 +4977,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       }
       $('fibPrices').setAttribute('aria-pressed', !!st.prices);
     }
-    const canText = ['h', 'hray', 'trend', 'ray', 'rect', 'channel'].includes(d.type);
+    const canText = ['h', 'hray', 'trend', 'ray', 'rect', 'channel', 'circle'].includes(d.type);
     $('swText').hidden = !canText;
     if (canText && document.activeElement !== $('swText')) $('swText').value = d.text || '';
     // position buttons only once there is text to place
@@ -5420,7 +5448,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if ((e.key === 'Enter' || e.key === 'Escape') && state.tool === 'path' && state.pathPts && state.pathPts.length >= 2) { e.preventDefault(); finishPath(); return; }
     if (e.key === 'Escape') { setSettings(false); setSyncPop(false); setThemePop(false); setTool('cursor'); state.ruler = null; state.selected = null; updateSelUI(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
-    const map = { KeyH: 'h', KeyT: 'trend', KeyC: 'channel', KeyF: 'fib', KeyR: 'rect', KeyP: 'vprof', KeyL: 'long', KeyS: 'short', KeyM: 'ruler', KeyA: 'ai', KeyB: 'brush', KeyJ: 'hray', KeyW: 'path' };
+    const map = { KeyH: 'h', KeyT: 'trend', KeyC: 'channel', KeyF: 'fib', KeyR: 'rect', KeyP: 'vprof', KeyL: 'long', KeyS: 'short', KeyM: 'ruler', KeyA: 'ai', KeyB: 'brush', KeyJ: 'hray', KeyW: 'path', KeyO: 'circle' };
     if (map[e.code] && !ctrl && !e.altKey) setTool(map[e.code]);
   });
 

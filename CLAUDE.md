@@ -41,6 +41,8 @@ often in the «Серый» look, and also on a Windows laptop.
   `state.editFor` (style bar for any other drawing).
 - Path tool (`path`, key W): polyline with an arrow; `pts`, handles `v0…vN`; finished by a click on the last point,
   double click, Enter/Esc or tapping the tool again (`finishPath`).
+- Circle tool (`circle`, key O): centre `p1`, rim through `p2`, round on screen; fill/border like a zone.
+- Placed points of a drawing in progress (path points, first corners) stay visible after a finger lifts (`drawPreview`).
 - «Разбор участка» copies a text summary of a chart range for Vlad to paste to Claude for analysis.
 
 ## Conventions
