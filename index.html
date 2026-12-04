@@ -3731,11 +3731,28 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       drawPosTags(paneW, w);
       drawAxisTags(paneW, w, paneH);
       drawCountdown(paneW, w, paneH);
+      drawCrossLabel(paneW, w, paneH);
     }
     if (uHash !== uHashLast) { uHashLast = uHash; if (underPrim.req) underPrim.req(); }
     requestAnimationFrame(render);
   }
 
+  // The crosshair's price on the scale, drawn over every other tag (the chart's own label sits under the overlay,
+  // so levels and the current price would hide it): what the cursor points at is always readable.
+  function drawCrossLabel(paneW, w, paneH) {
+    const h = state.hoverXY;
+    if (!h || h.x > paneW) return;
+    const y = Math.round(h.y);
+    if (y < 0 || y > paneH) return;
+    const p = series.coordinateToPrice(y);
+    if (p == null || !isFinite(p)) return;
+    const last = state.bars[state.bars.length - 1];
+    ctx.fillStyle = '#131722';
+    ctx.fillRect(paneW, y - 10, w - paneW, 20);
+    ctx.fillStyle = '#fff';
+    ctx.font = `12px ${css('--font-num')}`;
+    ctx.fillText(p.toFixed(precisionFor(last ? last.close : p)), paneW + 6, y + 4.5);
+  }
   function drawFractalBand(paneH) {
     const c = fr.cur;
     if (!c || fr.sel < 0) return;
