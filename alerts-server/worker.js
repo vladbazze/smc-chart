@@ -58,6 +58,10 @@ export class Hub {
       if (path === '/tick') { await this.ensureAlarm(); return json({ ok: true }); }
       if (path === '/' || path === '/health') return json({ ok: true, name: 'smc-alerts' });
       if (path === '/vapid') return json({ pub: (await this.vapid()).pub });
+      if (path === '/diag') {          // can this server reach Binance? (no data of the user here)
+        const t = async u => { try { const r = await fetch(u); return r.status; } catch (e) { return String(e); } };
+        return json({ fapi: await t('https://fapi.binance.com/fapi/v1/ping'), spot: await t('https://data-api.binance.vision/api/v3/ping'), claimed: !!(await this.s.get('key')) });
+      }
       const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
       const key = req.headers.get('x-key') || url.searchParams.get('key') || body.key || '';
       if (path === '/claim') {
