@@ -60,7 +60,20 @@ export class Hub {
       if (path === '/vapid') return json({ pub: (await this.vapid()).pub });
       if (path === '/diag') {          // can this server reach Binance? (no data of the user here)
         const t = async u => { try { const r = await fetch(u); return r.status; } catch (e) { return String(e); } };
-        return json({ fapi: await t('https://fapi.binance.com/fapi/v1/ping'), spot: await t('https://data-api.binance.vision/api/v3/ping'), claimed: !!(await this.s.get('key')) });
+        const tp = async (u, b) => { try { const r = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); return r.status + ' ' + (await r.text()).slice(0, 80); } catch (e) { return String(e); } };
+        const tt = async u => { try { const r = await fetch(u); return r.status + ' ' + (await r.text()).slice(0, 80); } catch (e) { return String(e); } };
+        return json({
+          fapi: await t('https://fapi.binance.com/fapi/v1/ping'), spot: await t('https://data-api.binance.vision/api/v3/ping'),
+          okx: await tt('https://www.okx.com/api/v5/market/candles?instId=BTC-USDT-SWAP&bar=1m&limit=2'),
+          bybit: await tt('https://api.bybit.com/v5/market/kline?category=linear&symbol=BTCUSDT&interval=1&limit=2'),
+          bitget: await tt('https://api.bitget.com/api/v2/mix/market/candles?symbol=BTCUSDT&productType=usdt-futures&granularity=1m&limit=2'),
+          gate: await tt('https://api.gateio.ws/api/v4/futures/usdt/candlesticks?contract=BTC_USDT&interval=1m&limit=2'),
+          mexc: await tt('https://contract.mexc.com/api/v1/contract/kline/BTC_USDT?interval=Min1'),
+          kucoin: await tt('https://api-futures.kucoin.com/api/v1/kline/query?symbol=XBTUSDTM&granularity=1'),
+          hl: await tp('https://api.hyperliquid.xyz/info', { type: 'candleSnapshot', req: { coin: 'BTC', interval: '1m', startTime: Date.now() - 180000, endTime: Date.now() } }),
+          colo: (await (await fetch('https://www.cloudflare.com/cdn-cgi/trace')).text()).match(/colo=\w+/)?.[0],
+          claimed: !!(await this.s.get('key')),
+        });
       }
       const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
       const key = req.headers.get('x-key') || url.searchParams.get('key') || body.key || '';
