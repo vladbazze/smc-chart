@@ -1,0 +1,17 @@
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, HERE)
+src=open('test82.py').read().split("    for name,(w,h,mob)")[0].replace("with sync_playwright() as pw:","pw=sync_playwright().start()\nif True:")
+src=src.replace("    def route(r):\n        u=r.request.url\n","    def route(r):\n        u=r.request.url\n        if 'fapi' in u:\n            hits.append(u)\n            if time.time()<BAN[0]: return r.fulfill(status=418, body='{\"code\":-1003,\"msg\":\"Way too many requests; IP(1.2.3.4) banned until %d. Please use the websocket\"}'%int(BAN[0]*1000), headers={'access-control-allow-origin':'*'})\n")
+hits=[]; BAN=[0]
+exec(src)
+ctx=b.new_context(viewport={'width':1360,'height':860}); ctx.route('**/*',route); pg=ctx.new_page(); pg.on('pageerror',lambda e:print('PAGEERR',e))
+pg.goto('file://'+HERE+'/hook.html'); pg.evaluate("localStorage.clear(); localStorage.setItem('smc.tf', JSON.stringify('1h'))"); pg.reload(); pg.wait_for_timeout(1500)
+print('normal bars', len(pg.evaluate("__s.bars")))
+BAN[0]=time.time()+8; hits.clear()
+pg.click('button[data-tf="4h"]'); pg.wait_for_timeout(1500)
+print('during ban: msg', pg.evaluate("(()=>{const m=document.getElementById('msg'); return m && !m.hidden ? m.innerText.slice(0,90) : null})()"), '| toast', pg.evaluate("document.body.innerText.includes('ограничил запросы')"))
+n1=len(hits); pg.wait_for_timeout(5000); n2=len(hits)
+print('fapi calls in ban window after first refusal', n2-n1, 'hold key', pg.evaluate("localStorage.getItem('smc.restHold')") is not None)
+pg.wait_for_timeout(5000)
+print('after ban: bars', len(pg.evaluate("__s.bars")), 'tf', pg.evaluate("__s.tf"), 'msg hidden', pg.evaluate("(()=>{const m=document.getElementById('msg'); return !m || m.hidden})()"))
+b.close(); pw.stop()

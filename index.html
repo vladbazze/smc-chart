@@ -1395,8 +1395,31 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // v: volume, tb: part of it bought by market orders (taker buy)
   function toBar(k) { return { time: Math.floor(k[0] / 1000) + TZ, open: +k[1], high: +k[2], low: +k[3], close: +k[4], v: +k[5] || 0, n: +k[8] || 0, tb: +k[9] || 0 }; }
 
+  // Binance bans an IP that keeps asking after a 429 (code 418: from 2 minutes up to days), and the ban also hits the
+  // trading bots on the same network. So after a 429/418 every chart on this device stops asking until Binance's time.
+  let restHold = 0, holdNoted = 0;
+  const holdTime = () => new Date(restHold).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  function restHeld() {
+    restHold = Math.max(restHold, +(localStorage.getItem('smc.restHold') || 0));   // shared by all panes and tabs
+    return Date.now() < restHold;
+  }
   async function getJson(url) {
+    const bin = url.startsWith(REST);
+    if (bin && restHeld()) throw 'hold';
     const r = await fetch(url);
+    if (bin && (r.status === 429 || r.status === 418)) {
+      let until = Date.now() + 60000;
+      try { const m = /banned until (\d{13})/.exec(await r.text()); if (m) until = +m[1] + 2000; } catch {}
+      const ra = +r.headers.get('retry-after');
+      if (ra) until = Math.max(until, Date.now() + ra * 1000);
+      restHold = Math.max(restHold, until);
+      try { localStorage.setItem('smc.restHold', String(restHold)); } catch {}
+      if (holdNoted !== restHold) {
+        holdNoted = restHold;
+        toast(`Binance ограничил запросы с этого IP до ${holdTime()}. График подождёт и продолжит сам.`, 'down');
+      }
+      throw 'hold';
+    }
     if (!r.ok) throw r.status;
     return r.json();
   }
@@ -1569,6 +1592,13 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       setStatus('Нет данных', 'err');
       if (e === 'tf') { showMsg(DOM_SYMS[sym].name + ': таймфреймы от 5m', 'Источник истории доминации не даёт минутных точек. Выберите 5m, 15m, 1H, 4H или 1D.'); return; }
       if (isDom(sym)) { showMsg('Не удалось загрузить ' + DOM_SYMS[sym].name.toLowerCase(), 'История берётся с CoinCodex, текущее значение — с CoinGecko. Попробуйте ещё раз через минуту.'); return; }
+      if (e === 'hold') {
+        setStatus('Пауза Binance', 'err');
+        showMsg(`Binance временно ограничил запросы до ${holdTime()}`,
+          'С этого IP было слишком много запросов к Binance — бывает и из‑за ботов в той же сети. График загрузится сам, как только пауза закончится.');
+        setTimeout(() => { if (id === state.loadId) load(); }, Math.max(1000, restHold - Date.now() + 1500));
+        return;
+      }
       showMsg(e === 400 ? `Контракт ${sym} не найден на фьючерсах Binance` : 'Не удалось загрузить котировки',
         e === 400 ? 'Проверьте написание, например BTCUSDT или ETHUSDT.'
                   : 'Откройте этот файл в обычном браузере (Chrome, Edge, Firefox) с доступом к интернету. Если сайт Binance Futures у вас не открывается, котировки тоже не загрузятся.');
@@ -1662,7 +1692,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         if (kl.length) simTick(state.symbol, +kl[kl.length - 1][4]);
         state.lastPoll = Date.now();
         setStatus('Обновление 4с', 'live');
-      } catch { setStatus('Нет связи', 'err'); }
+      } catch (e) { setStatus(e === 'hold' ? 'Пауза Binance' : 'Нет связи', 'err'); }
     }, 4000);
   }
   function closeWs() {
@@ -2604,6 +2634,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (r.wsFrom != null) return !r.prefix;
     return true;
   }
+  // each aggTrades call weighs 20 of Binance's 2400 a minute per IP, and the bots on the same network spend that budget
+  // too: one call per 2.5 s is ~480 a minute, leaving plenty for everything else (it was ~1700 with 0.7 s)
+  const FP_GAP = 2500;
   async function fetchRange(run, start, end) {
     let fromId = null, reqs = 0, got = 0;
     while (run === fp.run) {
@@ -2624,7 +2657,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       }
       if (past || rows.length < 1000) return { reqs, got };
       fromId = rows[rows.length - 1].a + 1;
-      await sleep(700);                        // Binance allows ~120 of these a minute; stay well under it
+      await sleep(FP_GAP);
     }
     return null;
   }
@@ -2654,7 +2687,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       const end = Math.min(target + MIN, now);
       const res = await fetchRange(run, first, end);
       if (run !== fp.run) return;
-      if (!res) { await sleep(5000); continue; }      // network hiccup: try again a bit later
+      if (!res) { await sleep(restHeld() ? Math.max(5000, restHold - Date.now() + 1000) : 5000); continue; }      // hiccup or a Binance pause: wait
       const closedBefore = Date.now() - 2000;
       for (let ms = first; ms <= target; ms += MIN) {
         const r = rec(ms);
@@ -2666,7 +2699,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       }
       if (res.reqs === 1 && res.got < 600) chunk = Math.min(30, chunk * 2);
       else if (res.reqs > 2) chunk = Math.max(1, Math.floor(chunk / 2));
-      await sleep(700);
+      await sleep(FP_GAP);
     }
   }
   async function fpStart() {
@@ -5593,9 +5626,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   async function loadTradfi() {
     if (tradfi) return;   // also reads every coin's sector
     try {
-      const r = await fetch(REST + '/exchangeInfo');
-      if (!r.ok) throw new Error(r.status);
-      const info = await r.json(), out = [];
+      const info = await getJson(REST + '/exchangeInfo'), out = [];
       for (const x of info.symbols || []) {
         if (x.status !== 'TRADING' || x.quoteAsset !== 'USDT' || !/PERPETUAL/.test(x.contractType || '')) continue;
         if (Array.isArray(x.underlyingSubType) && x.underlyingSubType.length) subTypes.set(x.baseAsset, x.underlyingSubType);
@@ -5606,15 +5637,13 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       }
       const order = Object.keys(TRADFI_NAMES), rank = c => { const k = order.indexOf(c); return k < 0 ? order.length : k; };
       tradfi = out.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));   // metals, energy, indices, stocks, then the rest
-    } catch { tradfi = []; }
+    } catch (e) { if (e !== 'hold') tradfi = []; }   // a Binance pause: ask again later
   }
   async function loadTickers() {
     if (tickers && Date.now() - tickersAt < 20000) return;
     try {
-      const r = await fetch(REST + '/ticker/24hr');
-      if (!r.ok) throw new Error(r.status);
       const m = new Map();
-      for (const t of await r.json()) m.set(t.symbol, { p: +t.lastPrice, c: +t.priceChangePercent, v: +t.quoteVolume });
+      for (const t of await getJson(REST + '/ticker/24hr')) m.set(t.symbol, { p: +t.lastPrice, c: +t.priceChangePercent, v: +t.quoteVolume });
       tickers = m; tickersAt = Date.now();
     } catch { if (!tickers) $('coinNote').textContent = 'Не удалось загрузить цены Binance, список без цен.'; }
   }
