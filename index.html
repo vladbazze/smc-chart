@@ -1398,7 +1398,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function precisionFor(p) { return p >= 10000 ? 1 : p >= 100 ? 2 : p >= 1 ? 4 : p >= 0.01 ? 5 : 7; }
   // price decimals on the chart; dominance charts keep TradingView's 2 (BTC.D) or 3 (USDT.D)
   const chartPrec = p => DOM_PREC[state.symbol] || precisionFor(p);
-  const DOM_PREC = { 'BTC.D': 2, 'USDT.D': 3 };
+  const DOM_PREC = { 'BTC.D': 2, 'USDT.D': 3, DXY: 3 };
   const fmt = (p, prec) => p.toLocaleString('ru-RU', { minimumFractionDigits: prec, maximumFractionDigits: prec });
   const pct = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%';
 
@@ -1470,7 +1470,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // Binance has no such contracts and no free API gives dominance history to a web page. So a coin's share is worked out
   // from CoinCodex history (free, open to pages; credit required): its market cap / the sum of the 20 biggest coins' caps,
   // then scaled so the latest value equals CoinGecko's own dominance, which also feeds the live updates.
-  const DOM_SYMS = { 'USDT.D': { coin: 'USDT', cg: 'usdt', name: 'Доминация USDT', prec: 3 }, 'BTC.D': { coin: 'BTC', cg: 'btc', name: 'Доминация BTC', prec: 2 } };   // decimals as on TradingView
+  // Charts that are not Binance contracts (no trades, no footprint, no trainer): the two dominance lines, and quotes from
+  // outside crypto (ext) that the alert server fetches from Yahoo Finance for the page (/mkt; Yahoo allows no page to ask it)
+  const DOM_SYMS = {
+    'USDT.D': { coin: 'USDT', cg: 'usdt', name: 'Доминация USDT', prec: 3 }, 'BTC.D': { coin: 'BTC', cg: 'btc', name: 'Доминация BTC', prec: 2 },
+    DXY: { ext: 'DXY', name: 'Индекс доллара', prec: 3 },
+  };   // decimals as on TradingView
   const isDom = s => Object.prototype.hasOwnProperty.call(DOM_SYMS, s);
   const DOM_BASKET = 'BTC,ETH,USDT,XRP,BNB,SOL,USDC,TRX,DOGE,ADA,LINK,BCH,XLM,SUI,AVAX,LTC,HBAR,XMR,SHIB,DOT';
   // per timeframe: days shown and days per request (CoinCodex gives at most 600 points a request, finest about 5 minutes)
@@ -1538,6 +1543,51 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (now && now[DOM_SYMS[sym].cg]) domPoint(bars, Math.floor(Date.now() / 1000 / sec) * sec + TZ, now[DOM_SYMS[sym].cg], sec);
     return bars;
   }
+  // Yahoo candles through the alert server: [interval, range] per timeframe (4H is built from 1H)
+  const EXT_TF = { '1m': ['1m', '5d'], '5m': ['5m', '1mo'], '15m': ['15m', '60d'], '1h': ['60m', '6mo'], '4h': ['60m', '730d'], '1d': ['1d', '10y'] };
+  const extQuote = {};
+  async function extBars(sym, tf, recent) {
+    const [iv, range] = EXT_TF[tf] || [];
+    if (!iv) throw 'tf';
+    const j = await getJson(`${ALERT_URL}/mkt?s=${DOM_SYMS[sym].ext}&i=${iv}&r=${recent ? (iv === '1d' ? '5d' : '1d') : range}`);
+    const r = j && j.chart && j.chart.result && j.chart.result[0];
+    if (!r || !r.timestamp) throw 'nodata';
+    const q = r.indicators.quote[0], sec = TF_SEC[tf], bars = [];
+    r.timestamp.forEach((ts, i) => {
+      const o = q.open[i], h = q.high[i], l = q.low[i], c = q.close[i];
+      if (o == null || h == null || l == null || c == null) return;
+      const t = Math.floor(ts / sec) * sec + TZ, last = bars[bars.length - 1];
+      if (last && last.time === t) { last.high = Math.max(last.high, h); last.low = Math.min(last.low, l); last.close = c; }
+      else if (!last || t > last.time) bars.push({ time: t, open: o, high: h, low: l, close: c, v: 0, n: 0, tb: 0 });
+    });
+    if (!bars.length) throw 'nodata';
+    return bars;
+  }
+  // price and day change for the coin list
+  async function loadExtQuotes() {
+    for (const [s, d] of Object.entries(DOM_SYMS)) {
+      if (!d.ext || extQuote[s] && Date.now() - extQuote[s].at < 60000) continue;
+      try {
+        const b = await extBars(s, '1d', true), last = b[b.length - 1], prev = b[b.length - 2];
+        extQuote[s] = { at: Date.now(), p: last.close, c: prev ? (last.close - prev.close) / prev.close * 100 : null };
+      } catch {}
+    }
+  }
+  function startExtPoll(id) {
+    clearInterval(state.pollTimer);
+    const tick = async () => {
+      if (id !== state.loadId || document.hidden) return;
+      try {
+        const b = await extBars(state.symbol, state.tf, true);
+        if (id !== state.loadId) return;
+        const lastT = state.bars[state.bars.length - 1].time;
+        for (const x of b) if (x.time >= lastT) applyBar(x);   // only the open candle and newer: older ones in a short fetch may be partial
+        setStatus('Обновление 30с', 'live');
+      } catch { setStatus('Нет связи', 'err'); }
+    };
+    state.pollTimer = setInterval(tick, 30000);
+    setStatus('Обновление 30с', 'live');
+  }
   // adds one value to the candles: into the last candle, or a new one opening at the previous close
   // (an empty stretch repeats the last value, so the time axis has no holes)
   function domPoint(bars, time, v, sec) {
@@ -1580,7 +1630,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       // in replay the candles are fetched around the replay moment, and the ones after it are kept hidden
       const rpEnd = rp.on ? Math.min(Date.now(), (rp.clock - TZ) * 1000 + 900 * TF_SEC[state.tf] * 1000) : 0;
       const dom = isDom(sym);
-      const [kl, t24] = dom ? [await domBars(sym, state.tf), null] : await Promise.all([
+      const [kl, t24] = dom ? [await (DOM_SYMS[sym].ext ? extBars : domBars)(sym, state.tf), null] : await Promise.all([
         getJson(`${REST}/klines?symbol=${sym}&interval=${state.tf}&limit=${PAGE}` + (rpEnd ? `&endTime=${rpEnd}` : '')),
         rp.on ? null : getJson(`${REST}/ticker/24hr?symbol=${sym}`).catch(() => null),
       ]);
@@ -1626,13 +1676,14 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         if (rp.stepTf && TF_SEC[rp.stepTf] < TF_SEC[state.tf] && !dom) rpSubInit(rp.clock); else rp.sub = null;
         setStatus('Повтор', ''); renderReplay(); renderSim();
       }
-      else if (dom) startDomPoll(id);
+      else if (dom) (DOM_SYMS[sym].ext ? startExtPoll : startDomPoll)(id);
       else { openWs(id); startPoll(id); }
       if (volCfg.fp && fp.sym !== state.symbol && !dom) fpStart();
     } catch (e) {
       if (id !== state.loadId) return;
       setStatus('Нет данных', 'err');
       if (e === 'tf') { showMsg(DOM_SYMS[sym].name + ': таймфреймы от 5m', 'Источник истории доминации не даёт минутных точек. Выберите 5m, 15m, 1H, 4H или 1D.'); return; }
+      if (isDom(sym) && DOM_SYMS[sym].ext) { showMsg('Не удалось загрузить ' + DOM_SYMS[sym].name.toLowerCase(), 'Котировки берутся с Yahoo Finance через сервер алёртов. Попробуйте ещё раз через минуту.'); return; }
       if (isDom(sym)) { showMsg('Не удалось загрузить ' + DOM_SYMS[sym].name.toLowerCase(), 'История берётся с CoinCodex, текущее значение — с CoinGecko. Попробуйте ещё раз через минуту.'); return; }
       if (e === 'hold') {
         setStatus('Пауза Binance', 'err');
@@ -1753,9 +1804,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (quoteSym !== state.symbol) { quoteSym = state.symbol; quotePrev = null; pxEl.className = 'px'; }
     if (quotePrev != null && last.close !== quotePrev) pxEl.className = 'px ' + (last.close > quotePrev ? 'up' : 'down');
     quotePrev = last.close;
-    pxEl.textContent = fmt(last.close, prec) + (dom ? '%' : '');
+    const pct = dom && !DOM_SYMS[state.symbol].ext ? '%' : '';
+    pxEl.textContent = fmt(last.close, prec) + pct;
     $('perpTag').hidden = dom;
-    document.title = dom ? `${fmt(last.close, prec)}% · ${state.symbol}` : `${fmt(last.close, prec)} · ${state.symbol}.P`;
+    document.title = dom ? `${fmt(last.close, prec)}${pct} · ${state.symbol}` : `${fmt(last.close, prec)} · ${state.symbol}.P`;
     const chg = $('chg');
     if (state.open24) {
       const p = (last.close - state.open24) / state.open24 * 100;
@@ -5629,6 +5681,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     let v = symInput.value.trim().toUpperCase().replace(/\.P$/, '');
     const d = /^(USDT|BTC)\.?D(OM)?$/.exec(v);   // USDT.D, USDTD, BTC.D (BTCDOM stays Binance's index)
     if (d && v !== 'BTCDOM') v = d[1] + '.D';
+    if (v === 'USDX' || v === 'DX') v = 'DXY';
     if (!isDom(v) && !/^[A-Z0-9]{5,20}$/.test(v)) { symInput.value = state.symbol; return; }
     setSymbol(v);
   }
@@ -5660,7 +5713,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   let coinSort = 'sector', coinGroup = 'crypto', tickers = null, tickersAt = 0, tradfi = null, subTypes = new Map();
   // Sectors: our own split for the bots' coins; any other coin goes by the sector Binance gives it (underlyingSubType)
   const SECTORS = [
-    ['mkt', 'Индексы рынка', 'BTC.D USDT.D BTCDOM'],
+    ['mkt', 'Индексы рынка', 'BTC.D USDT.D DXY BTCDOM'],
     ['pow', 'Биткоин и PoW', 'BTC LTC BCH ETC KAS'],
     ['l1', 'Layer 1 — блокчейны', 'ETH SOL BNB ADA AVAX SUI DOT TRX TON NEAR APT ATOM HBAR ICP ALGO SEI TIA EGLD XTZ NEO FLOW MINA CFX ZIL CELO S BERA MOVE IOTA KAVA HYPE INJ VET'],
     ['pay', 'Платежи', 'XRP XLM'],
@@ -5734,12 +5787,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const binName = c => tickers && !tickers.get(c + 'USDT') && tickers.get('1000' + c + 'USDT') ? '1000' + c : c;
     // Binance's BTC dominance index (BTCDOMUSDT) heads the coins: a chart of dominance with all the tools
     // and the dominance charts worked out here (USDT.D, BTC.D)
-    const src = coinGroup === 'tradfi' ? (tradfi || []) : coinGroup === 'fav' ? favs : [...['BTC.D', 'USDT.D', 'BTCDOM'].filter(c => !coins.includes(c)), ...coins];
+    const src = coinGroup === 'tradfi' ? (tradfi || []) : coinGroup === 'fav' ? favs : [...['BTC.D', 'USDT.D', 'DXY', 'BTCDOM'].filter(c => !coins.includes(c)), ...coins];
     for (const b of $('coinGroup').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.g === coinGroup);
     $('coinEditBox').hidden = coinGroup !== 'crypto';
     $('coinFind').placeholder = coinGroup === 'tradfi' ? 'Найти: XAU, TSLA…' : 'Найти: SOL, PEPE…';
     $('coinSort').querySelector('[data-s="sector"]').textContent = coinGroup === 'tradfi' ? 'По группам' : 'По секторам';
-    const domT = c => ({ p: domLive.v ? domLive.v[DOM_SYMS[c].cg] : null, c: null });
+    const domT = c => DOM_SYMS[c].ext ? (extQuote[c] || { p: null, c: null }) : ({ p: domLive.v ? domLive.v[DOM_SYMS[c].cg] : null, c: null });
     let rows = src.map((c, i) => { if (isDom(c)) return { c, i, t: domT(c) }; c = binName(c); return { c, i, t: tickers ? tickers.get(c + 'USDT') : null }; });
     const missing = tickers ? rows.filter(r => !r.t).map(r => r.c) : [];
     if (tickers) rows = rows.filter(r => r.t);
@@ -5809,7 +5862,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (label) { const sm = document.createElement('small'); sm.textContent = label; n.append(sm); }
     const p = document.createElement('span'); p.className = 'cp';
     const ch = document.createElement('span'); ch.className = 'cc';
-    if (r.t && isDom(r.c)) p.textContent = r.t.p == null ? '—' : fmt(r.t.p, DOM_SYMS[r.c].prec) + '%';
+    if (r.t && isDom(r.c)) {
+      p.textContent = r.t.p == null ? '—' : fmt(r.t.p, DOM_SYMS[r.c].prec) + (DOM_SYMS[r.c].ext ? '' : '%');
+      if (r.t.c != null) { ch.textContent = (r.t.c >= 0 ? '+' : '') + r.t.c.toFixed(2).replace('.', ',') + '%'; ch.classList.add(r.t.c >= 0 ? 'up' : 'down'); }
+    }
     else if (r.t) {
       p.textContent = fmt(r.t.p, precisionFor(r.t.p));
       ch.textContent = (r.t.c >= 0 ? '+' : '') + r.t.c.toFixed(2).replace('.', ',') + '%';
@@ -5863,6 +5919,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     renderCoins();
     Promise.all([loadTickers(), loadTradfi()]).then(() => { if (!$('coinPop').hidden) renderCoins(); });
     loadDominance().then(() => { if (!$('coinPop').hidden) renderCoins(); });
+    loadExtQuotes().then(() => { if (!$('coinPop').hidden) renderCoins(); });
     if (!dock && !matchMedia('(pointer: coarse)').matches) $('coinFind').focus();   // a docked list leaves the keys to the chart
   }
   $('coinBtn').addEventListener('click', () => setCoinPop($('coinPop').hidden, true));
@@ -5886,7 +5943,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   setInterval(() => {
     if (!coinDocked() || document.hidden) return;
     const list = $('coinList'), top = list.scrollTop;
-    Promise.all([loadTickers(), loadDominance()]).then(() => { if (coinDocked()) { renderCoins(); list.scrollTop = top; } });
+    Promise.all([loadTickers(), loadDominance(), loadExtQuotes()]).then(() => { if (coinDocked()) { renderCoins(); list.scrollTop = top; } });
   }, 30000);
   matchMedia('(min-width: 760px)').addEventListener('change', () => { if (!$('coinPop').hidden) setCoinPop(true); });
   $('coinFind').addEventListener('input', renderCoins);
