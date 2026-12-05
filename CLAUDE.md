@@ -65,6 +65,16 @@ often in the «Серый» look, and also on a Windows laptop.
 - Placed points of a drawing in progress (path points, first corners) stay visible after a finger lifts (`drawPreview`).
 - «Разбор участка» copies a text summary of a chart range for Vlad to paste to Claude for analysis.
 
+- Alerts (🔔 tool `alert`, Alt+A, «🔔 Алёрт» in the style bar / calc card, list in `#alertPop`): `d.alert = {on, at, geo, legs}`
+  on a drawing (h, hray, trend/ray as an extended line, rect zone, position entry/stop/take legs). A leg fires once when the
+  price crosses it after arming (`side`); moving the drawing re-arms it (`alertOnSave`, new `at` = new id `drawingId|leg|at`).
+  The open chart checks its coin on every tick (`alertTick` from `applyBar`, all tabs of that coin; `smc.af.<id>` stops
+  double rings from two panes): toast + beep + notification if hidden. Server: `alerts-server/` (Cloudflare Worker + Durable
+  Object `Hub`, `https://smc-alerts.pigul-vlad.workers.dev`, deployed by `.github/workflows/alerts.yml` with the repo secret
+  `CLOUDFLARE_API_TOKEN`): the app claims it with a random key (`smc.alertKey`, synced), posts all armed legs (`alertCollect`
+  → `/alerts`), the hub checks Binance 1m candles every 15 s (whole minutes after arming), sends an empty Web Push (VAPID keys made
+  and kept in the hub), `sw.js` fetches `/recent` and shows it. `alertPull` marks legs the server fired. Dominance alerts: app only.
+
 ## Conventions
 
 - Keep it one self-contained `index.html`, no build tools, no new libraries unless needed.
@@ -78,5 +88,4 @@ often in the «Серый» look, and also on a Windows laptop.
 
 ## Ideas not built yet
 
-- Alerts: in-app + PWA notifications, or a 24/7 Telegram bot (Cloudflare Worker reading the sync gist). Ask first.
 - Fractal time-stretch, a "copy and open Claude" button, OI / funding / liquidations panels.

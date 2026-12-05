@@ -1,0 +1,18 @@
+# SMC Chart alert server. Deployed by .github/workflows/alerts.yml (Cloudflare token in the repo secret CLOUDFLARE_API_TOKEN).
+name = "smc-alerts"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+account_id = "1ea9f33ea0736917ffd2549580458ccf"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]
+
+# every minute: make sure the 15-second price loop is running
+[triggers]
+crons = ["* * * * *"]

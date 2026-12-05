@@ -2,3 +2,6 @@ tests/node_modules/
 tests/hook.html
 tests/*.png
 __pycache__/
+
+alerts-server/.wrangler/
+alerts-server/node_modules/
