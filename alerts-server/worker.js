@@ -59,6 +59,7 @@ export class Hub {
       if (path === '/tick') { await this.ensureAlarm(); return json({ ok: true }); }
       if (path === '/' || path === '/health') return json({ ok: true, name: 'smc-alerts' });
       if (path === '/vapid') return json({ pub: (await this.vapid()).pub });
+      if (path === '/mkt') return this.market(url);
       if (path === '/diag') {          // can this server reach Binance? (no data of the user here)
         const t = async u => { try { const r = await fetch(u); return r.status; } catch (e) { return String(e); } };
         const tp = async (u, b) => { try { const r = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); return r.status + ' ' + (await r.text()).slice(0, 80); } catch (e) { return String(e); } };
@@ -113,6 +114,26 @@ export class Hub {
     } catch (e) {
       return json({ error: String(e && e.message || e) }, 500);
     }
+  }
+
+  // ---------- market data the page cannot fetch itself (no CORS): only the listed tickers ----------
+  // Yahoo Finance chart API, cached a little so many charts do not ask Yahoo each time.
+  async market(url) {
+    const MKT = { DXY: 'DX-Y.NYB' };
+    const sym = MKT[url.searchParams.get('s')];
+    const iv = url.searchParams.get('i'), range = url.searchParams.get('r');
+    if (!sym || !['1m', '5m', '15m', '60m', '1d', '1wk'].includes(iv) || !/^(1d|5d|7d|1mo|3mo|6mo|1y|2y|5y|10y|max|60d|730d)$/.test(range || '')) return json({ error: 'bad request' }, 400);
+    const u = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=${iv}&range=${range}&includePrePost=false`;
+    const cache = caches.default, key = new Request(u);
+    let r = await cache.match(key);
+    if (!r) {
+      const y = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36' } });
+      const body = await y.text();
+      if (!y.ok) return json({ error: 'source ' + y.status, body: body.slice(0, 200) }, 502);
+      r = new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${iv === '1d' || iv === '1wk' ? 300 : 20}` } });
+      await cache.put(key, r.clone());
+    }
+    return new Response(r.body, { headers: { 'content-type': 'application/json', ...CORS } });
   }
 
   // ---------- alerts ----------
