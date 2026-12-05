@@ -44,8 +44,10 @@ often in the «Серый» look, and also on a Windows laptop.
 - Path tool (`path`, key W): polyline with an arrow; `pts`, handles `v0…vN`; finished by a click on the last point,
   double click, Enter/Esc or tapping the tool again (`finishPath`).
 - Ctrl+click or Ctrl+drag a box (`boxSel`, `drawingBox`) picks several drawings (`state.multi`); Delete / «Удалить» removes them in one undo step.
-- Drawing tabs «Долгосрок» / «Интрадей» (`#sheetSeg`, `sheet` main/intra): `drawKey()` → `smc.draw.SYM` or `smc.draw.SYM@intra`;
-  single chart remembers the tab in `smc.sheet`, panes in the URL (`&d=intra`). Layout preset `tf2` = 4H long-term + 15m intraday.
+- Drawing tabs «График 1…N» + «+» (`#sheetSeg`, `sheet` = number, `smc.sheets` {n, names}, synced): `keyOfSheet()` →
+  `smc.draw.SYM` (1), `@intra` (2, the former intraday tab), `@g3`, `@g4`…; tapping the open tab opens `#sheetPop` (rename,
+  delete with two presses; later tabs shift down on every coin). Single chart remembers the tab in `smc.sheet`, panes in the URL
+  (`&d=N`). Layout preset `tf2` = 4H on tab 1 + 15m on tab 2.
 - Coin list: Binance BTC dominance index `BTCDOM` on top («Индексы рынка»); current BTC/USDT/ETH dominance line from
   CoinGecko `/global` (`loadDominance`). No free source of USDT.D history, so no USDT.D chart.
 - Circle tool (`circle`, key O): centre `p1`, rim through `p2`, round on screen; fill/border like a zone.

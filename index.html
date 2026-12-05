@@ -395,7 +395,14 @@ select.num { width: auto; }
 .coin-head span { font-weight: 400; margin-left: 4px; }
 .coin-edit summary { cursor: pointer; font-size: 12px; color: var(--muted); }
 .coin-edit textarea { width: 100%; box-sizing: border-box; margin-top: 8px; font: 12px var(--font-num); background: var(--raise); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; }
-.sheet-tabs button { font-size: 12px; padding: 4px 10px; }
+.sheet-tabs { max-width: min(46vw, 420px); overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+.sheet-tabs::-webkit-scrollbar { display: none; }
+.sheet-tabs button { flex: none; font-size: 12px; padding: 4px 10px; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-tabs button.sheet-add { font-size: 15px; font-weight: 700; line-height: 1; padding: 3px 9px; position: sticky; right: -2px; background: var(--raise); box-shadow: -8px 0 6px -2px var(--raise); }   /* «+» stays in reach when the tabs scroll */
+.settings.sheet-pop { left: 8px; right: auto; width: min(320px, calc(100% - 16px)); gap: 10px; }
+.sheet-name { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.sheet-name input { font: inherit; font-size: 14px; color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; }
+#sheetDel.armed { color: #fff; background: #d33; border-color: #d33; }
 .lay-note { margin: 0; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
 html.host, html.host body { height: 100%; overflow: hidden; background: var(--line); }
 html.host body > :not(#host) { display: none !important; }
@@ -562,7 +569,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     <button data-tf="1h">1H</button><button data-tf="4h">4H</button><button data-tf="1d">1D</button>
   </div>
   <div class="quote"><span class="px" id="px">—</span><span class="q2"><span class="chg" id="chg"></span><span class="cd" id="cd" title="Сколько осталось до закрытия текущей свечи"></span></span></div>
-  <div class="seg sheet-tabs" id="sheetSeg" role="tablist" aria-label="Вкладка рисунков" title="Две вкладки рисунков на каждой монете: долгосрок (ожидания, старший ТФ) и интрадей"><button data-sh="main" role="tab">Долгосрок</button><button data-sh="intra" role="tab">Интрадей</button></div>
+  <div class="seg sheet-tabs" id="sheetSeg" role="tablist" aria-label="Вкладки рисунков"></div>
   <span class="spacer"></span>
   <span class="chip" id="status"><span class="chip-t">Загрузка</span></span>
   <div class="hdr-btns">
@@ -625,12 +632,18 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <div class="pal-row"><button class="btn sm" id="coinSave">Сохранить</button><button class="btn sm" id="coinReset">Вернуть список бота</button></div>
       </details>
     </div>
+    <div class="settings theme-pop sheet-pop" id="sheetPop" hidden role="dialog" aria-label="Вкладка рисунков">
+      <div class="set-head"><span>Вкладка рисунков</span><button class="btn sm" id="sheetClose" aria-label="Закрыть">✕</button></div>
+      <label class="sheet-name">Название<input id="sheetName" maxlength="24" spellcheck="false" autocomplete="off"></label>
+      <button class="btn" id="sheetDel">Удалить вкладку</button>
+      <p class="lay-note">У каждой вкладки свои рисунки на каждой монете — например, разные сценарии. Удаление убирает рисунки этой вкладки на всех монетах.</p>
+    </div>
     <div class="settings theme-pop" id="layoutPop" hidden role="dialog" aria-label="Несколько графиков">
       <div class="set-head"><span>Графики на экране</span><button class="btn sm" id="layoutClose" aria-label="Закрыть">✕</button></div>
       <div class="theme-opts" id="layoutSeg" role="group" aria-label="Раскладка">
         <button data-lay="1"><span class="lay-prev"><i></i></span>Один график<small>как обычно</small></button>
         <button data-lay="tf"><span class="lay-prev l3"><i></i><i></i><i></i></span>3 таймфрейма<small>одна монета: 15m крупно, рядом 1H и 4H</small></button>
-        <button data-lay="tf2"><span class="lay-prev l2"><i></i><i></i></span>Старший ТФ + интрадей<small>одна монета: 4H с вкладкой «Долгосрок» и 15m с вкладкой «Интрадей»</small></button>
+        <button data-lay="tf2"><span class="lay-prev l2"><i></i><i></i></span>4H + 15m, свои рисунки<small>одна монета: 4H с вкладкой «График 1», 15m с вкладкой «График 2»</small></button>
         <button data-lay="2"><span class="lay-prev l2"><i></i><i></i></span>2 актива<small>например BTC и ETH рядом</small></button>
         <button data-lay="3"><span class="lay-prev l3"><i></i><i></i><i></i></span>3 актива<small>BTC, ETH, SOL</small></button>
         <button data-lay="4"><span class="lay-prev l4"><i></i><i></i><i></i><i></i></span>4 актива<small>сетка 2 × 2</small></button>
@@ -1023,7 +1036,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   };
   const qs = new URLSearchParams(location.search);
   if (qs.has('pane')) {
-    window.__smcPane = { i: +qs.get('pane') || 0, s: (qs.get('s') || 'BTCUSDT').toUpperCase(), tf: qs.get('tf') || '1h', sheet: qs.get('d') === 'intra' ? 'intra' : 'main' };
+    window.__smcPane = { i: +qs.get('pane') || 0, s: (qs.get('s') || 'BTCUSDT').toUpperCase(), tf: qs.get('tf') || '1h', sheet: (d => d === 'intra' ? 2 : Math.max(1, parseInt(d, 10) || 1))(qs.get('d')) };
     document.documentElement.classList.add('pane');
   }
   const DEF_SYMS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT'];
@@ -1032,8 +1045,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const old = ls.get('smc.layout') || {};
     if (kind === '1') { ls.set('smc.symbol', cur.s); ls.set('smc.tf', cur.tf); ls.set('smc.layout', { ...old, n: 1 }); return; }
     if (kind === 'tf') { ls.set('smc.layout', { kind, n: 3, link: true, panes: ['15m', '1h', '4h'].map(tf => ({ s: cur.s, tf })) }); return; }
-    // one coin twice: the higher timeframe with the main drawings, and an intraday chart with drawings of its own
-    if (kind === 'tf2') { ls.set('smc.layout', { kind, n: 2, link: true, panes: [{ s: cur.s, tf: '4h', sheet: 'main' }, { s: cur.s, tf: '15m', sheet: 'intra' }] }); return; }
+    // one coin twice: 4H with the drawings of «График 1», 15m with those of «График 2»
+    if (kind === 'tf2') {
+      const m = ls.get('smc.sheets') || {};
+      if (!(m.n >= 2)) ls.set('smc.sheets', { names: {}, ...m, n: 2 });
+      ls.set('smc.layout', { kind, n: 2, link: true, panes: [{ s: cur.s, tf: '4h', sheet: 1 }, { s: cur.s, tf: '15m', sheet: 2 }] }); return;
+    }
     const n = +kind, panes = [{ s: cur.s, tf: cur.tf }], used = new Set([cur.s]);
     const prev = old.kind && old.kind !== 'tf' && Array.isArray(old.panes) ? old.panes : [];
     for (const p of [...prev, ...DEF_SYMS.map(s => ({ s, tf: cur.tf }))]) {
@@ -1061,7 +1078,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   grid.id = 'host'; grid.dataset.n = L.n;
   const frames = L.panes.slice(0, L.n).map((p, i) => {
     const f = document.createElement('iframe');
-    f.src = location.pathname + '?pane=' + i + '&s=' + encodeURIComponent(p.s) + '&tf=' + encodeURIComponent(p.tf) + (p.sheet === 'intra' ? '&d=intra' : '');
+    f.src = location.pathname + '?pane=' + i + '&s=' + encodeURIComponent(p.s) + '&tf=' + encodeURIComponent(p.tf) + (sn => sn > 1 ? '&d=' + sn : '')(p.sheet === 'intra' ? 2 : +p.sheet || 1);
     f.allow = 'clipboard-read; clipboard-write; fullscreen';
     f.title = 'График ' + (i + 1);
     grid.appendChild(f);
@@ -1122,9 +1139,13 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   const PANE = window.__smcPane || null;
   const MAIN = !PANE || PANE.i === 0;
   const toHost = m => { if (PANE) parent.postMessage({ sheet, ...m }, location.origin === 'null' ? '*' : location.origin); };
-  // Two tabs of drawings per coin: «Долгосрок» (smc.draw.BTCUSDT) and «Интрадей» (smc.draw.BTCUSDT@intra), chosen per chart
-  let sheet = PANE ? PANE.sheet : (localStorage.getItem('smc.sheet') === '"intra"' ? 'intra' : 'main');
-  const drawKey = sym => 'smc.draw.' + sym + (sheet === 'intra' ? '@intra' : '');
+  // Numbered tabs of drawings per coin («График 1», «График 2», …), one chosen per chart. Tab 1 keeps the old key
+  // smc.draw.BTCUSDT and tab 2 the former intraday one (@intra), so nothing drawn before moves; then @g3, @g4…
+  const sheetSuffix = n => n <= 1 ? '' : n === 2 ? '@intra' : '@g' + n;
+  const sheetOfSuffix = x => !x ? 1 : x === '@intra' ? 2 : /^@g\d+$/.test(x) ? +x.slice(2) : 0;
+  const keyOfSheet = (sym, n) => 'smc.draw.' + sym + sheetSuffix(n);
+  let sheet = PANE ? PANE.sheet : (v => v === '"intra"' ? 2 : Math.max(1, parseInt(String(v || '').replace(/"/g, ''), 10) || 1))(localStorage.getItem('smc.sheet'));
+  const drawKey = sym => keyOfSheet(sym, sheet);
   let syncHook = null;   // set by the account sync below: notes that a synced key changed
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -5181,17 +5202,115 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('swLabH').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLabel({ labelH: b.dataset.h }); });
   $('swText').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') e.target.blur(); });
 
-  function renderSheet() { for (const b of $('sheetSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.sh === sheet); }
-  function setSheet(sh) {
-    if (sh === sheet) return;
-    sheet = sh;
-    if (PANE) toHost({ smc: 'pane', s: state.symbol, tf: state.tf }); else store.set('smc.sheet', sh);
+  // ---------- drawing tabs ----------
+  function sheetMeta() {
+    let m = store.get('smc.sheets', null);
+    if (!m || !(m.n >= 1)) {
+      // first run: as many tabs as there already are drawings for (the former intraday tab is tab 2)
+      let n = 1;
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const mm = /^smc\.draw\.[^@]+(@.+)$/.exec(localStorage.key(i) || '');
+          if (mm && (store.get(mm[0], []) || []).length) n = Math.max(n, sheetOfSuffix(mm[1]));
+        }
+      } catch {}
+      m = { n, names: {} };
+    }
+    if (!m.names) m.names = {};
+    return m;
+  }
+  const sheetName = (m, n) => m.names[n] || 'График ' + n;
+  function renderSheet() {
+    const m = sheetMeta(), seg = $('sheetSeg');
+    seg.textContent = '';
+    for (let n = 1; n <= m.n; n++) {
+      const b = document.createElement('button');
+      b.dataset.sh = n; b.setAttribute('role', 'tab'); b.textContent = sheetName(m, n);
+      b.setAttribute('aria-pressed', n === sheet);
+      b.title = n === sheet ? 'Нажмите ещё раз — переименовать или удалить' : 'Рисунки вкладки «' + sheetName(m, n) + '»';
+      seg.appendChild(b);
+    }
+    if (m.n < 9) {
+      const a = document.createElement('button');
+      a.dataset.sh = 'add'; a.className = 'sheet-add'; a.textContent = '+';
+      a.title = 'Новая вкладка рисунков'; a.setAttribute('aria-label', 'Добавить вкладку рисунков');
+      seg.appendChild(a);
+    }
+    const on = seg.querySelector('[aria-pressed="true"]');
+    if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  function loadSheet() {
     state.drawings = store.get(drawKey(state.symbol), []);
     histReset();
     state.selected = null; state.multi = null; state.pending = null; state.pending2 = null; state.pathPts = null;
     updateSelUI(); renderHint(); renderSheet();
   }
-  $('sheetSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSheet(b.dataset.sh); });
+  function setSheet(n) {
+    sheet = n;
+    if (PANE) toHost({ smc: 'pane', s: state.symbol, tf: state.tf }); else store.set('smc.sheet', n);
+    loadSheet();
+  }
+  function addSheet() {
+    const m = sheetMeta();
+    m.n++;
+    store.set('smc.sheets', m);
+    setSheet(m.n);
+  }
+  function deleteSheet(k) {
+    const m = sheetMeta();
+    if (m.n <= 1) return;
+    // every coin's later tabs move one place down, so the tabs stay numbered 1…n; emptied keys stay as [] for the sync
+    const syms = new Set();
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const mm = /^smc\.draw\.([^@]+)(@.+)?$/.exec(localStorage.key(i) || '');
+        if (mm && sheetOfSuffix(mm[2]) >= k) syms.add(mm[1]);
+      }
+    } catch {}
+    for (const sym of syms) {
+      for (let j = k; j < m.n; j++) store.set(keyOfSheet(sym, j), store.get(keyOfSheet(sym, j + 1), []));
+      store.set(keyOfSheet(sym, m.n), []);
+    }
+    for (let j = k; j < m.n; j++) { if (m.names[j + 1]) m.names[j] = m.names[j + 1]; else delete m.names[j]; }
+    delete m.names[m.n];
+    m.n--;
+    store.set('smc.sheets', m);
+    setSheet(Math.max(1, Math.min(sheet > k ? sheet - 1 : sheet, m.n)));
+  }
+  function setSheetPop(open) {
+    $('sheetPop').hidden = !open;
+    $('sheetDel').classList.remove('armed');
+    if (!open) return;
+    const m = sheetMeta();
+    $('sheetName').value = m.names[sheet] || '';
+    $('sheetName').placeholder = 'График ' + sheet;
+    $('sheetDel').hidden = m.n <= 1;
+    $('sheetDel').textContent = 'Удалить «' + sheetName(m, sheet) + '»';
+  }
+  $('sheetSeg').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.sh === 'add') { setSheetPop(false); addSheet(); return; }
+    const n = +b.dataset.sh;
+    if (n === sheet) setSheetPop($('sheetPop').hidden);   // the open tab again: rename or delete it
+    else { setSheetPop(false); setSheet(n); }
+  });
+  $('sheetClose').addEventListener('click', () => setSheetPop(false));
+  $('sheetName').addEventListener('input', e => {
+    const m = sheetMeta(), v = e.target.value.trim();
+    if (v && v !== 'График ' + sheet) m.names[sheet] = v; else delete m.names[sheet];
+    store.set('smc.sheets', m);
+    renderSheet();
+    $('sheetDel').textContent = 'Удалить «' + sheetName(m, sheet) + '»';
+  });
+  $('sheetName').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') setSheetPop(false); });
+  $('sheetDel').addEventListener('click', e => {
+    // two presses, so one stray tap never wipes a tab
+    if (!e.currentTarget.classList.contains('armed')) { e.currentTarget.classList.add('armed'); e.currentTarget.textContent = 'Точно удалить? Нажмите ещё раз'; return; }
+    setSheetPop(false);
+    deleteSheet(sheet);
+  });
+  { const m = sheetMeta(); if (sheet > m.n) { m.n = sheet; store.set('smc.sheets', m); } }
   renderSheet();
   function deleteSelected() {
     const ids = state.multi ? state.multi : new Set(state.selected ? [state.selected] : []);
@@ -6549,7 +6668,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // Synced: drawings of every symbol, indicator settings, drawing style, calculator, footprint steps.
   // Kept per device: symbol and timeframe on screen, panel layout, the Claude API key.
   const SYNC_FILE = 'smc-chart-sync.json';
-  const SYNC_KEYS = ['smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc'];
+  const SYNC_KEYS = ['smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.sheets', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc'];
   const isSyncKey = k => SYNC_KEYS.includes(k) || k.startsWith('smc.draw.') || k.startsWith('smc.fpq.');
   const sync = Object.assign({ token: '', login: '', gist: '', rev: 0, dirty: false, at: 0 }, store.get('smc.sync', {}));
   const saveSync = () => { try { localStorage.setItem('smc.sync', JSON.stringify(sync)); } catch {} };
@@ -6806,6 +6925,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       const k = e.key;
       if (!k) return;
       if (k === drawKey(state.symbol) && !rp.on) takeDrawings();
+      else if (k === 'smc.sheets') { const m = sheetMeta(); if (sheet > m.n) setSheet(m.n); else renderSheet(); }
       else if (k === 'smc.theme') {
         const t = store.get(k, 'std');
         if (THEMES.includes(t) && t !== themeName) { themeName = t; setThemeAttr(); applyTheme(); if (state.bars.length) { refreshVolume(); refreshRsi(); } }
