@@ -1,0 +1,17 @@
+# Deploys the alert server (alerts-server/) to Cloudflare Workers when it changes.
+name: alerts server
+on:
+  push:
+    branches: [main]
+    paths: ['alerts-server/**', '.github/workflows/alerts.yml']
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          workingDirectory: alerts-server
+          command: deploy
