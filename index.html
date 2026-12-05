@@ -366,6 +366,8 @@ select.num { width: auto; }
 .settings.coin-pop { left: 8px; right: auto; width: min(400px, calc(100% - 16px)); display: flex; flex-direction: column; overflow: hidden;
   max-height: calc(100% - 16px - env(safe-area-inset-bottom, 0px)); }
 .settings.coin-pop > * { flex: none; }
+.sb-price { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
+.sb-price input { width: 92px; font: 600 13px var(--font-num); color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
 #alertBtn .badge:not(:empty) { margin-left: 4px; font: 700 10px var(--font-num); background: #f0b54a; color: #111; border-radius: 8px; padding: 1px 5px; }
 .settings.alert-pop { right: 8px; left: auto; width: min(420px, calc(100% - 16px)); display: flex; flex-direction: column; gap: 10px; max-height: calc(100% - 16px); overflow: hidden; }
 .alert-push { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -864,6 +866,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <button data-dash="dash" title="Пунктир"><span class="ln" style="border-top-width:2px;border-top-style:dashed"></span></button>
         <button data-dash="dot" title="Точки"><span class="ln" style="border-top-width:2px;border-top-style:dotted"></span></button>
       </div>
+      <label class="sb-price" id="sbPrice" hidden title="Точная цена уровня: впишите и нажмите Enter">цена <input id="swPrice" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Цена уровня"></label>
       <input class="sb-text" id="swText" list="labelHints" maxlength="40" placeholder="Подпись: CHoCH, FVG 4H…" aria-label="Подпись" autocomplete="off">
       <datalist id="labelHints">
         <option value="CHoCH"><option value="BOS"><option value="MSS"><option value="Ликвидность">
@@ -5327,6 +5330,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       }
       $('fibPrices').setAttribute('aria-pressed', !!st.prices);
     }
+    // a level or a horizontal ray: its exact price can be typed in
+    const lvl = d.type === 'h' || d.type === 'hray';
+    $('sbPrice').hidden = !lvl;
+    if (lvl && document.activeElement !== $('swPrice')) $('swPrice').value = d.p1.p.toFixed(chartPrec(d.p1.p));
     $('swAlert').hidden = !ALERT_TYPES.includes(d.type);
     $('swAlert').setAttribute('aria-pressed', !!(d.alert && !alertDone(d)));
     $('swAlert').textContent = d.alert && !alertDone(d) ? '🔔 Алёрт вкл.' : '🔔 Алёрт';
@@ -5408,6 +5415,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('swLabV').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLabel({ labelV: b.dataset.v }); });
   $('swLabH').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLabel({ labelH: b.dataset.h }); });
   $('swText').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') e.target.blur(); });
+  $('swPrice').addEventListener('change', e => {
+    const d = selectedDrawing(), v = parseFloat(e.target.value.replace(/\s/g, '').replace(',', '.'));
+    if (d && (d.type === 'h' || d.type === 'hray') && v > 0) { d.p1 = { ...d.p1, p: v }; saveDrawings(true); }
+    renderStyleBar();
+  });
+  $('swPrice').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { e.target.value = ''; e.target.blur(); } });
 
   // ---------- drawing tabs ----------
   function sheetMeta() {
