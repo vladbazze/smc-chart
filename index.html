@@ -366,6 +366,10 @@ select.num { width: auto; }
 .settings.coin-pop { left: 8px; right: auto; width: min(400px, calc(100% - 16px)); display: flex; flex-direction: column; overflow: hidden;
   max-height: calc(100% - 16px - env(safe-area-inset-bottom, 0px)); }
 .settings.coin-pop > * { flex: none; }
+/* docked to the right of the chart (wide screens) */
+.settings.coin-pop.dock { position: relative; top: auto; left: auto; right: auto; z-index: 5; flex: none; align-self: stretch;
+  width: 310px; max-height: none; border-radius: 0; border-width: 0 0 0 1px; box-shadow: none; padding: 10px 10px 8px; gap: 10px; }
+.settings.coin-pop.dock > .coin-list { min-height: 0; }
 .coin-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .coin-tools input { flex: 1 1 140px; min-width: 0; font: 13px var(--font-num); background: var(--raise); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
 .coin-tools .seg button { padding: 4px 8px; font-size: 11.5px; }
@@ -555,7 +559,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   <div class="sym">
     <input id="symbol" list="symbols" value="BTCUSDT" spellcheck="false" autocomplete="off" aria-label="Торговая пара">
     <button class="btn" id="coinBtn" aria-pressed="false" title="Монеты бота: список с ценой и изменением за 24 часа"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="vertical-align:-1px"><path d="M1 2.5h10M1 6h10M1 9.5h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> <span class="btn-t">Монеты</span></button>
-    <span class="tag" title="Бессрочный фьючерс Binance USDT-M">PERP</span>
+    <span class="tag" id="perpTag" title="Бессрочный фьючерс Binance USDT-M">PERP</span>
     <datalist id="symbols">
       <option value="BTCUSDT"><option value="ETHUSDT"><option value="SOLUSDT">
       <option value="BNBUSDT"><option value="XRPUSDT"><option value="DOGEUSDT">
@@ -1350,6 +1354,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
   function precisionFor(p) { return p >= 10000 ? 1 : p >= 100 ? 2 : p >= 1 ? 4 : p >= 0.01 ? 5 : 7; }
+  // price decimals on the chart; dominance charts keep TradingView's 2 (BTC.D) or 3 (USDT.D)
+  const chartPrec = p => DOM_PREC[state.symbol] || precisionFor(p);
+  const DOM_PREC = { 'BTC.D': 2, 'USDT.D': 3 };
   const fmt = (p, prec) => p.toLocaleString('ru-RU', { minimumFractionDigits: prec, maximumFractionDigits: prec });
   const pct = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%';
 
@@ -1674,6 +1681,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (quotePrev != null && last.close !== quotePrev) pxEl.className = 'px ' + (last.close > quotePrev ? 'up' : 'down');
     quotePrev = last.close;
     pxEl.textContent = fmt(last.close, prec) + (dom ? '%' : '');
+    $('perpTag').hidden = dom;
     document.title = dom ? `${fmt(last.close, prec)}% · ${state.symbol}` : `${fmt(last.close, prec)} · ${state.symbol}.P`;
     const chg = $('chg');
     if (state.open24) {
@@ -1753,7 +1761,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       ctx.fillRect(paneW, Math.round(yp) - 10, w - paneW, 20);
       ctx.fillStyle = '#fff';
       ctx.font = `12px ${css('--font-num')}`;
-      ctx.fillText(last.close.toFixed(precisionFor(last.close)), paneW + 6, Math.round(yp) + 4.5);
+      ctx.fillText(last.close.toFixed(chartPrec(last.close)), paneW + 6, Math.round(yp) + 4.5);
     }
     if (rp.on) { if (cdShown) { cdShown = ''; $('cd').replaceChildren(); } return; }
     const txt = countdownText();
@@ -2332,7 +2340,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       ctx.fillStyle = bear; ctx.fillRect(x1 + wb, ya, w - wb, h);
     }
     ctx.globalAlpha = 1;
-    const prec = precisionFor(hi);
+    const prec = chartPrec(hi);
     const line = (price, dashed) => {
       const y = yOf(price);
       if (y == null) return;
@@ -2399,7 +2407,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       ctx.fillStyle = bear; ctx.fillRect(paneW - w, y1, w - wb, h);
     }
     ctx.globalAlpha = 1;
-    const prec = precisionFor(hi);
+    const prec = chartPrec(hi);
     const mark = (price, label, dashed) => {
       const y = yOf(price);
       if (y == null) return;
@@ -2854,7 +2862,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const i = legendIdx != null && legendIdx >= 0 && legendIdx < n ? legendIdx : n - 1;
     const bar = state.bars[i], el = $('legend');
     if (!bar) { el.replaceChildren(); return; }
-    const prec = precisionFor(bar.close), up = bar.close >= bar.open;
+    const prec = chartPrec(bar.close), up = bar.close >= bar.open;
     const tb = Math.min(bar.tb, bar.v), sell = bar.v - tb, d = tb - sell;
     const base = baseAsset();
     const parts = [
@@ -3250,7 +3258,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function aiSummary() {
     const b = state.bars, { i0, i1 } = aiIdx(aiRange);
     if (i1 - i0 < 1) return null;
-    const last = b[b.length - 1], prec = precisionFor(last.close), P = v => fmt(v, prec);
+    const last = b[b.length - 1], prec = chartPrec(last.close), P = v => fmt(v, prec);
     const tfName = { '1m': '1 минута', '5m': '5 минут', '15m': '15 минут', '1h': '1 час', '4h': '4 часа', '1d': '1 день' }[state.tf];
     const seg = b.slice(i0, i1 + 1), len = seg.length;
     let hi = -Infinity, lo = Infinity, v = 0, tb = 0, hiI = i0, loI = i0;
@@ -3538,7 +3546,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   for (const ev of ['pointerdown', 'pointermove']) window.addEventListener(ev, setMods, true);
   window.addEventListener('blur', () => setMods({}));
   document.getElementById('chart').addEventListener('contextmenu', e => { if (mods.ctrl && state.tool !== 'cursor') e.preventDefault(); });
-  const tick = () => 1 / 10 ** precisionFor(state.bars.length ? state.bars[state.bars.length - 1].close : 1);
+  const tick = () => 1 / 10 ** chartPrec(state.bars.length ? state.bars[state.bars.length - 1].close : 1);
   const roundTick = p => Math.round(p / tick()) * tick();
 
   let suppressClickUntil = 0;
@@ -3889,7 +3897,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     ctx.fillRect(paneW, y - 10, w - paneW, 20);
     ctx.fillStyle = '#fff';
     ctx.font = `12px ${css('--font-num')}`;
-    ctx.fillText(p.toFixed(precisionFor(last ? last.close : p)), paneW + 6, y + 4.5);
+    ctx.fillText(p.toFixed(chartPrec(last ? last.close : p)), paneW + 6, y + 4.5);
   }
   function drawFractalBand(paneH) {
     const c = fr.cur;
@@ -4082,7 +4090,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         underFill(() => ctx.fillRect(l, Math.min(lv[j - 1].y, lv[j].y), r - l, Math.abs(lv[j].y - lv[j - 1].y)));
       }
       ctx.globalAlpha = 1; ctx.setLineDash([]);
-      const prec = precisionFor(Math.max(d.p1.p, d.p2.p));
+      const prec = chartPrec(Math.max(d.p1.p, d.p2.p));
       ctx.font = `600 10.5px ${css('--font-num')}`;
       for (const o of lv) {
         const c = fibColor(o.v);
@@ -4378,7 +4386,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     ctx.globalAlpha = 0.8; hline(ye, fg); ctx.globalAlpha = 1;
 
     const m = posMetrics(d);
-    const prec = precisionFor(d.entry);
+    const prec = chartPrec(d.entry);
     const cx = x1 + w / 2, maxX = x1 + Math.max(w, 1);
     const off = (y) => (y < ye ? y - 11 : y + 11);
     if (sel) {   // text only for the position you are working with
@@ -4411,7 +4419,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (!isPos(d)) return;
     const g = posGeom(d);
     if (!g) return;
-    const L = posLook(d), prec = precisionFor(d.entry);
+    const L = posLook(d), prec = chartPrec(d.entry);
     const rows = [[d.target, g.yt, L.up, '#fff'], [d.stop, g.ys, L.down, '#fff'], [d.entry, g.ye, css('--fg'), css('--bg')]];
     ctx.save();
     ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
@@ -4464,7 +4472,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const ah = (x, y, dx, dy) => { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - dx * 6 - dy * 4, y - dy * 6 - dx * 4); ctx.moveTo(x, y); ctx.lineTo(x - dx * 6 + dy * 4, y - dy * 6 + dx * 4); ctx.stroke(); };
     ah(xm, yb, 0, Math.sign(yb - ya) || 1);
     ah(xb, ym, Math.sign(xb - xa) || 1, 0);
-    const prec = precisionFor(Math.max(r.a.p, b.p));
+    const prec = chartPrec(Math.max(r.a.p, b.p));
     const dp = b.p - r.a.p, pc = dp / r.a.p * 100;
     const la = timeToLogical(r.a.t), lb = timeToLogical(b.t);
     const bars = Math.round(Math.abs(lb - la));
@@ -4944,7 +4952,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     }
     if (state.baseHint && state.baseHint.startsWith('Тяните позицию')) setHint('');
     card.hidden = false;
-    const prec = precisionFor(d.entry);
+    const prec = chartPrec(d.entry);
     const side = $('calcSide');
     side.textContent = d.type === 'long' ? 'Лонг' : 'Шорт';
     side.className = 'pill ' + d.type;
@@ -5077,7 +5085,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const levels = state.drawings.filter(d => d.type === 'h' || d.type === 'hray');
     if (!levels.length) return;
     const last = state.bars[state.bars.length - 1];
-    const prec = precisionFor(last.close);
+    const prec = chartPrec(last.close);
     ctx.font = `600 11px ${css('--font-num')}`;
     for (const d of levels) {
       const y = yOf(d.p1.p); if (y == null) continue;
@@ -5458,7 +5466,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     $('toolsToggle').setAttribute('aria-pressed', uiCfg.tools);
     $('setToggle').setAttribute('aria-pressed', !$('settings').hidden);
   }
-  function setSettings(open) { $('settings').hidden = !open; if (open) { setSyncPop(false); setThemePop(false); setLayoutPop(false); setCoinPop(false); } applyUi(); }
+  function setSettings(open) { $('settings').hidden = !open; if (open) { setSyncPop(false); setThemePop(false); setLayoutPop(false); floatCoinClose(); } applyUi(); }
   $('aiClose').addEventListener('click', closeAi);
   $('aiAsk').addEventListener('click', aiAsk);
   $('aiCopy').addEventListener('click', aiCopyText);
@@ -5502,6 +5510,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     state.symbol = v;
     if (PANE) toHost({ smc: 'pane', s: v, tf: state.tf }); else store.set('smc.symbol', v);
     markSymbol(); load();
+    if (coinDocked()) markCoinRows();
   }
   function commitSymbol() {
     let v = symInput.value.trim().toUpperCase().replace(/\.P$/, '');
@@ -5722,19 +5731,55 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       domAt = Date.now();
     } catch { /* no data: the line stays hidden */ }
   }
-  function setCoinPop(open) {
-    $('coinPop').hidden = !open;
+  // On a wide screen the list docks to the right of the chart, like TradingView's watchlist: it stays open while coins
+  // are picked, ↑/↓ step through it, ✕ or ☰ fold it; that choice is remembered on this device. Narrow screens keep the popup.
+  const dockable = () => matchMedia('(min-width: 760px)').matches;
+  const coinDocked = () => !$('coinPop').hidden && $('coinPop').classList.contains('dock');
+  function floatCoinClose() { if (!coinDocked()) setCoinPop(false); }
+  function markCoinRows() { for (const r of $('coinList').querySelectorAll('.coin-row')) r.setAttribute('aria-selected', r.dataset.sym === state.symbol); }
+  function setCoinPop(open, user) {
+    const pop = $('coinPop'), dock = open && dockable();
+    const wasDock = coinDocked();
+    pop.hidden = !open;
+    pop.classList.toggle('dock', dock);
+    const home = dock ? document.querySelector('.stage') : document.querySelector('.plot');
+    if (pop.parentElement !== home) { if (dock) home.appendChild(pop); else home.insertBefore(pop, home.firstChild); }
     $('coinBtn').setAttribute('aria-pressed', open);
+    if (user) store.set('smc.coinDock', dock);
+    else if (!open && wasDock) store.set('smc.coinDock', false);
     if (!open) return;
-    $('settings').hidden = true; setThemePop(false); setSyncPop(false); setLayoutPop(false); applyUi();
+    if (!dock) { $('settings').hidden = true; setThemePop(false); setSyncPop(false); setLayoutPop(false); }
+    applyUi();
     $('coinText').value = coins.join(', ');
     renderCoins();
     Promise.all([loadTickers(), loadTradfi()]).then(() => { if (!$('coinPop').hidden) renderCoins(); });
     loadDominance().then(() => { if (!$('coinPop').hidden) renderCoins(); });
-    if (!matchMedia('(pointer: coarse)').matches) $('coinFind').focus();
+    if (!dock && !matchMedia('(pointer: coarse)').matches) $('coinFind').focus();   // a docked list leaves the keys to the chart
   }
-  $('coinBtn').addEventListener('click', () => setCoinPop($('coinPop').hidden));
-  $('coinClose').addEventListener('click', () => setCoinPop(false));
+  $('coinBtn').addEventListener('click', () => setCoinPop($('coinPop').hidden, true));
+  $('coinClose').addEventListener('click', () => setCoinPop(false, true));
+  // ↑/↓ step through the docked list and open each coin (also from its search box)
+  document.addEventListener('keydown', e => {
+    if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || e.ctrlKey || e.metaKey || e.altKey || !coinDocked()) return;
+    const t = e.target;
+    if (t && t !== $('coinFind') && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
+    const rows = [...$('coinList').querySelectorAll('.coin-row')];
+    if (!rows.length) return;
+    e.preventDefault();
+    const d = e.key === 'ArrowDown' ? 1 : -1;
+    let i = rows.findIndex(r => r.dataset.sym === state.symbol);
+    i = i < 0 ? (d > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, i + d));
+    if (rows[i].dataset.sym !== state.symbol) setSymbol(rows[i].dataset.sym);
+    markCoinRows();
+    rows[i].scrollIntoView({ block: 'nearest' });
+  });
+  // the docked list keeps its prices fresh
+  setInterval(() => {
+    if (!coinDocked() || document.hidden) return;
+    const list = $('coinList'), top = list.scrollTop;
+    Promise.all([loadTickers(), loadDominance()]).then(() => { if (coinDocked()) { renderCoins(); list.scrollTop = top; } });
+  }, 30000);
+  matchMedia('(min-width: 760px)').addEventListener('change', () => { if (!$('coinPop').hidden) setCoinPop(true); });
   $('coinFind').addEventListener('input', renderCoins);
   $('coinFind').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('coinList').querySelector('.coin-row'); if (b) b.click(); } });
   $('coinSort').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { coinSort = b.dataset.s; renderCoins(); } });
@@ -5762,7 +5807,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       renderCoins();
       return;
     }
-    setSymbol(row.dataset.sym); setCoinPop(false);
+    setSymbol(row.dataset.sym);
+    if (coinDocked()) markCoinRows(); else setCoinPop(false);
   });
   $('coinList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('coin-row')) e.target.click(); });
   $('coinSave').addEventListener('click', () => { const v = parseCoins($('coinText').value); if (v.length) { coins = v; store.set('smc.coins', coins); renderCoins(); } });
@@ -5985,7 +6031,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function setThemePop(open) {
     $('themePop').hidden = !open;
     $('themeBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; setSyncPop(false); setLayoutPop(false); setCoinPop(false); applyUi(); }
+    if (open) { $('settings').hidden = true; setSyncPop(false); setLayoutPop(false); floatCoinClose(); applyUi(); }
     else if (bgPick) { bgPick = null; renderBg(); }
   }
   $('themeBtn').addEventListener('click', () => setThemePop($('themePop').hidden));
@@ -6804,7 +6850,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function setSyncPop(open) {
     $('syncPop').hidden = !open;
     $('syncBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; setThemePop(false); setLayoutPop(false); setCoinPop(false); applyUi(); renderSyncPop(); }
+    if (open) { $('settings').hidden = true; setThemePop(false); setLayoutPop(false); floatCoinClose(); applyUi(); renderSyncPop(); }
   }
 
   async function gh(path, opts = {}) {
@@ -6993,7 +7039,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function setLayoutPop(open) {
     $('layoutPop').hidden = !open;
     $('layoutBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; setThemePop(false); setSyncPop(false); setCoinPop(false); applyUi(); renderLayoutPop(); }
+    if (open) { $('settings').hidden = true; setThemePop(false); setSyncPop(false); floatCoinClose(); applyUi(); renderLayoutPop(); }
   }
   function renderLayoutPop() {
     const L = store.get('smc.layout', null);
@@ -7052,6 +7098,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   markSymbol();
   setTf(state.tf);
   setTool('cursor');
+  if (store.get('smc.coinDock', false) && dockable()) setCoinPop(true);
   requestAnimationFrame(render);
   syncTime();
   load();

@@ -34,7 +34,9 @@ often in the «Серый» look, and also on a Windows laptop.
 - Coin list (☰ «Монеты» next to the symbol): `BOT_COINS` = the trading bots' list in Binance names, editable and synced
   (`smc.coins`); prices and 24h change from one `/ticker/24hr` call.
   Grouped by sector (`SECTORS`, else Binance's `underlyingSubType`), sectors fold (`smc.coinFold`), ★ favourites (`smc.fav`),
-  logos from Binance's CDN (`coinIcon`, letter fallback). Second tab: Binance TradFi perpetuals (metals, oil, stocks, index funds) found in `/exchangeInfo`, names in `TRADFI_NAMES`.
+  logos from Binance's CDN (`coinIcon`, letter fallback). On screens ≥760px the list docks right of the chart (`.dock`, moved into
+  `.stage`, remembered in `smc.coinDock`): stays open on pick, ↑/↓ step through the rows (`markCoinRows`), prices refresh every 30 s;
+  narrow screens keep the floating popup that closes on pick. Second tab: Binance TradFi perpetuals (metals, oil, stocks, index funds) found in `/exchangeInfo`, names in `TRADFI_NAMES`.
 - Price tags on the scale (levels, orders, selected position) are collected in `axisTags` and stacked by `drawAxisTags`
   so they never cover the current price + countdown (`drawCountdown`) or each other; the crosshair price (`drawCrossLabel`) goes over all.
 - A tap selects a drawing (handles, drag); a double tap opens its settings: `state.calcFor` (position calculator) or
