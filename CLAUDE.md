@@ -48,8 +48,11 @@ often in the «Серый» look, and also on a Windows laptop.
   `smc.draw.SYM` (1), `@intra` (2, the former intraday tab), `@g3`, `@g4`…; tapping the open tab opens `#sheetPop` (rename,
   delete with two presses; later tabs shift down on every coin). Single chart remembers the tab in `smc.sheet`, panes in the URL
   (`&d=N`). Layout preset `tf2` = 4H on tab 1 + 15m on tab 2.
-- Coin list: Binance BTC dominance index `BTCDOM` on top («Индексы рынка»); current BTC/USDT/ETH dominance line from
-  CoinGecko `/global` (`loadDominance`). No free source of USDT.D history, so no USDT.D chart.
+- Dominance charts `BTC.D` / `USDT.D` (like TradingView CRYPTOCAP; `DOM_SYMS`, `isDom`): history = coin cap / sum of 20 big caps
+  from CoinCodex `get_coin_history` (≤600 points a request, `DOM_SPAN` per TF, no 1m; credit CoinCodex), scaled so the last value
+  equals `domNow()` = share among CoinGecko's top 60 `/coins/markets` minus tokenized funds/wrapped (`DOM_SKIP`, matches TV now);
+  live: `startDomPoll` every minute. No volume, no trainer trades, no footprint/fractal. USDT.D tracks TV closely; BTC.D can be
+  1–3 points off TV in some past periods. `BTCDOM` (Binance index) stays in «Индексы рынка» too.
 - Circle tool (`circle`, key O): centre `p1`, rim through `p2`, round on screen; fill/border like a zone.
 - Placed points of a drawing in progress (path points, first corners) stay visible after a finger lifts (`drawPreview`).
 - «Разбор участка» copies a text summary of a chart range for Vlad to paste to Claude for analysis.
