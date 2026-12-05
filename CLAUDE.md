@@ -9,6 +9,8 @@ often in the «Серый» look, and also on a Windows laptop.
 
 - `index.html` — the whole app: CSS, markup and one big script (an IIFE). ~6k lines.
 - `manifest.webmanifest`, `sw.js` (network-first cache), `icon-192.png`, `icon-512.png` — the installable app.
+  The manifest's `theme_color` paints Android's bottom navigation bar in the installed app (Chrome reads only the manifest there,
+  so it can't follow the look; now the dark `#0c1016`). The status bar follows `<meta name=theme-color>` live (`applyTheme`).
 - `tests/` — Playwright smoke tests on mocked data, see `tests/README.md`.
 
 ## How it is built
