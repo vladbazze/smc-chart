@@ -1,4 +1,4 @@
-# SMC Chart alert server. Deployed by .github/workflows/alerts.yml (Cloudflare token in the repo secret CLOUDFLARE_API_TOKEN).
+# SMC Chart alert server (Cloudflare). Deployed by .github/workflows/alerts.yml (Cloudflare token in the repo secret CLOUDFLARE_API_TOKEN).
 name = "smc-alerts"
 main = "worker.js"
 compatibility_date = "2025-06-01"
