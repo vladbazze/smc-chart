@@ -19,15 +19,16 @@ const KEEP_FIRED_IDS = 800;     // ids of fired legs, so an app that has not hea
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
-    const hub = env.HUB.get(env.HUB.idFromName('main'));
-    return hub.fetch(req);
+    return hubOf(env).fetch(req);
   },
   // the minute cron only makes sure the price loop is running (an alarm can be lost on a deploy)
   async scheduled(ev, env, ctx) {
-    const hub = env.HUB.get(env.HUB.idFromName('main'));
-    ctx.waitUntil(hub.fetch('https://hub/tick', { method: 'POST' }));
+    ctx.waitUntil(hubOf(env).fetch('https://hub/tick', { method: 'POST' }));
   },
 };
+
+// One hub, placed in western Europe: from US data centres Binance answers 403 (country block).
+const hubOf = env => env.HUB.get(env.HUB.idFromName('eu'), { locationHint: 'weur' });
 
 // ---------- small helpers ----------
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -72,6 +73,7 @@ export class Hub {
           kucoin: await tt('https://api-futures.kucoin.com/api/v1/kline/query?symbol=XBTUSDTM&granularity=1'),
           hl: await tp('https://api.hyperliquid.xyz/info', { type: 'candleSnapshot', req: { coin: 'BTC', interval: '1m', startTime: Date.now() - 180000, endTime: Date.now() } }),
           colo: (await (await fetch('https://www.cloudflare.com/cdn-cgi/trace')).text()).match(/colo=\w+/)?.[0],
+          btc: (await this.candles('BTCUSDT') || []).slice(-1), pepe: (await this.candles('1000PEPEUSDT') || []).slice(-1),
           claimed: !!(await this.s.get('key')),
         });
       }
@@ -160,20 +162,28 @@ export class Hub {
     if (alerts.length) await this.s.setAlarm(Date.now() + TICK_MS);
   }
 
+  // 1-minute candles {t ms, h, l, c} of a Binance USDT-M symbol. Binance first; if it refuses this data centre, the same
+  // perpetual on Gate, then MEXC (prices within a few hundredths of a percent). 1000PEPE-style names are scaled back.
   async candles(sym) {
-    // futures first; Binance answers 451 to some cloud locations, then the spot price (very close) is used instead
-    const urls = [
-      `https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=1m&limit=20`,
-      `https://data-api.binance.vision/api/v3/klines?symbol=${sym}&interval=1m&limit=20`,
-    ];
-    for (const u of urls) {
-      try {
-        const r = await fetch(u, { headers: { 'user-agent': 'smc-alerts' } });
-        if (!r.ok) continue;
-        const rows = await r.json();
-        if (Array.isArray(rows) && rows.length) return rows.map(k => ({ t: k[0], h: +k[2], l: +k[3], c: +k[4] }));
-      } catch {}
-    }
+    try {
+      const r = await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=1m&limit=20`);
+      if (r.ok) { const rows = await r.json(); if (Array.isArray(rows) && rows.length) return rows.map(k => ({ t: k[0], h: +k[2], l: +k[3], c: +k[4] })); }
+    } catch {}
+    const m = /^(1000000|1000|1M)?([A-Z0-9]+?)USDT$/.exec(sym);
+    if (!m) return null;
+    const mult = m[1] === '1000' ? 1000 : m[1] ? 1e6 : 1, base = m[2], c = `${base}_USDT`;
+    const sc = k => ({ t: k.t, h: k.h * mult, l: k.l * mult, c: k.c * mult });
+    try {
+      const r = await fetch(`https://api.gateio.ws/api/v4/futures/usdt/candlesticks?contract=${c}&interval=1m&limit=20`);
+      if (r.ok) { const rows = await r.json(); if (Array.isArray(rows) && rows.length) return rows.map(k => sc({ t: k.t * 1000, h: +k.h, l: +k.l, c: +k.c })); }
+    } catch {}
+    try {
+      const r = await fetch(`https://contract.mexc.com/api/v1/contract/kline/${c}?interval=Min1&start=${Math.floor(Date.now() / 1000) - 1200}`);
+      if (r.ok) {
+        const d = (await r.json()).data;
+        if (d && d.time && d.time.length) return d.time.map((t, i) => sc({ t: t * 1000, h: +d.high[i], l: +d.low[i], c: +d.close[i] }));
+      }
+    } catch {}
     return null;
   }
 
