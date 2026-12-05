@@ -1,0 +1,12 @@
+import os, sys
+HERE='/home/claude/smc-chart/tests'; os.chdir(HERE); sys.path.insert(0, HERE)
+src=open('test82.py').read().split("    for name,(w,h,mob)")[0].replace("with sync_playwright() as pw:","pw=sync_playwright().start()\nif True:")
+exec(src)
+ctx=b.new_context(viewport={'width':1360,'height':860}); ctx.route('**/*',route); pg=ctx.new_page(); pg.on('pageerror',lambda e:print('PAGEERR',e))
+pg.goto('file://'+HERE+'/hook.html'); pg.evaluate("localStorage.clear(); localStorage.setItem('smc.tf', JSON.stringify('1h'))"); pg.reload(); pg.wait_for_timeout(1500)
+print('magnet default', pg.is_checked('#magnet')); pg.check('#magnet'); pg.reload(); pg.wait_for_timeout(1200); print('magnet remembered', pg.is_checked('#magnet'))
+pg.click('#alertBtn'); pg.wait_for_timeout(200)
+print('sounds', pg.evaluate("[...document.querySelectorAll('#alertSound option')].map(o=>o.textContent)"), pg.input_value('#alertSound'))
+pg.select_option('#alertSound','alarm'); pg.click('#alertSoundTry'); pg.wait_for_timeout(300); print('saved', pg.evaluate("localStorage.getItem('smc.alertSound')"))
+pg.screenshot(path='alert_sound.png')
+b.close(); pw.stop()

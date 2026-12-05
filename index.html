@@ -370,6 +370,8 @@ select.num { width: auto; }
 .sb-price input { width: 92px; font: 600 13px var(--font-num); color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
 #alertBtn .badge:not(:empty) { margin-left: 4px; font: 700 10px var(--font-num); background: #f0b54a; color: #111; border-radius: 8px; padding: 1px 5px; }
 .settings.alert-pop { right: 8px; left: auto; width: min(420px, calc(100% - 16px)); display: flex; flex-direction: column; gap: 10px; max-height: calc(100% - 16px); overflow: hidden; }
+.alert-sound { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.alert-sound select { font: 13px var(--font-ui); color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
 .alert-push { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .alert-push .lay-note { flex-basis: 100%; margin: 0; }
 .alert-list { overflow-y: auto; min-height: 0; border: 1px solid var(--line); border-radius: 8px; }
@@ -630,7 +632,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     <button data-tool="ruler" title="Линейка (M)" aria-label="Линейка"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="8" width="19" height="8" rx="1.2"/><path d="M6.5 8v3M10 8v4.5M13.5 8v3M17 8v4.5"/></svg></button>
     <button data-tool="ai" title="Отметить участок для разбора Claude (A)" aria-label="Разбор Claude"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/><path d="M18.5 16.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></svg></button>
   </div>
-  <label class="check"><input type="checkbox" id="magnet" checked> Магнит</label>
+  <label class="check" title="Магнит: точки рисунков липнут к хаям, лоям, открытиям и закрытиям свечей. Ctrl (на телефоне не нужен) — магнит разово"><input type="checkbox" id="magnet"> Магнит</label>
   <div class="group">
     <button class="btn" id="del" disabled>Удалить</button>
     <button class="btn" id="clear">Очистить всё</button>
@@ -730,6 +732,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <button class="btn sm" id="alertTest" hidden>Проверить</button>
         <p class="lay-note" id="alertPushNote">Пока приложение открыто, алёрт звенит сразу. Чтобы он приходил и при закрытом приложении, включите уведомления на каждом устройстве — телефоне и ноутбуке.</p>
       </div>
+      <div class="alert-sound">
+        <span>Звук</span>
+        <select id="alertSound" aria-label="Звук алёрта"></select>
+        <button class="btn sm" id="alertSoundTry" title="Послушать">▶</button>
+      </div>
+      <p class="lay-note" style="margin:0">Это звук в открытом приложении. Звук push-уведомления при закрытом — в настройках телефона: Настройки → Уведомления → Chrome (или SMC Chart).</p>
       <div class="alert-list" id="alertList"></div>
       <p class="lay-note">Поставить: выберите уровень, линию, зону или позицию → двойное нажатие → «🔔 Алёрт». Или инструмент 🔔 (Alt+A) и нажатие на нужную цену. Срабатывает один раз, когда цена дойдёт до уровня.</p>
     </div>
@@ -6108,16 +6116,28 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // sound: a context made on the first touch (browsers allow sound only after one)
   let actx = null;
   document.addEventListener('pointerdown', () => { try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch {} }, true);
-  function alertBeep() {
-    if (!actx) return;
-    const t0 = actx.currentTime;
-    for (const [dt, f] of [[0, 880], [0.18, 1175], [0.36, 1568]]) {
-      const o = actx.createOscillator(), g = actx.createGain();
-      o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(actx.destination);
-      g.gain.setValueAtTime(0.0001, t0 + dt); g.gain.exponentialRampToValueAtTime(0.3, t0 + dt + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.17);
-      o.start(t0 + dt); o.stop(t0 + dt + 0.2);
-    }
+  // alert sounds, made on the fly: [delay s, frequency Hz, length s, wave] per note
+  const ALERT_SOUNDS = {
+    chime: { name: 'Колокольчик', notes: [[0, 880, 0.17], [0.18, 1175, 0.17], [0.36, 1568, 0.3]] },
+    beep: { name: 'Сигнал', notes: [[0, 1000, 0.12, 'square'], [0.2, 1000, 0.12, 'square'], [0.4, 1000, 0.12, 'square']] },
+    bell: { name: 'Звонок', notes: [[0, 1318, 0.9], [0, 1975, 0.5], [0.45, 1318, 0.9], [0.45, 1975, 0.5]] },
+    cash: { name: 'Касса', notes: [[0, 1568, 0.08], [0.09, 2093, 0.35]] },
+    alarm: { name: 'Тревога', notes: [0, 0.25, 0.5, 0.75, 1.0, 1.25].map((t, i) => [t, i % 2 ? 660 : 990, 0.22, 'sawtooth']) },
+    soft: { name: 'Тихий', notes: [[0, 660, 0.35], [0.3, 880, 0.45]], vol: 0.12 },
+    none: { name: 'Без звука', notes: [] },
+  };
+  function alertBeep(kind) {
+    const snd = ALERT_SOUNDS[kind || store.get('smc.alertSound', 'chime')] || ALERT_SOUNDS.chime;
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    if (!actx || !snd.notes.length) return;
+    const t0 = actx.currentTime, vol = snd.vol || 0.3;
+    for (const [dt, f, len, wave] of snd.notes) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = wave || 'sine'; o.frequency.value = f; o.connect(g); g.connect(actx.destination);
+      const v = wave === 'square' || wave === 'sawtooth' ? vol * 0.4 : vol;
+      g.gain.setValueAtTime(0.0001, t0 + dt); g.gain.exponentialRampToValueAtTime(v, t0 + dt + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + len);
+      o.start(t0 + dt); o.stop(t0 + dt + len + 0.03);
+    }
   }
   async function alertNotify(title, body, tag, sym) {
     try {
@@ -6304,6 +6324,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('alertBtn').addEventListener('click', () => setAlertPop($('alertPop').hidden));
   $('alertClose').addEventListener('click', () => setAlertPop(false));
   $('alertPushOn').addEventListener('click', alertEnablePush);
+  for (const [k, v] of Object.entries(ALERT_SOUNDS)) { const o = document.createElement('option'); o.value = k; o.textContent = v.name; $('alertSound').append(o); }
+  $('alertSound').value = store.get('smc.alertSound', 'chime');
+  $('alertSound').addEventListener('change', e => { store.set('smc.alertSound', e.target.value); alertBeep(e.target.value); });
+  $('alertSoundTry').addEventListener('click', () => alertBeep($('alertSound').value));
   $('alertTest').addEventListener('click', async () => {
     $('alertPushNote').textContent = 'Отправляю проверочное уведомление…';
     try { const r = await alertApi('POST', '/test'); $('alertPushNote').textContent = r.sent ? `Отправлено на ${r.sent} устр. Должно прийти через пару секунд.` : 'Сервер не нашёл подписанных устройств: нажмите «Переподключить».'; }
@@ -6338,6 +6362,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       }
     }
   }
+
+  // the magnet is off unless turned on, and stays as it was left (this device)
+  $('magnet').checked = store.get('smc.magnet', false);
+  $('magnet').addEventListener('change', e => store.set('smc.magnet', e.target.checked));
 
   // ---------- number fields: own up/down arrows ----------
   for (const inp of document.querySelectorAll('input[type="number"]')) {

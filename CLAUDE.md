@@ -76,6 +76,8 @@ often in the «Серый» look, and also on a Windows laptop.
   → `/alerts`), the hub (`idFromName('eu')`, locationHint weur) checks 1m candles every 15 s — Binance answers 403 to Cloudflare,
   so prices come from the same perpetual on Gate, then MEXC (`candles`, 1000PEPE-style names scaled); `/diag` shows sources — (whole minutes after arming), sends an empty Web Push (VAPID keys made
   and kept in the hub), `sw.js` fetches `/recent` and shows it. `alertPull` marks legs the server fired. Dominance alerts: app only.
+  In-app sound: `ALERT_SOUNDS` (WebAudio notes), choice in `#alertSound` (`smc.alertSound`, this device). Push sound = phone settings.
+- «Магнит» checkbox is off by default and remembered per device (`smc.magnet`); Ctrl still snaps once.
 
 ## Conventions
 
