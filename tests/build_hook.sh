@@ -5,4 +5,5 @@ cd "$(dirname "$0")"
 sed -e 's/^  const state = {/  const state = window.__s = {/' \
     -e 's/^  const series = chart.addCandlestickSeries({ borderVisible: false });/  window.__c = chart; const series = window.__ser = chart.addCandlestickSeries({ borderVisible: false });/' \
     -e 's/^  function updateSelUI() {/  window.__ui = () => updateSelUI(); function updateSelUI() {/' \
+    -e 's/^  const fp = {/  const fp = window.__fp = {/' \
     ../index.html > hook.html

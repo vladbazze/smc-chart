@@ -2635,8 +2635,19 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     return true;
   }
   // each aggTrades call weighs 20 of Binance's 2400 a minute per IP, and the bots on the same network spend that budget
-  // too: one call per 2.5 s is ~480 a minute, leaving plenty for everything else (it was ~1700 with 0.7 s)
+  // too. One call per 2.5 s for the whole device (all charts of «Графики» and all tabs take turns through smc.fpNext)
+  // is ~480 a minute. Before, each chart asked every 0.7 s on its own: 4 charts ≈ 6800 a minute, and Binance banned the IP.
   const FP_GAP = 2500;
+  async function fpTurn(run) {
+    for (;;) {
+      if (run !== fp.run) return false;
+      let next = 0;
+      try { next = +(localStorage.getItem('smc.fpNext') || 0); } catch {}
+      const now = Date.now();
+      if (now >= next && !restHeld()) { try { localStorage.setItem('smc.fpNext', String(now + FP_GAP)); } catch {} return true; }
+      await sleep(Math.max(next - now, restHeld() ? restHold - now : 0) + 50 + Math.random() * 300);
+    }
+  }
   async function fetchRange(run, start, end) {
     let fromId = null, reqs = 0, got = 0;
     while (run === fp.run) {
@@ -2644,6 +2655,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         ? `${REST}/aggTrades?symbol=${fp.sym}&startTime=${start}&endTime=${Math.min(end - 1, start + 3599999)}&limit=1000`
         : `${REST}/aggTrades?symbol=${fp.sym}&fromId=${fromId}&limit=1000`;
       let rows;
+      if (!await fpTurn(run)) return null;
       try { rows = await getJson(url); } catch { return null; }
       reqs++; got += rows.length;
       let past = false;
@@ -2657,7 +2669,6 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       }
       if (past || rows.length < 1000) return { reqs, got };
       fromId = rows[rows.length - 1].a + 1;
-      await sleep(FP_GAP);
     }
     return null;
   }
@@ -2699,7 +2710,6 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       }
       if (res.reqs === 1 && res.got < 600) chunk = Math.min(30, chunk * 2);
       else if (res.reqs > 2) chunk = Math.max(1, Math.floor(chunk / 2));
-      await sleep(FP_GAP);
     }
   }
   async function fpStart() {

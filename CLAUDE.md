@@ -26,7 +26,8 @@ often in the «Серый» look, and also on a Windows laptop.
 - Bottom panels (volume, delta, RSI, VZ oscillator) share the pane; heights in `bandH` (`smc.bandh`).
 - Binance REST goes through `getJson`: after a 429/418 (IP ban, shared with Vlad's trading bots on the same network) every
   chart stops REST calls until Binance's time (`restHold`, shared in `smc.restHold`), shows «Пауза Binance» and reloads itself.
-  Footprint history (`aggTrades`, weight 20) is paced by `FP_GAP` = 2.5 s; budget is 2400 weight/min per IP.
+  Footprint history (`aggTrades`, weight 20) is paced by `fpTurn`: one call per `FP_GAP` = 2.5 s for the whole device (all panes
+  and tabs share `smc.fpNext`); budget is 2400 weight/min per IP. Four panes each asking every 0.7 s got the IP banned.
 - Settings live in localStorage under `smc.*` (`store.get/set`). Account sync = a private GitHub gist (`SYNC_KEYS`,
   `syncHook`, `syncNow`); drawings `smc.draw.<SYMBOL>` are merged by id.
 - Looks: `data-theme` std / grey / graphite (CSS variables); background and grid in `bgCfg` (`smc.bg`).
