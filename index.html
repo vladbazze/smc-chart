@@ -6212,7 +6212,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       await alertPush(true);
       out.textContent = 'Уведомления включены на этом устройстве.';
     } catch (e) {
-      out.textContent = typeof e === 'string' ? e : 'Не удалось подключить уведомления: ' + (e && e.message || e) + '. Сервер алёртов может быть ещё не запущен.';
+      out.textContent = e === 'forbidden'
+        ? 'Сервер уже подключён с другого устройства. Откройте «☁ Аккаунт» и синхронизируйте — ключ алёртов придёт оттуда, затем нажмите ещё раз.'
+        : typeof e === 'string' ? e : 'Не удалось подключить уведомления: ' + (e && e.message || e) + '. Сервер алёртов может быть ещё не запущен.';
     }
     renderAlertPop();
   }
