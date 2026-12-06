@@ -1398,7 +1398,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function precisionFor(p) { return p >= 10000 ? 1 : p >= 100 ? 2 : p >= 1 ? 4 : p >= 0.01 ? 5 : 7; }
   // price decimals on the chart; dominance charts keep TradingView's 2 (BTC.D) or 3 (USDT.D)
   const chartPrec = p => DOM_PREC[state.symbol] || precisionFor(p);
-  const DOM_PREC = { 'BTC.D': 2, 'USDT.D': 3, DXY: 3 };
+  const DOM_PREC = { 'BTC.D': 2, 'USDT.D': 3, DXY: 3, TOTAL: 1, TOTAL2: 1, TOTAL3: 1 };
   const fmt = (p, prec) => p.toLocaleString('ru-RU', { minimumFractionDigits: prec, maximumFractionDigits: prec });
   const pct = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%';
 
@@ -1473,7 +1473,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // Charts that are not Binance contracts (no trades, no footprint, no trainer): the two dominance lines, and quotes from
   // outside crypto (ext) that the alert server fetches from Yahoo Finance for the page (/mkt; Yahoo allows no page to ask it)
   const DOM_SYMS = {
-    'USDT.D': { coin: 'USDT', cg: 'usdt', name: 'Доминация USDT', prec: 3 }, 'BTC.D': { coin: 'BTC', cg: 'btc', name: 'Доминация BTC', prec: 2 },
+    'USDT.D': { coin: 'USDT', cg: 'usdt', name: 'Доминация USDT', prec: 3, pct: true },
+    'BTC.D': { coin: 'BTC', cg: 'btc', name: 'Доминация BTC', prec: 2, pct: true, cmc: d => d.btc },
+    // market caps like TradingView's TOTAL / TOTAL2 (without BTC) / TOTAL3 (without BTC and ETH), in billions of dollars
+    TOTAL: { cap: 1, cg: 'total', name: 'Капитализация рынка', prec: 1, cmc: d => d.tot / 1e9 },
+    TOTAL2: { cap: 2, cg: 'total2', name: 'Капитализация без BTC', prec: 1, cmc: d => d.tot * (1 - d.btc / 100) / 1e9 },
+    TOTAL3: { cap: 3, cg: 'total3', name: 'Без BTC и ETH', prec: 1, cmc: d => d.tot * (1 - (d.btc + d.eth) / 100) / 1e9 },
     DXY: { ext: 'DXY', name: 'Индекс доллара', prec: 3 },
   };   // decimals as on TradingView
   const isDom = s => Object.prototype.hasOwnProperty.call(DOM_SYMS, s);
@@ -1491,11 +1496,16 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     try {
       const m = (await getJson('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1'))
         .filter(c => c.market_cap > 0 && !DOM_SKIP.test(c.name || '')).slice(0, 60);
-      const tot = m.reduce((a, c) => a + c.market_cap, 0), share = sym => { const c = m.find(c => c.symbol === sym); return c ? c.market_cap / tot * 100 : null; };
-      v = { btc: share('btc'), usdt: share('usdt'), eth: share('eth') };
-      if (!v.btc || !v.usdt) throw 0;
+      const tot = m.reduce((a, c) => a + c.market_cap, 0), capOf = sym => { const c = m.find(c => c.symbol === sym); return c ? c.market_cap : null; };
+      const share = sym => capOf(sym) == null ? null : capOf(sym) / tot * 100;
+      v = { btc: share('btc'), usdt: share('usdt'), eth: share('eth'),
+        total: tot / 1e9, total2: (tot - capOf('btc')) / 1e9, total3: (tot - capOf('btc') - capOf('eth')) / 1e9 };
+      if (!v.btc || !v.usdt || !v.eth) throw 0;
     } catch {
-      v = (await getJson('https://api.coingecko.com/api/v3/global')).data.market_cap_percentage || {};
+      const g = (await getJson('https://api.coingecko.com/api/v3/global')).data;
+      v = { ...(g.market_cap_percentage || {}) };
+      const tot = g.total_market_cap && g.total_market_cap.usd;
+      if (tot && v.btc && v.eth) { v.total = tot / 1e9; v.total2 = tot * (1 - v.btc / 100) / 1e9; v.total3 = tot * (1 - (v.btc + v.eth) / 100) / 1e9; }
     }
     domLive = { at: Date.now(), v };
     return v;
@@ -1515,7 +1525,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       const a = cap[c] || (cap[c] = []);
       for (const r of rows) if (r[3] > 0) a.push([r[0], +r[3]]);
     }
-    const coin = DOM_SYMS[sym].coin, use = Object.keys(cap).filter(c => cap[c].length >= 10);
+    const def = DOM_SYMS[sym], coin = def.coin || 'BTC', use = Object.keys(cap).filter(c => cap[c].length >= 10);
     if (!use.includes(coin)) throw 'nodata';
     for (const c of use) cap[c].sort((a, b) => a[0] - b[0]);
     // a coin's cap at time t: straight line between its own samples (they are not on a common grid), flat outside them
@@ -1534,13 +1544,46 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       if (t === prevT) continue;
       prevT = t;
       let tot = 0, mine = 0;
-      for (const c of use) { const v = at(c, t); tot += v; if (c === coin) mine = v; }
+      let btc = 0, eth = 0;
+      for (const c of use) { const v = at(c, t); tot += v; if (c === coin) mine = v; if (c === 'BTC') btc = v; if (c === 'ETH') eth = v; }
+      // a cap: the basket's sum (shape), brought to the whole market's level by the scaling below
+      if (def.cap) { domPoint(bars, Math.floor(t / sec) * sec + TZ, (tot - (def.cap >= 2 ? btc : 0) - (def.cap >= 3 ? eth : 0)) / 1e9, sec); continue; }
       domPoint(bars, Math.floor(t / sec) * sec + TZ, mine / tot * 100, sec);
     }
     if (!bars.length) throw 'nodata';
     const k = now && now[DOM_SYMS[sym].cg] ? now[DOM_SYMS[sym].cg] / bars[bars.length - 1].close : 1;
     for (const b of bars) { b.open *= k; b.high *= k; b.low *= k; b.close *= k; }
     if (now && now[DOM_SYMS[sym].cg]) domPoint(bars, Math.floor(Date.now() / 1000 / sec) * sec + TZ, now[DOM_SYMS[sym].cg], sec);
+    return bars;
+  }
+  // Whole-market cap and BTC dominance from CoinMarketCap's chart data (through the alert server; history back to 2013).
+  // Per timeframe: [CMC point interval, days per request, requests]. Finer points than the candle give the candles wicks;
+  // CMC returns about 1000 points a request. 1D candles are close to close (one point a day), back to 2013.
+  const CMC_PLAN = { '5m': ['5m', 3, 2], '15m': ['5m', 3, 3], '1h': ['15m', 10, 3], '4h': ['1h', 40, 3], '1d': ['1d', 1000, 5] };
+  async function cmcBars(sym, tf) {
+    const plan = CMC_PLAN[tf];
+    if (!plan) throw 'tf';
+    const [iv, days, n] = plan, step = 600;
+    const end = Math.ceil(Date.now() / 1000 / step) * step;     // rounded, so the server's cache serves repeats
+    const parts = await Promise.all(Array.from({ length: n }, (_, i) => {
+      const b = end - i * days * 86400, a = b - days * 86400;
+      return getJson(`${ALERT_URL}/cmc?i=${iv}&a=${a}&b=${b}`).catch(() => null);
+    }));
+    const pts = new Map();
+    for (const j of parts) for (const q of (j && j.data && j.data.quotes) || []) {
+      const t = Math.floor(Date.parse(q.timestamp) / 1000), tot = q.quote && q.quote[0] && q.quote[0].totalMarketCap;
+      if (t && tot > 0 && q.btcDominance > 0) pts.set(t, { tot, btc: q.btcDominance, eth: q.ethDominance || 0 });
+    }
+    if (pts.size < 10) throw 'nodata';
+    const sec = TF_SEC[tf], bars = [], val = DOM_SYMS[sym].cmc;
+    for (const t of [...pts.keys()].sort((a, b) => a - b)) domPoint(bars, Math.floor(t / sec) * sec + TZ, val(pts.get(t)), sec);
+    // the latest value as the rest of the app counts it (TradingView-like top coins), so live updates join smoothly
+    const now = await domNow().catch(() => null), cur = now && now[DOM_SYMS[sym].cg];
+    if (cur) {
+      const k = cur / bars[bars.length - 1].close;
+      for (const b of bars) { b.open *= k; b.high *= k; b.low *= k; b.close *= k; }
+      domPoint(bars, Math.floor(Date.now() / 1000 / sec) * sec + TZ, cur, sec);
+    }
     return bars;
   }
   // Yahoo candles through the alert server: [interval, range] per timeframe (4H is built from 1H)
@@ -1630,7 +1673,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       // in replay the candles are fetched around the replay moment, and the ones after it are kept hidden
       const rpEnd = rp.on ? Math.min(Date.now(), (rp.clock - TZ) * 1000 + 900 * TF_SEC[state.tf] * 1000) : 0;
       const dom = isDom(sym);
-      const [kl, t24] = dom ? [await (DOM_SYMS[sym].ext ? extBars : domBars)(sym, state.tf), null] : await Promise.all([
+      const domLoad = (s, tf) => DOM_SYMS[s].ext ? extBars(s, tf) : DOM_SYMS[s].cmc ? cmcBars(s, tf).catch(e => { if (e === 'tf') throw e; return domBars(s, tf); }) : domBars(s, tf);
+      const [kl, t24] = dom ? [await domLoad(sym, state.tf), null] : await Promise.all([
         getJson(`${REST}/klines?symbol=${sym}&interval=${state.tf}&limit=${PAGE}` + (rpEnd ? `&endTime=${rpEnd}` : '')),
         rp.on ? null : getJson(`${REST}/ticker/24hr?symbol=${sym}`).catch(() => null),
       ]);
@@ -1804,7 +1848,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (quoteSym !== state.symbol) { quoteSym = state.symbol; quotePrev = null; pxEl.className = 'px'; }
     if (quotePrev != null && last.close !== quotePrev) pxEl.className = 'px ' + (last.close > quotePrev ? 'up' : 'down');
     quotePrev = last.close;
-    const pct = dom && !DOM_SYMS[state.symbol].ext ? '%' : '';
+    const pct = !dom ? '' : DOM_SYMS[state.symbol].pct ? '%' : DOM_SYMS[state.symbol].cap ? ' B' : '';
     pxEl.textContent = fmt(last.close, prec) + pct;
     $('perpTag').hidden = dom;
     document.title = dom ? `${fmt(last.close, prec)}${pct} · ${state.symbol}` : `${fmt(last.close, prec)} · ${state.symbol}.P`;
@@ -5713,7 +5757,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   let coinSort = 'sector', coinGroup = 'crypto', tickers = null, tickersAt = 0, tradfi = null, subTypes = new Map();
   // Sectors: our own split for the bots' coins; any other coin goes by the sector Binance gives it (underlyingSubType)
   const SECTORS = [
-    ['mkt', 'Индексы рынка', 'BTC.D USDT.D DXY BTCDOM'],
+    ['mkt', 'Индексы рынка', 'TOTAL TOTAL2 TOTAL3 BTC.D USDT.D DXY BTCDOM'],
     ['pow', 'Биткоин и PoW', 'BTC LTC BCH ETC KAS'],
     ['l1', 'Layer 1 — блокчейны', 'ETH SOL BNB ADA AVAX SUI DOT TRX TON NEAR APT ATOM HBAR ICP ALGO SEI TIA EGLD XTZ NEO FLOW MINA CFX ZIL CELO S BERA MOVE IOTA KAVA HYPE INJ VET'],
     ['pay', 'Платежи', 'XRP XLM'],
@@ -5787,7 +5831,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const binName = c => tickers && !tickers.get(c + 'USDT') && tickers.get('1000' + c + 'USDT') ? '1000' + c : c;
     // Binance's BTC dominance index (BTCDOMUSDT) heads the coins: a chart of dominance with all the tools
     // and the dominance charts worked out here (USDT.D, BTC.D)
-    const src = coinGroup === 'tradfi' ? (tradfi || []) : coinGroup === 'fav' ? favs : [...['BTC.D', 'USDT.D', 'DXY', 'BTCDOM'].filter(c => !coins.includes(c)), ...coins];
+    const src = coinGroup === 'tradfi' ? (tradfi || []) : coinGroup === 'fav' ? favs : [...['TOTAL', 'TOTAL2', 'TOTAL3', 'BTC.D', 'USDT.D', 'DXY', 'BTCDOM'].filter(c => !coins.includes(c)), ...coins];
     for (const b of $('coinGroup').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.g === coinGroup);
     $('coinEditBox').hidden = coinGroup !== 'crypto';
     $('coinFind').placeholder = coinGroup === 'tradfi' ? 'Найти: XAU, TSLA…' : 'Найти: SOL, PEPE…';
@@ -5863,7 +5907,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const p = document.createElement('span'); p.className = 'cp';
     const ch = document.createElement('span'); ch.className = 'cc';
     if (r.t && isDom(r.c)) {
-      p.textContent = r.t.p == null ? '—' : fmt(r.t.p, DOM_SYMS[r.c].prec) + (DOM_SYMS[r.c].ext ? '' : '%');
+      const D = DOM_SYMS[r.c];
+      p.textContent = r.t.p == null ? '—' : D.cap ? (r.t.p >= 1000 ? fmt(r.t.p / 1000, 3) + ' трлн' : fmt(r.t.p, 0) + ' млрд') : fmt(r.t.p, D.prec) + (D.pct ? '%' : '');
       if (r.t.c != null) { ch.textContent = (r.t.c >= 0 ? '+' : '') + r.t.c.toFixed(2).replace('.', ',') + '%'; ch.classList.add(r.t.c >= 0 ? 'up' : 'down'); }
     }
     else if (r.t) {

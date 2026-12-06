@@ -62,6 +62,9 @@ often in the «Серый» look, and also on a Windows laptop.
   equals `domNow()` = share among CoinGecko's top 60 `/coins/markets` minus tokenized funds/wrapped (`DOM_SKIP`, matches TV now);
   live: `startDomPoll` every minute. No volume, no trainer trades, no footprint/fractal. USDT.D tracks TV closely; BTC.D can be
   1–3 points off TV in some past periods. `BTCDOM` (Binance index) stays in «Индексы рынка» too.
+- `TOTAL` / `TOTAL2` / `TOTAL3` (market cap, ex BTC, ex BTC+ETH, in $ billions, header suffix « B») and `BTC.D` come from
+  CoinMarketCap chart data through the alert server's `/cmc` proxy (`cmcBars`, `CMC_PLAN`: finer points than the candle for
+  wicks; 1D back to 2013), scaled to `domNow()` at the end; CoinCodex `domBars` is the fallback. No 1m.
 - `DXY` (US dollar index) = an `ext` entry of `DOM_SYMS`: candles from Yahoo Finance through the alert server's `/mkt` proxy
   (whitelisted tickers, short cache), `EXT_TF` per timeframe (4H built from 1H), `startExtPoll` every 30 s, list price `extQuote`.
 - Circle tool (`circle`, key O): centre `p1`, rim through `p2`, round on screen; fill/border like a zone.
