@@ -60,6 +60,7 @@ export class Hub {
       if (path === '/' || path === '/health') return json({ ok: true, name: 'smc-alerts' });
       if (path === '/vapid') return json({ pub: (await this.vapid()).pub });
       if (path === '/mkt') return this.market(url);
+      if (path === '/cmc') return this.cmc(url);
       if (path === '/diag') {          // can this server reach Binance? (no data of the user here)
         const t = async u => { try { const r = await fetch(u); return r.status; } catch (e) { return String(e); } };
         const tp = async (u, b) => { try { const r = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); return r.status + ' ' + (await r.text()).slice(0, 80); } catch (e) { return String(e); } };
@@ -131,6 +132,27 @@ export class Hub {
       const body = await y.text();
       if (!y.ok) return json({ error: 'source ' + y.status, body: body.slice(0, 200) }, 502);
       r = new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${iv === '1d' || iv === '1wk' ? 300 : 20}` } });
+      await cache.put(key, r.clone());
+    }
+    return new Response(r.body, { headers: { 'content-type': 'application/json', ...CORS } });
+  }
+
+  // CoinMarketCap's own chart data (whole-market caps and dominance, history back to 2013); pages may not call it themselves
+  async cmc(url) {
+    const iv = url.searchParams.get('i'), a = +url.searchParams.get('a'), b = +url.searchParams.get('b');
+    if (!['5m', '15m', '1h', '4h', '1d', '1w'].includes(iv) || !(a > 1e9) || !(b > a)) return json({ error: 'bad request' }, 400);
+    const kind = url.searchParams.get('k') === 'coin' ? 'coin' : 'global';
+    const id = +url.searchParams.get('id') || 825;
+    const u = kind === 'coin'
+      ? `https://api.coinmarketcap.com/data-api/v3/cryptocurrency/historical?id=${id}&convertId=2781&timeStart=${a}&timeEnd=${b}&interval=${iv}`
+      : `https://api.coinmarketcap.com/data-api/v3/global-metrics/quotes/historical?format=chart&interval=${iv}&timeStart=${a}&timeEnd=${b}`;
+    const cache = caches.default, key = new Request(u);
+    let r = await cache.match(key);
+    if (!r) {
+      const y = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36', accept: 'application/json' } });
+      const body = await y.text();
+      if (!y.ok) return json({ error: 'source ' + y.status, body: body.slice(0, 200) }, 502);
+      r = new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${iv === '1d' || iv === '1w' ? 600 : 60}` } });
       await cache.put(key, r.clone());
     }
     return new Response(r.body, { headers: { 'content-type': 'application/json', ...CORS } });
