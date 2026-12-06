@@ -1569,6 +1569,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       const b = end - i * days * 86400, a = b - days * 86400;
       return getJson(`${ALERT_URL}/cmc?i=${iv}&a=${a}&b=${b}`).catch(() => null);
     }));
+    // CMC's latest 5-minute point: the level CMC and the app's own count are matched at (a day-old 1D point would not do)
+    const fresh = await getJson(`${ALERT_URL}/cmc?i=5m&a=${end - 7200}&b=${end}`).catch(() => null);
+    const fq = fresh && fresh.data && fresh.data.quotes, fl = fq && fq[fq.length - 1];
+    const latest = fl && fl.quote && fl.quote[0] && fl.quote[0].totalMarketCap > 0 ? { tot: fl.quote[0].totalMarketCap, btc: fl.btcDominance, eth: fl.ethDominance || 0 } : null;
     const pts = new Map();
     for (const j of parts) for (const q of (j && j.data && j.data.quotes) || []) {
       const t = Math.floor(Date.parse(q.timestamp) / 1000), tot = q.quote && q.quote[0] && q.quote[0].totalMarketCap;
@@ -1580,7 +1584,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     // the latest value as the rest of the app counts it (TradingView-like top coins), so live updates join smoothly
     const now = await domNow().catch(() => null), cur = now && now[DOM_SYMS[sym].cg];
     if (cur) {
-      const k = cur / bars[bars.length - 1].close;
+      const k = cur / (latest ? val(latest) : bars[bars.length - 1].close);
       for (const b of bars) { b.open *= k; b.high *= k; b.low *= k; b.close *= k; }
       domPoint(bars, Math.floor(Date.now() / 1000 / sec) * sec + TZ, cur, sec);
     }
