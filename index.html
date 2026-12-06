@@ -366,6 +366,16 @@ select.num { width: auto; }
 .settings.coin-pop { left: 8px; right: auto; width: min(400px, calc(100% - 16px)); display: flex; flex-direction: column; overflow: hidden;
   max-height: calc(100% - 16px - env(safe-area-inset-bottom, 0px)); }
 .settings.coin-pop > * { flex: none; }
+.sw-tcol { font: 800 14px var(--font-ui); width: 30px; height: 28px; border-radius: 6px; border: 1px solid var(--line); background: var(--raise); color: var(--fg); cursor: pointer; box-shadow: inset 0 -4px 0 var(--tc, var(--fg)); }
+.tcol-pal { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; flex-basis: 100%; }
+.tcol-pal[hidden] { display: none; }
+.tcol-pal .tc-auto { font-size: 12px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); background: none; color: var(--fg); cursor: pointer; }
+.tcol-pal .tc-auto[aria-pressed="true"] { border-color: var(--fg); }
+.tcol-pal input[type=color] { width: 28px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
+.px-menu { position: absolute; z-index: 30; display: grid; gap: 2px; padding: 5px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.px-menu[hidden] { display: none; }
+.px-menu button { text-align: left; border: 0; background: none; color: var(--fg); font: 13px var(--font-ui); padding: 7px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.px-menu button:hover { background: var(--raise); }
 .sb-price { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
 .sb-price input { width: 92px; font: 600 13px var(--font-num); color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
 #alertBtn .badge:not(:empty) { margin-left: 4px; font: 700 10px var(--font-num); background: #f0b54a; color: #111; border-radius: 8px; padding: 1px 5px; }
@@ -743,6 +753,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       <button class="btn primary" id="installYes">Установить</button>
       <button class="btn sm" id="installNo" aria-label="Не сейчас">✕</button>
     </div>
+    <div class="px-menu" id="pxMenu" hidden role="menu" aria-label="Действия на цене"></div>
     <div class="settings theme-pop alert-pop" id="alertPop" hidden role="dialog" aria-label="Алёрты">
       <div class="set-head"><span>Алёрты</span><button class="btn sm" id="alertClose" aria-label="Закрыть">✕</button></div>
       <div class="alert-push">
@@ -757,7 +768,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       </div>
       <p class="lay-note" style="margin:0">Это звук в открытом приложении. Звук push-уведомления при закрытом — в настройках телефона: Настройки → Уведомления → Chrome (или SMC Chart).</p>
       <div class="alert-list" id="alertList"></div>
-      <p class="lay-note">Поставить: выберите уровень, линию, зону или позицию → двойное нажатие → «🔔 Алёрт». Или инструмент 🔔 (Alt+A) и нажатие на нужную цену. Срабатывает один раз, когда цена дойдёт до уровня.</p>
+      <p class="lay-note">Поставить: «+» у шкалы цены (на телефоне — нажатие на шкалу цены) → «🔔 Алёрт». Или двойное нажатие на горизонтальный уровень / луч → «🔔 Алёрт», или инструмент 🔔 (Alt+A). Срабатывает один раз, когда цена дойдёт до уровня.</p>
     </div>
     <div class="settings sync-pop" id="syncPop" hidden role="dialog" aria-label="Аккаунт">
       <div class="set-head"><span>Аккаунт</span><button class="btn sm" id="syncClose" aria-label="Закрыть">✕</button></div>
@@ -894,6 +905,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       </div>
       <label class="sb-price" id="sbPrice" hidden title="Точная цена уровня: впишите и нажмите Enter">цена <input id="swPrice" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Цена уровня"></label>
       <input class="sb-text" id="swText" list="labelHints" maxlength="40" placeholder="Подпись: CHoCH, FVG 4H…" aria-label="Подпись" autocomplete="off">
+      <button class="sw-tcol" id="swTextCol" title="Цвет текста" aria-expanded="false">A</button>
+      <div class="tcol-pal" id="swTextPal" hidden role="group" aria-label="Цвет текста"></div>
       <datalist id="labelHints">
         <option value="CHoCH"><option value="BOS"><option value="MSS"><option value="Ликвидность">
         <option value="FVG 4H"><option value="FVG 1H"><option value="FVG 15m"><option value="OB 4H"><option value="OB 1H">
@@ -927,7 +940,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       <div class="calc-head">
         <span class="pill long" id="calcSide">Лонг</span>
         <button class="btn sm" id="calcFlip" title="Сделать из лонга шорт и наоборот">Развернуть</button>
-        <button class="btn sm push" id="calcAlert" aria-pressed="false" title="Алёрты на вход, стоп и тейк">🔔</button>
+        <button class="btn sm push" id="calcAlert" aria-pressed="false" title="Снять алёрты позиции" hidden>🔔</button>
         <button class="btn sm" id="calcDel">Удалить</button>
         <button class="btn sm" id="calcClose" aria-label="Скрыть калькулятор">✕</button>
       </div>
@@ -3876,7 +3889,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const d0 = downAt; downAt = null;
     if (!d0 || Math.hypot(e.clientX - d0.x, e.clientY - d0.y) > 6 || Date.now() - d0.t > 700) return;
     const r = chartBox(), x = e.clientX - r.left, y = e.clientY - r.top;
-    if (x > chart.timeScale().width() || y > r.height - chart.timeScale().height()) return;
+    const W = chart.timeScale().width();
+    if (y > r.height - chart.timeScale().height()) return;
+    // the «+» next to the price scale (mouse), or a tap on the price scale (finger): alert or level at that price
+    if (x > W && e.pointerType !== 'mouse') { openPxMenu(y); return; }
+    if (x > W) return;
+    if (e.pointerType === 'mouse' && state.tool === 'cursor' && x >= W - 22 && x <= W - 2) { openPxMenu(y); return; }
     onChartClick({ point: { x, y } });
   });
   chart.subscribeCrosshairMove(param => {
@@ -4072,6 +4090,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       if (volCfg.delta) drawCandleDeltas(priceH);
       drawUser(paneW);
       drawAlertBells(paneW);
+      drawPricePlus(paneW);
       drawSim(paneW);
       drawPreview();
       drawBoxSel();
@@ -4423,7 +4442,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       const x0 = align === 'center' ? -tw / 2 : align === 'right' ? -tw : 0;
       ctx.lineJoin = 'round'; ctx.lineWidth = V === 'mid' ? 5 : 3.5; ctx.strokeStyle = css('--bg'); ctx.globalAlpha = 0.9;
       ctx.strokeText(txt, x0, dy);
-      ctx.globalAlpha = 1; ctx.fillStyle = css('--label-text') || color || st.color;
+      ctx.globalAlpha = 1; ctx.fillStyle = d.textColor || css('--label-text') || color || st.color;
       ctx.fillText(txt, x0, dy);
     };
     const along = (ax, ay, bx, by, dy) => {
@@ -5169,6 +5188,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (state.baseHint && state.baseHint.startsWith('Тяните позицию')) setHint('');
     card.hidden = false;
     $('calcAlert').setAttribute('aria-pressed', !!(d.alert && !alertDone(d)));
+    $('calcAlert').hidden = !(d.alert && !alertDone(d));   // only to switch off an alert set before
     const prec = chartPrec(d.entry);
     const side = $('calcSide');
     side.textContent = d.type === 'long' ? 'Лонг' : 'Шорт';
@@ -5460,14 +5480,17 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const lvl = d.type === 'h' || d.type === 'hray';
     $('sbPrice').hidden = !lvl;
     if (lvl && document.activeElement !== $('swPrice')) $('swPrice').value = d.p1.p.toFixed(chartPrec(d.p1.p));
-    $('swAlert').hidden = !ALERT_TYPES.includes(d.type);
+    $('swAlert').hidden = !ALERT_UI.includes(d.type) && !(d.alert && !alertDone(d));   // an old alert on another shape can still be switched off
     $('swAlert').setAttribute('aria-pressed', !!(d.alert && !alertDone(d)));
     $('swAlert').textContent = d.alert && !alertDone(d) ? '🔔 Алёрт вкл.' : '🔔 Алёрт';
     const canText = ['h', 'hray', 'trend', 'ray', 'rect', 'channel', 'circle'].includes(d.type);
     $('swText').hidden = !canText;
     if (canText && document.activeElement !== $('swText')) $('swText').value = d.text || '';
-    // position buttons only once there is text to place
-    $('swLabV').hidden = $('swLabH').hidden = !(canText && d.text);
+    // position buttons and text colour only once there is text
+    $('swLabV').hidden = $('swLabH').hidden = $('swTextCol').hidden = !(canText && d.text);
+    if (!(canText && d.text)) $('swTextPal').hidden = true;
+    $('swTextCol').style.setProperty('--tc', d.textColor || css('--label-text') || st.color);
+    for (const b of $('swTextPal').children) b.setAttribute('aria-pressed', (b.dataset.color || '') === (d.textColor || ''));
     const [lv, lh] = labelPos(d);
     for (const b of $('swLabV').children) b.setAttribute('aria-pressed', b.dataset.v === lv);
     for (const b of $('swLabH').children) b.setAttribute('aria-pressed', b.dataset.h === lh);
@@ -5541,6 +5564,17 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('swLabV').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLabel({ labelV: b.dataset.v }); });
   $('swLabH').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLabel({ labelH: b.dataset.h }); });
   $('swText').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') e.target.blur(); });
+  // text colour of a drawing's caption: «Авто» = the line's colour (black in the grey looks)
+  {
+    const pal = $('swTextPal');
+    const auto = document.createElement('button'); auto.className = 'tc-auto'; auto.textContent = 'Авто'; auto.dataset.color = ''; pal.append(auto);
+    for (const c of ['#000000', '#ffffff', '#787b86', '#f23645', '#ff9800', '#f7c600', '#089981', '#00bcd4', '#2962ff', '#9c27b0', '#e91e63']) pal.append(swatch(c));
+    const own = document.createElement('input'); own.type = 'color'; own.title = 'Свой цвет'; own.setAttribute('aria-label', 'Свой цвет текста'); pal.append(own);
+    const setTc = c => { const d = selectedDrawing(); if (!d) return; if (c) d.textColor = c; else delete d.textColor; saveDrawings(true); renderStyleBar(); };
+    pal.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTc(b.dataset.color); });
+    own.addEventListener('input', e => setTc(e.target.value));
+    $('swTextCol').addEventListener('click', () => { pal.hidden = !pal.hidden; $('swTextCol').setAttribute('aria-expanded', !pal.hidden); });
+  }
   $('swPrice').addEventListener('change', e => {
     const d = selectedDrawing(), v = parseFloat(e.target.value.replace(/\s/g, '').replace(',', '.'));
     if (d && (d.type === 'h' || d.type === 'hray') && v > 0) { d.p1 = { ...d.p1, p: v }; saveDrawings(true); }
@@ -6205,7 +6239,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (e.key === 'Escape') { setSettings(false); setSyncPop(false); setThemePop(false); setTool('cursor'); state.ruler = null; state.selected = null; state.multi = null; updateSelUI(); renderHint(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
     const map = { KeyH: 'h', KeyT: 'trend', KeyC: 'channel', KeyF: 'fib', KeyR: 'rect', KeyP: 'vprof', KeyL: 'long', KeyS: 'short', KeyM: 'ruler', KeyA: 'ai', KeyB: 'brush', KeyJ: 'hray', KeyW: 'path', KeyO: 'circle' };
-    if (e.altKey && e.code === 'KeyA' && !ctrl) { e.preventDefault(); const d = selectedDrawing(); if (d && ALERT_TYPES.includes(d.type)) toggleAlert(d); else setTool('alert'); return; }
+    if (e.altKey && e.code === 'KeyA' && !ctrl) { e.preventDefault(); const d = selectedDrawing(); if (d && ALERT_UI.includes(d.type)) toggleAlert(d); else setTool('alert'); return; }
     if (map[e.code] && !ctrl && !e.altKey) setTool(map[e.code]);
   });
 
@@ -6217,6 +6251,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // (Cloudflare, see alerts-server/) checks every armed coin about every 15 s and sends a push when the app is closed.
   const ALERT_URL = 'https://smc-alerts.pigul-vlad.workers.dev';
   const ALERT_TYPES = ['h', 'hray', 'trend', 'ray', 'rect', 'long', 'short'];
+  // new alerts only on a level or a horizontal ray (or from the «+» by the price scale); the other shapes keep old ones
+  const ALERT_UI = ['h', 'hray'];
   const alertKey = () => store.get('smc.alertKey', '');
   const coinOf = s => isDom(s) ? s : s.replace(/USDT$/, '');
   function alertLegs(d) {
@@ -6245,6 +6281,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function toggleAlert(d) {
     if (!d || !ALERT_TYPES.includes(d.type)) return;
     if (d.alert && !alertDone(d)) { delete d.alert; toast('Алёрт снят', ''); }
+    else if (!ALERT_UI.includes(d.type)) return;
     else {
       const [p, t] = lastPx();
       armAlert(d, p, t);
@@ -6490,7 +6527,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     box.replaceChildren();
     if (!all.length) {
       const p = document.createElement('p'); p.className = 'lay-note';
-      p.textContent = 'Алёртов пока нет. Выберите уровень, линию, зону или позицию → двойное нажатие → «🔔 Алёрт». Или инструмент 🔔 и нажатие на нужную цену.';
+      p.textContent = 'Алёртов пока нет. Нажмите «+» у шкалы цены (на телефоне — на саму шкалу) → «🔔 Алёрт на …».';
       box.append(p);
     }
     for (const x of all) {
@@ -6548,6 +6585,45 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // a notification tapped while the app is open: show that coin
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.smc === 'go' && e.data.s && !PANE) setSymbol(e.data.s); });
 
+  // the «+» at the cursor's price by the price scale, as on TradingView (mouse only; on a phone: tap the price scale)
+  const canHover = matchMedia('(hover: hover) and (pointer: fine)');
+  function drawPricePlus(paneW) {
+    const h = state.hoverXY;
+    if (!h || !canHover.matches || state.tool !== 'cursor' || drag.on || h.x > paneW) return;
+    const x = paneW - 12, y = h.y, near = h.x >= paneW - 22;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2);
+    ctx.fillStyle = near ? css('--accent') : css('--panel'); ctx.fill();
+    ctx.strokeStyle = near ? css('--accent') : css('--muted'); ctx.lineWidth = 1; ctx.stroke();
+    ctx.strokeStyle = near ? '#fff' : css('--fg'); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 4); ctx.stroke();
+    ctx.restore();
+  }
+  function openPxMenu(y) {
+    const p = series.coordinateToPrice(y);
+    if (p == null || !(p > 0)) return;
+    const prec = chartPrec(p), v = +p.toFixed(prec), txt = fmt(v, prec);
+    const m = $('pxMenu');
+    m.replaceChildren();
+    const add = (label, fn) => { const b = document.createElement('button'); b.textContent = label; b.addEventListener('click', () => { m.hidden = true; fn(); }); m.append(b); };
+    const level = alert => {
+      const last = state.bars[state.bars.length - 1];
+      const d = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'h', p1: { t: last ? last.time : 0, p: v }, style: newStyle('h') };
+      if (alert) { const [lp, lt] = lastPx(); armAlert(d, lp, lt); }
+      state.drawings.push(d);
+      finishDrawing(d.id);
+      if (alert) { toast(`🔔 Алёрт: ${coinOf(state.symbol)} · уровень ${txt}`, 'up'); alertAskPushOnce(); renderAlertBtn(); }
+    };
+    add(`🔔 Алёрт на ${txt}`, () => level(true));
+    add(`— Горизонтальный уровень ${txt}`, () => level(false));
+    m.hidden = false;
+    const plot = document.querySelector('.plot').getBoundingClientRect(), cr = chartEl.getBoundingClientRect();
+    const W = chart.timeScale().width();
+    m.style.left = Math.max(4, cr.left - plot.left + W - m.offsetWidth - 26) + 'px';
+    m.style.top = Math.max(4, Math.min(plot.height - m.offsetHeight - 4, cr.top - plot.top + y - 12)) + 'px';
+    suppressClickUntil = Date.now() + 350;
+  }
+  window.addEventListener('pointerdown', e => { if (!$('pxMenu').hidden && !e.target.closest('#pxMenu')) $('pxMenu').hidden = true; }, true);
   // bells next to armed (amber) and fired (grey) alerts, at the right edge of the chart
   function drawAlertBells(paneW) {
     const last = state.bars[state.bars.length - 1];
@@ -6558,7 +6634,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         const g = d.alert.legs[L.k] || {};
         const [lo, hi] = legAt(L, last.time), y = yOf(L.line ? lo : d.type === 'rect' ? hi : lo);
         if (y == null) continue;
-        const x = paneW - 12, on = !g.fired && d.alert.on;
+        const x = paneW - (canHover.matches ? 32 : 12), on = !g.fired && d.alert.on;   // left of the «+» where there is one
         ctx.save();
         ctx.globalAlpha = on ? 1 : 0.5;
         ctx.fillStyle = on ? '#f0b54a' : css('--muted');

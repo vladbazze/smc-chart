@@ -32,23 +32,13 @@ print('fired', bool(pg.evaluate("__s.drawings.find(d=>d.alert).alert.legs.l.fire
 # zone armed inside: waits to leave, then fires on re-entry from above
 pg.evaluate(f"(()=>{{const d={{id:'z1',type:'rect',p1:{{t:{t}-36000,p:{c}*0.995}},p2:{{t:{t},p:{c}*1.003}}}}; __s.drawings.push(d); __s.selected='z1'; __s.editFor='z1'; __ui(); }})()")
 tick(c); pg.wait_for_timeout(100)
-print('stylebar alert visible', pg.is_visible('#swAlert')); pg.click('#swAlert'); pg.wait_for_timeout(200)
-z=pg.evaluate("__s.drawings.find(d=>d.id==='z1').alert.legs.z"); print('zone side when inside', z)
-tick(c*1.006); tick(c*1.0062); print('left above ->', pg.evaluate("__s.drawings.find(d=>d.id==='z1').alert.legs.z"))
-tick(c*1.002); pg.wait_for_timeout(200); print('re-entered fired', bool(pg.evaluate("__s.drawings.find(d=>d.id==='z1').alert.legs.z.fired")))
-# position legs
-pg.evaluate(f"(()=>{{const d={{id:'p1',type:'short',t1:{t}-7200,t2:{t}+36000,entry:{c}*1.01,stop:{c}*1.02,target:{c}*0.98}}; __s.drawings.push(d); __s.selected='p1'; __s.calcFor='p1'; __ui(); }})()")
-pg.wait_for_timeout(100); pg.click('#calcAlert'); pg.wait_for_timeout(200)
-print('position legs', pg.evaluate("Object.keys(__s.drawings.find(d=>d.id==='p1').alert.legs)"), pg.evaluate("Object.values(__s.drawings.find(d=>d.id==='p1').alert.legs).map(g=>g.side)"))
+print('zone: no alert button now', pg.is_hidden('#swAlert'))
 # list popup
 pg.click('#alertBtn'); pg.wait_for_timeout(300)
 print('list', pg.evaluate("[...document.querySelectorAll('#alertList .alert-row')].map(r=>r.innerText.replace(/\\n/g,' / '))"))
 pg.screenshot(path='alerts_desk.png')
-# moving a level re-arms with a new id
-a0=pg.evaluate("__s.drawings.find(d=>d.id==='p1').alert.at"); pg.wait_for_timeout(20)
-pg.evaluate("(()=>{const d=__s.drawings.find(d=>d.id==='p1'); d.stop=d.stop*1.001; })()"); pg.evaluate("document.getElementById('calcFlip')") 
 print('server calls (no key yet):', [x[1] for x in srv][:6])
 pg.evaluate("localStorage.setItem('smc.alertKey', JSON.stringify('k'.repeat(20)))"); pg.reload(); pg.wait_for_timeout(3500)
 paths=[x[1] for x in srv if x[0]=='POST']; al=[x for x in srv if x[1]=='/alerts' and x[0]=='POST']
-print('after key: posts', paths[:5], '| alerts sent', len(json.loads(al[-1][2])['alerts']) if al else None, json.loads(al[-1][2])['alerts'][0] if al else None)
+print('after key: posts', paths[:5], '| alerts sent', len(json.loads(al[-1][2])['alerts']) if al else None)
 b.close(); pw.stop()

@@ -51,7 +51,8 @@ often in the «Серый» look, and also on a Windows laptop.
   so they never cover the current price + countdown (`drawCountdown`) or each other; the crosshair price (`drawCrossLabel`) goes over all.
 - A tap selects a drawing (handles, drag); a double tap opens its settings: `state.calcFor` (position calculator) or
   `state.editFor` (style bar for any other drawing).
-  A level (h) or horizontal ray (hray) has a «цена» field there (`#swPrice`) to type its exact price.
+  A level (h) or horizontal ray (hray) has a «цена» field there (`#swPrice`) to type its exact price. A caption's colour:
+  «A» next to the caption (`#swTextCol`, `d.textColor`; «Авто» = line colour / black in the grey looks).
 - A selected zone (rect) or circle is dragged whole from anywhere inside (`findGrab` → 'body', 'move' cursor); a circle's centre handle
   moves the whole circle too. Another drawing's line inside the zone still wins, so it stays pickable.
 - Path tool (`path`, key W): polyline with an arrow; `pts`, handles `v0…vN`; finished by a click on the last point,
@@ -75,7 +76,9 @@ often in the «Серый» look, and also on a Windows laptop.
 - Placed points of a drawing in progress (path points, first corners) stay visible after a finger lifts (`drawPreview`).
 - «Разбор участка» copies a text summary of a chart range for Vlad to paste to Claude for analysis.
 
-- Alerts (🔔 tool `alert`, Alt+A, «🔔 Алёрт» in the style bar / calc card, list in `#alertPop`): `d.alert = {on, at, geo, legs}`
+- Alerts: new ones from the «+» by the price scale (mouse hover, `drawPricePlus`; on a phone a tap on the price scale) →
+  `#pxMenu` «🔔 Алёрт на X» / «— Горизонтальный уровень X», the 🔔 tool / Alt+A, or «🔔 Алёрт» in the style bar of a level or
+  horizontal ray only (`ALERT_UI`); older alerts on other shapes still work and can be switched off. List in `#alertPop`. `d.alert = {on, at, geo, legs}`
   on a drawing (h, hray, trend/ray as an extended line, rect zone, position entry/stop/take legs). A leg fires once when the
   price crosses it after arming (`side`); moving the drawing re-arms it (`alertOnSave`, new `at` = new id `drawingId|leg|at`).
   The open chart checks its coin on every tick (`alertTick` from `applyBar`, all tabs of that coin; `smc.af.<id>` stops
