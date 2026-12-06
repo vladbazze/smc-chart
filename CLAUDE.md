@@ -37,9 +37,13 @@ often in the «Серый» look, and also on a Windows laptop.
 - Several charts (⊞ «Графики»): the page becomes a host of iframes `index.html?pane=N&s=…&tf=…` (script before the
   chart library; `smc.layout`). `PANE`/`MAIN` in the main script: sync and trainer run only in pane 0; shared crosshair
   and linked coin go through `postMessage`.
-- Coin list (☰ «Монеты» next to the symbol): `BOT_COINS` = the trading bots' list in Binance names, editable and synced
-  (`smc.coins`); prices and 24h change from one `/ticker/24hr` call.
-  Grouped by sector (`SECTORS`, else Binance's `underlyingSubType`), sectors fold (`smc.coinFold`), ★ favourites (`smc.fav`),
+- Coin list (☰ «Монеты» next to the symbol): tab «Крипто» = market indices + every Binance USDT-M crypto perpetual
+  (`allCrypto` from `/exchangeInfo`, ~500; sorts Секторы / Объём (24h turnover) / Рост / Падение / Боты). «Боты» = `BOT_COINS`,
+  the trading bots' list, editable and synced (`smc.coins`); prices and 24h change from one `/ticker/24hr` call.
+  Colour flags like TradingView (`FLAGS`, `smc.flags` = [[coin, colour]…] in set order, names `smc.flagNames`, both synced; the
+  row's flag opens `#flagPop`): flagged coins head every list in a group per colour (✎ names it, e.g. «Шорты»); tab ⚑ shows
+  only flagged coins, filter chips per colour (`renderFlagFilter`). Old ★ favourites (`smc.fav`) became red flags.
+  Grouped by sector (`SECTORS`, else Binance's `underlyingSubType`), sectors fold (`smc.coinFold`),
   logos from Binance's CDN (`coinIcon`, letter fallback). On screens ≥760px the list docks right of the chart (`.dock`, moved into
   `.stage`, remembered in `smc.coinDock`): stays open on pick, ↑/↓ step through the rows (`markCoinRows`), prices refresh every 30 s;
   narrow screens keep the floating popup that closes on pick. Second tab: Binance TradFi perpetuals (metals, oil, stocks, index funds) found in `/exchangeInfo`, names in `TRADFI_NAMES`.
