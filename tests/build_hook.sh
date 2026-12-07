@@ -8,3 +8,5 @@ sed -e 's/^  const state = {/  const state = window.__s = {/' \
     -e 's/^  const fp = {/  const fp = window.__fp = {/' \
     -e 's/^  function applyBar(bar) {/  window.__apply = b => applyBar(b); function applyBar(bar) {/' \
     ../index.html > hook.html
+# older tests click tool buttons directly: show the grouped tools inline unless a test sets html.tg-real
+sed -i 's#</head>#<style>html:not(.tg-real) .tg-fly{position:static!important;display:flex!important;box-shadow:none;padding:0;min-width:0;border:0;background:none}html:not(.tg-real) .tg-fly .tg-head,html:not(.tg-real) .tg-fly .tg-lab{display:none}</style></head>#' hook.html

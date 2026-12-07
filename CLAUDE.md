@@ -57,6 +57,15 @@ often in the «Серый» look, and also on a Windows laptop.
   Fibonacci: «← влево / вправо →» extend the levels; level captions left / right / hidden (`#fibLab`, style `fibLab`).
 - A selected zone (rect) or circle is dragged whole from anywhere inside (`findGrab` → 'body', 'move' cursor); a circle's centre handle
   moves the whole circle too. Another drawing's line inside the zone still wins, so it stays pickable.
+- Toolbar groups like TradingView (`TOOL_GROUPS`): Линии / Фибоначчи и фигуры / Зоны и рисование / Позиции и замеры. Each group is one
+  button (`.tg-main`) showing its last tool (`smc.toolGroups`); a tap takes that tool, a tap on the active one (or its corner,
+  right-click) opens the list (`.tg-fly`, fixed so the scrolling row does not clip it). The real tool buttons live in the lists.
+  Tests: `build_hook.sh` shows the lists inline unless a test adds `html.tg-real`.
+- Patterns (`PATTERNS`, type `pattern`, `d.kind`, `d.pts` like a path): `hs` head and shoulders (7 clicks, neckline, fill),
+  `tri` triangle (4 clicks, sides to the apex, fill), `ew` Elliott impulse 0–5, `abc` correction; captions above tops / below
+  bottoms (`strokePattern`), vertices dragged like a path's.
+- Picking: areas (position, volume profile) are picked only when no line is near (`hitTest` → `area`), and a selected position
+  lets a tap on another drawing's line go through (`findGrab`), so lines drawn over a position stay selectable.
 - Path tool (`path`, key W): polyline with an arrow; `pts`, handles `v0…vN`; finished by a click on the last point,
   double click, Enter/Esc or tapping the tool again (`finishPath`).
 - Ctrl+click or Ctrl+drag a box (`boxSel`, `drawingBox`) picks several drawings (`state.multi`); Delete / «Удалить» removes them in one undo step.

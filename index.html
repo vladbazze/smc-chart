@@ -366,6 +366,15 @@ select.num { width: auto; }
 .settings.coin-pop { left: 8px; right: auto; width: min(400px, calc(100% - 16px)); display: flex; flex-direction: column; overflow: hidden;
   max-height: calc(100% - 16px - env(safe-area-inset-bottom, 0px)); }
 .settings.coin-pop > * { flex: none; }
+.tgroup { position: relative; display: inline-flex; }
+.tg-main { position: relative; }
+.tg-main::after { content: ''; position: absolute; right: 2px; bottom: 2px; border: 3px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; opacity: .55; }
+.tg-fly { position: fixed; z-index: 60; display: grid; gap: 1px; padding: 5px; min-width: 200px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 28px rgba(0,0,0,.28); }
+.tg-fly[hidden] { display: none; }
+.tg-fly .tg-head { font-size: 11px; color: var(--muted); padding: 3px 8px 5px; }
+.seg.tools .tg-fly button { display: flex; flex-direction: row; align-items: center; gap: 10px; width: 100%; height: auto; justify-content: flex-start; padding: 7px 10px; border-radius: 6px; }
+.seg.tools .tg-fly button svg { flex: none; width: 18px; height: 18px; }
+.tg-fly .tg-lab { font: 13px var(--font-ui); color: var(--fg); white-space: nowrap; }
 .sw-tcol { font: 800 14px var(--font-ui); width: 30px; height: 28px; border-radius: 6px; border: 1px solid var(--line); background: var(--raise); color: var(--fg); cursor: pointer; box-shadow: inset 0 -4px 0 var(--tc, var(--fg)); }
 .tcol-pal { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; flex-basis: 100%; }
 .tcol-pal[hidden] { display: none; }
@@ -660,7 +669,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     <button data-tool="path" title="Путь: ломаная со стрелкой на конце (W) · закончить — клик по последней точке, двойной клик или Enter" aria-label="Путь"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18.5l4.4-4.4M10.3 13.4l1.4 1.1M14.6 14.1L21 7.5"/><path d="M15.5 7.5H21V13"/><circle cx="8.7" cy="12.7" r="2" class="tdot"/><circle cx="13" cy="15.6" r="2" class="tdot"/></svg></button>
     <button data-tool="brush" title="Кисть: зажмите и рисуйте от руки (B)" aria-label="Кисть"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17.5c2.5 0 2.8-4.5 5.6-4.5 2.6 0 2.2 4.5 5 4.5 3 0 3.4-7.5 6.4-10"/></svg></button>
     <button data-tool="channel" title="Параллельный канал (C)" aria-label="Канал"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5L14.5 3M9.5 21L21 9.5"/><path d="M6.2 17.8L17.8 6.2" stroke-dasharray="2 2.4"/></svg></button>
-    <button data-tool="fib" title="Коррекция по Фибоначчи (F)" aria-label="Фибо"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4.5h18M3 9.5h13M3 14h16M3 19.5h18"/></svg></button>
+    <button data-tool="fib" title="Коррекция по Фибоначчи (F)" aria-label="Коррекция Фибоначчи"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4.5h18M3 9.5h13M3 14h16M3 19.5h18"/></svg></button>
+    <button data-tool="hs" title="Голова и плечи: 7 точек" aria-label="Голова и плечи"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 18l3.5-6 3 3.5L12 5l3.5 10.5 3-3.5L22 18"/><path d="M4 15.5h16" stroke-dasharray="2 2"/></svg></button>
+    <button data-tool="tri" title="Треугольник: 4 точки (A, B, C, D)" aria-label="Треугольник"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l18 7M3 19l18-7"/><path d="M5 6l3 11 5-9 3 6"/></svg></button>
+    <button data-tool="ew" title="Волны Эллиотта: импульс 0–1–2–3–4–5" aria-label="Волны Эллиотта"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20l4-8 3 4 5-12 3 7 5-5"/></svg></button>
+    <button data-tool="abc" title="Коррекция ABC: 0–A–B–C" aria-label="Коррекция ABC"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l6 10 5-5 7 10"/></svg></button>
     <button data-tool="rect" title="Зона по двум углам (R)" aria-label="Зона"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="1.5"/></svg></button>
     <button data-tool="circle" title="Окружность: центр, затем точка на окружности (O)" aria-label="Окружность"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="1.8" class="tdot"/></svg></button>
     <button data-tool="vprof" title="Профиль объёма на выбранном участке (P)" aria-label="Профиль объёма"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3.5v17M4 6h9M4 10h15M4 14h7M4 18h4"/></svg></button>
@@ -3859,6 +3872,13 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       else { const a = state.pending; setTool('cursor'); openAi(a.t, pt.t); }
       return;
     }
+    if (PATTERNS[state.tool]) {
+      const P = PATTERNS[state.tool], pts = state.pathPts || (state.pathPts = []);
+      pts.push(pt);
+      if (pts.length >= P.steps.length) { finishPattern(); return; }
+      setHint(`${P.name}: кликните «${P.steps[pts.length]}» (${pts.length + 1} из ${P.steps.length}) · Esc — отмена`);
+      return;
+    }
     if (state.tool === 'path') {
       const pts = state.pathPts || (state.pathPts = []), last = pts[pts.length - 1];
       // a second click on the last point (a double click does this too) finishes the path
@@ -3960,6 +3980,21 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     ctx.restore();
   }
 
+  // Chart patterns: a fixed number of clicks, drawn as a zigzag with the pattern's own captions and lines
+  const PATTERNS = {
+    hs: { name: 'Голова и плечи', steps: ['начало', 'левое плечо', 'шея', 'голова', 'шея', 'правое плечо', 'конец'], labels: ['', 'Л. плечо', '', 'Голова', '', 'П. плечо', ''] },
+    tri: { name: 'Треугольник', steps: ['A', 'B', 'C', 'D'], labels: ['A', 'B', 'C', 'D'] },
+    ew: { name: 'Волны Эллиотта', steps: ['0', '1', '2', '3', '4', '5'], labels: ['0', '(1)', '(2)', '(3)', '(4)', '(5)'] },
+    abc: { name: 'Коррекция ABC', steps: ['0', 'A', 'B', 'C'], labels: ['0', '(A)', '(B)', '(C)'] },
+  };
+  const isPoly = d => d.type === 'path' || d.type === 'pattern';
+  function finishPattern() {
+    const pts = state.pathPts || [], kind = state.tool;
+    state.pathPts = null;
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    state.drawings.push({ id, type: 'pattern', kind, pts: pts.map(q => ({ t: q.t, p: q.p })), style: newStyle('pattern') });
+    finishDrawing(id);
+  }
   function finishPath() {
     const pts = state.pathPts || [];
     state.pathPts = null;
@@ -3991,13 +4026,14 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
   }
   function hitTest(x, y) {
-    let best = null, bestD = 8;
+    let best = null, bestD = 8, area = null;
     // newest first: where drawings overlap (a position over a volume profile), the one on top is picked
     for (const d of [...state.drawings].reverse()) {
       let dist = Infinity;
       if (d.type === 'h') { const yy = yOf(d.p1.p); if (yy != null) dist = Math.abs(y - yy); }
       else if (d.type === 'hray') { const yy = yOf(d.p1.p), x0 = xOfTime(d.p1.t); if (yy != null && x0 != null && x >= x0 - 4) dist = Math.abs(y - yy); }
-      else if (isPos(d)) { if (insidePos(d, x, y)) dist = 0; }
+      // areas (a position, a volume profile) are picked only when no line is near: lines drawn over them stay selectable
+      else if (isPos(d)) { if (!area && insidePos(d, x, y)) area = d.id; continue; }
       else if (d.type === 'fib') {
         const x1 = xOfTime(d.p1.t), x2 = xOfTime(d.p2.t), y1 = yOf(d.p1.p), y2 = yOf(d.p2.p);
         if (![x1, x2, y1, y2].some(v => v == null)) {
@@ -4010,12 +4046,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         }
       }
       else if (d.type === 'brush') dist = brushDist(d, x, y);
-      else if (d.type === 'path') dist = pathDist(d, x, y);
+      else if (isPoly(d)) dist = pathDist(d, x, y);
       else if (d.type === 'proj') {
         for (const pts of [projPolyline(d.proj), projPolyline(d.fit)])
           for (let j = 1; j < pts.length; j++) dist = Math.min(dist, segDist(x, y, ...pts[j - 1], ...pts[j]));
       }
-      else if (d.type === 'vprof') { const g = vpGeom.get(d); if (g && x >= g.x1 && x <= g.x2 && y >= g.yTop && y <= g.yBot) dist = 0; }
+      else if (d.type === 'vprof') { const g = vpGeom.get(d); if (!area && g && x >= g.x1 && x <= g.x2 && y >= g.yTop && y <= g.yBot) area = d.id; continue; }
       else if (d.type === 'channel') {
         const g = chanGeom(d);
         if (g) {
@@ -4040,7 +4076,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       }
       if (dist < bestD) { bestD = dist; best = d.id; }
     }
-    return best;
+    return best || area;
   }
 
   // ---------- overlay rendering ----------
@@ -4315,6 +4351,53 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     ctx.fillStyle = fs; ctx.strokeStyle = ss; ctx.globalAlpha = ga; ctx.lineWidth = lw; ctx.setLineDash(dash);
     try { paint(); } finally { ctx.restore(); ctx = main; }
   }
+  function strokePattern(d) {
+    const xy = pathXY(d), P = PATTERNS[d.kind] || { labels: [] }, st = styleOf(d);
+    const pts = xy.filter(Boolean);
+    if (pts.length < 2) return pts;
+    const col = st.color, all = xy.length === P.labels.length && xy.every(Boolean);
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const line = (a, b) => { ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); };
+    // where a line through a and b is at x
+    const at = (a, b, x) => b[0] === a[0] ? a[1] : a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
+    if (d.kind === 'hs' && all) {
+      // the neckline through both troughs, from the start to past the end; a light fill over the pattern
+      ctx.globalAlpha = 0.12; ctx.fillStyle = col;
+      underFill(() => { ctx.beginPath(); ctx.moveTo(...xy[0]); for (const q of xy.slice(1)) ctx.lineTo(...q); ctx.closePath(); ctx.fill(); });
+      ctx.globalAlpha = 1;
+      const x0 = xy[0][0], x1 = xy[6][0] + (xy[6][0] - xy[5][0]) * 0.6;
+      ctx.save(); ctx.setLineDash([6, 4]); line([x0, at(xy[2], xy[4], x0)], [x1, at(xy[2], xy[4], x1)]); ctx.restore();
+    }
+    if (d.kind === 'tri' && all) {
+      // the two sides through A–C and B–D, drawn to where they meet (or a little past D)
+      const [A, B, C, D] = xy;
+      const k1 = (C[1] - A[1]) / ((C[0] - A[0]) || 1e-9), k2 = (D[1] - B[1]) / ((D[0] - B[0]) || 1e-9);
+      let xe = Math.max(C[0], D[0]) + Math.abs(D[0] - A[0]) * 0.4;
+      if (Math.abs(k1 - k2) > 1e-9) { const xm = (B[1] - A[1] + k1 * A[0] - k2 * B[0]) / (k1 - k2); if (xm > Math.max(C[0], D[0]) && xm < xe * 3) xe = xm; }
+      const ua = [xe, at(A, C, xe)], lb = [xe, at(B, D, xe)];
+      ctx.globalAlpha = 0.12; ctx.fillStyle = col;
+      underFill(() => { ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...ua); ctx.lineTo(...lb); ctx.lineTo(...B); ctx.closePath(); ctx.fill(); });
+      ctx.globalAlpha = 1;
+      line(A, ua); line(B, lb);
+    }
+    // the zigzag itself
+    ctx.beginPath(); ctx.moveTo(...pts[0]); for (const q of pts.slice(1)) ctx.lineTo(...q); ctx.stroke();
+    // captions: above a top, below a bottom
+    ctx.setLineDash([]);
+    ctx.font = `700 11px ${css('--font-ui')}`;
+    xy.forEach((q, i) => {
+      const t = P.labels[i];
+      if (!q || !t) return;
+      const prev = xy[i - 1] || xy[i + 1], next = xy[i + 1] || xy[i - 1];
+      const top = (prev ? q[1] <= prev[1] : true) && (next ? q[1] <= next[1] : true);
+      const w = ctx.measureText(t).width, ty = top ? q[1] - 8 : q[1] + 17;
+      ctx.lineWidth = 3; ctx.strokeStyle = css('--bg'); ctx.globalAlpha = 0.85; ctx.strokeText(t, q[0] - w / 2, ty);
+      ctx.globalAlpha = 1; ctx.fillStyle = d.textColor || css('--label-text') || col; ctx.fillText(t, q[0] - w / 2, ty);
+    });
+    ctx.restore();
+    return xy;
+  }
   function strokeShape(d) {
     if (d.type === 'vprof') return drawRangeProfile(d);
     if (d.type === 'brush') { strokeBrush(brushXY(d.pts)); return []; }
@@ -4336,6 +4419,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       ctx.restore();
       return xy;
     }
+    if (d.type === 'pattern') return strokePattern(d);
     if (d.type === 'fib') {
       const x1 = xOfTime(d.p1.t), x2 = xOfTime(d.p2.t), y1 = yOf(d.p1.p), y2 = yOf(d.p2.p);
       if ([x1, x2, y1, y2].some(v => v == null)) return [];
@@ -4777,9 +4861,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     }
     if (isPos(d)) {
       for (const h of posHandles(d)) if (Math.hypot(h.x - x, h.y - y) < tol) return h.k;
+      // a line of another drawing inside the selected position: let the tap pick that line instead of dragging the position
+      const other = hitTest(x, y);
+      if (other && other !== d.id) return null;
       return insidePos(d, x, y) ? 'body' : null;
     }
-    if (d.type === 'path') {
+    if (isPoly(d)) {
       const xy = pathXY(d);
       for (let i = xy.length - 1; i >= 0; i--) if (xy[i] && Math.hypot(xy[i][0] - x, xy[i][1] - y) < tol) return 'v' + i;
       return pathDist(d, x, y) < tol ? 'body' : null;
@@ -4894,7 +4981,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         d.entry = roundTick(s.entry + dp); d.stop = roundTick(s.stop + dp); d.target = roundTick(s.target + dp);
       } else if (d.type === 'brush') {
         d.pts = s.pts.map(([t, p]) => [t + dt, p + dp]);
-      } else if (d.type === 'path') {
+      } else if (isPoly(d)) {
         d.pts = s.pts.map(q => ({ t: q.t + dt, p: q.p + dp }));
       } else {
         d.p1 = { t: s.p1.t + dt, p: s.p1.p + dp };
@@ -4930,7 +5017,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // ---------- touch aiming: on a phone the point being placed sits above the finger, so the finger never covers it ----------
   // Press, slide to aim (crosshair and a dot show where the point goes), let go to place it.
   const AIM_OFF = 80;
-  const AIM_TOOLS = new Set(['h', 'hray', 'trend', 'ray', 'path', 'circle', 'channel', 'fib', 'rect', 'vprof', 'long', 'short', 'ruler', 'ai', 'frsel', 'rpick']);
+  const AIM_TOOLS = new Set(['h', 'hray', 'trend', 'ray', 'path', 'circle', 'channel', 'fib', 'rect', 'vprof', 'long', 'short', 'ruler', 'ai', 'frsel', 'rpick', 'hs', 'tri', 'ew', 'abc']);
   const aim = { on: false, x: 0, y: 0 };
   function aimAt(cx, cy) {
     const r = chartEl.getBoundingClientRect();
@@ -5308,6 +5395,15 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       ctx.fillStyle = css('--bg'); ctx.strokeStyle = styleCfg.color; ctx.lineWidth = 1.5; ctx.setLineDash([]);
       ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     };
+    if (PATTERNS[state.tool] && state.pathPts && state.pathPts.length) {
+      const pts = state.hover ? [...state.pathPts, state.hover] : state.pathPts;
+      if (pts.length >= 2) {
+        ctx.globalAlpha = 0.7;
+        strokeDrawing({ type: 'pattern', kind: state.tool, pts, style: newStyle('pattern') }, null, false);
+        ctx.globalAlpha = 1;
+      }
+      state.pathPts.forEach(dot);
+    }
     if (state.tool === 'path' && state.pathPts && state.pathPts.length) {
       const pts = state.hover ? [...state.pathPts, state.hover] : state.pathPts;
       if (pts.length >= 2) {
@@ -5423,8 +5519,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       ruler: 'Кликните первую точку замера',
       ai: 'Кликните начало участка для разбора',
       frsel: 'Кликните начало участка, для которого искать похожие',
-      rpick: 'Кликните свечу, с которой начать повтор: всё правее скроется · Esc — отмена'
+      rpick: 'Кликните свечу, с которой начать повтор: всё правее скроется · Esc — отмена',
+      ...Object.fromEntries(Object.entries(PATTERNS).map(([k, P]) => [k, `${P.name}: кликните «${P.steps[0]}» (1 из ${P.steps.length}) · Esc — отмена`])),
     }[tool] || '');
+    if (typeof toolGroupsSync === 'function') toolGroupsSync(tool);
   }
   function setTf(tf) {
     state.tf = tf;
@@ -5730,9 +5828,71 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     state.selected = null; state.multi = null; saveDrawings(); updateSelUI(); renderHint();
   }
 
+  // ---------- tool groups, like TradingView: one button per group shows its last tool; tap it again for the list ----------
+  const TOOL_GROUPS = [
+    ['lines', 'Линии', ['trend', 'ray', 'h', 'hray', 'channel', 'path']],
+    ['fibpat', 'Фибоначчи и фигуры', ['fib', 'hs', 'tri', 'ew', 'abc']],
+    ['shapes', 'Зоны и рисование', ['rect', 'circle', 'brush']],
+    ['measure', 'Позиции и замеры', ['long', 'short', 'ruler', 'vprof']],
+  ];
+  const groupCur = Object.assign(Object.fromEntries(TOOL_GROUPS.map(g => [g[0], g[2][0]])), store.get('smc.toolGroups', {}));
+  for (const [g, name, tools] of TOOL_GROUPS) {
+    const first = $('tools').querySelector(`button[data-tool="${tools[0]}"]`);
+    const wrap = document.createElement('div'); wrap.className = 'tgroup'; wrap.dataset.g = g;
+    const main = document.createElement('button'); main.className = 'tg-main'; main.dataset.group = g; main.type = 'button';
+    main.title = `${name} · нажмите ещё раз — все инструменты группы`;
+    const fly = document.createElement('div'); fly.className = 'tg-fly'; fly.hidden = true; fly.setAttribute('role', 'menu');
+    const head = document.createElement('div'); head.className = 'tg-head'; head.textContent = name; fly.append(head);
+    first.before(wrap);
+    wrap.append(main, fly);
+    for (const t of tools) {
+      const b = $('tools').querySelector(`button[data-tool="${t}"]`);
+      const lab = document.createElement('span'); lab.className = 'tg-lab'; lab.textContent = b.getAttribute('aria-label');
+      b.append(lab);
+      fly.append(b);
+    }
+  }
+  var toolGroupsReady = true;   // var: setTool may run before this block, then there is nothing to sync yet
+  function toolGroupsSync(tool) {
+    if (!toolGroupsReady) return;
+    for (const [g, , tools] of TOOL_GROUPS) {
+      if (tools.includes(tool) && groupCur[g] !== tool) { groupCur[g] = tool; store.set('smc.toolGroups', groupCur); }
+      const main = $('tools').querySelector(`.tg-main[data-group="${g}"]`);
+      const src = $('tools').querySelector(`button[data-tool="${groupCur[g]}"] svg`);
+      main.replaceChildren(src.cloneNode(true));
+      main.setAttribute('aria-label', $('tools').querySelector(`button[data-tool="${groupCur[g]}"]`).getAttribute('aria-label'));
+      main.setAttribute('aria-pressed', tools.includes(tool));
+    }
+    closeToolFly();
+  }
+  function closeToolFly() { for (const f of $('tools').querySelectorAll('.tg-fly')) f.hidden = true; }
+  function openToolFly(g) {
+    const main = $('tools').querySelector(`.tg-main[data-group="${g}"]`), fly = main.nextElementSibling;
+    const open = fly.hidden;
+    closeToolFly();
+    if (!open) return;
+    fly.hidden = false;
+    // fixed, so the scrolling tool row does not clip it
+    const r = main.getBoundingClientRect();
+    fly.style.left = Math.max(6, Math.min(innerWidth - fly.offsetWidth - 6, r.left)) + 'px';
+    fly.style.top = (r.bottom + 4) + 'px';
+  }
+  $('tools').addEventListener('contextmenu', e => { const m = e.target.closest('.tg-main'); if (m) { e.preventDefault(); openToolFly(m.dataset.group); } });
+  window.addEventListener('pointerdown', e => { if (!e.target.closest('.tgroup')) closeToolFly(); }, true);
+  $('tools').addEventListener('scroll', closeToolFly);
+  $('tools').addEventListener('click', e => {
+    const m = e.target.closest('.tg-main');
+    if (m) {
+      const g = m.dataset.group, cur = groupCur[g], r = m.getBoundingClientRect();
+      if (cur === 'path' && state.tool === 'path' && state.pathPts && state.pathPts.length >= 2) { finishPath(); return; }
+      // the small corner (or the group already in use) opens the list; otherwise the shown tool is taken
+      if (state.tool === cur || e.clientX > r.right - 11) openToolFly(g); else setTool(cur);
+      return;
+    }
+  });
   $('tools').addEventListener('click', e => {
     const b = e.target.closest('button');
-    if (!b) return;
+    if (!b || !b.dataset.tool) return;
     // tapping «Путь» again while drawing one finishes it (handy on a phone)
     if (b.dataset.tool === 'path' && state.tool === 'path' && state.pathPts && state.pathPts.length >= 2) { finishPath(); return; }
     setTool(b.dataset.tool);
