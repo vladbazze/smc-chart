@@ -59,6 +59,11 @@ export class Hub {
       if (path === '/tick') { await this.ensureAlarm(); return json({ ok: true }); }
       if (path === '/' || path === '/health') return json({ ok: true, name: 'smc-alerts' });
       if (path === '/vapid') return json({ pub: (await this.vapid()).pub });
+      if (path === '/pub') {           // counts only, for checking the server from outside
+        const subs = (await this.s.get('subs')) || [];
+        return json({ claimed: !!(await this.s.get('key')), subs: subs.length, devs: subs.map(x => x.dev), alerts: ((await this.s.get('alerts')) || []).length,
+          lastCheck: (await this.s.get('lastCheck')) || 0, lastErr: (await this.s.get('lastErr')) || null, events: ((await this.s.get('events')) || []).length });
+      }
       if (path === '/mkt') return this.market(url);
       if (path === '/cmc') return this.cmc(url);
       if (path === '/diag') {          // can this server reach Binance? (no data of the user here)

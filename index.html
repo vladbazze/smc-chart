@@ -380,6 +380,12 @@ select.num { width: auto; }
 .sb-price input { width: 92px; font: 600 13px var(--font-num); color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
 #alertBtn .badge:not(:empty) { margin-left: 4px; font: 700 10px var(--font-num); background: #f0b54a; color: #111; border-radius: 8px; padding: 1px 5px; }
 .settings.alert-pop { right: 8px; left: auto; width: min(420px, calc(100% - 16px)); display: flex; flex-direction: column; gap: 10px; max-height: calc(100% - 16px); overflow: hidden; }
+.missed-bar { position: absolute; z-index: 25; top: 8px; left: 50%; transform: translateX(-50%); width: min(460px, calc(100% - 16px)); display: grid; gap: 6px;
+  padding: 10px 12px; border-radius: 10px; background: var(--panel); border: 1px solid #f0b54a; box-shadow: 0 8px 24px rgba(0,0,0,.25); font-size: 13px; }
+.missed-bar[hidden] { display: none; }
+.missed-bar #alertMissedList { display: grid; gap: 2px; max-height: 40vh; overflow-y: auto; }
+.missed-bar #alertMissedList button { text-align: left; border: 0; background: none; color: var(--fg); font: 13px var(--font-num); padding: 4px 2px; cursor: pointer; }
+.missed-bar .btn { justify-self: end; }
 .alert-new { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
 .alert-new > span:first-child { font: 700 13px var(--font-num); }
 .alert-new input { flex: 1; min-width: 100px; font: 600 16px var(--font-num); color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; }
@@ -759,6 +765,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       <button class="btn sm" id="installNo" aria-label="Не сейчас">✕</button>
     </div>
     <div class="px-menu" id="pxMenu" hidden role="menu" aria-label="Действия на цене"></div>
+    <div class="missed-bar" id="alertMissedBar" hidden role="status">
+      <b>🔔 Пока вас не было:</b>
+      <div id="alertMissedList"></div>
+      <button class="btn sm" id="alertMissedClose" aria-label="Скрыть">Понятно</button>
+    </div>
     <div class="settings theme-pop alert-pop" id="alertPop" hidden role="dialog" aria-label="Алёрты">
       <div class="set-head"><span>Алёрты</span><button class="btn sm" id="alertClose" aria-label="Закрыть">✕</button></div>
       <form class="alert-new" id="alertNew" autocomplete="off">
@@ -6374,6 +6385,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     } catch {}
     g.fired = Date.now();
     const title = coinOf(sym), body = L.line ? `${L.lab} ${fmt(lineV, chartPrec(lineV))}` : L.lab;
+    if (document.hidden) alertMissed({ id, sym, title, body, t: g.fired });
     toast(`🔔 ${title}: ${body}`, 'up');
     alertBeep();
     if (document.hidden) alertNotify(title, body, id, sym);
@@ -6486,6 +6498,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       }
       if (changed) { store.set(key, list); if (cur) hist.cur = JSON.stringify(list); }
     }
+    // the very first look at the server only catches up, it does not dig out old alerts as «missed»
+    if (store.get('smc.alertSeen', 0)) for (const e of items) if (!String(e.id).startsWith('test-')) alertMissed({ id: e.id, sym: e.sym, title: e.title, body: e.body, t: e.t });
     store.set('smc.alertSeen', Math.max(...items.map(e => e.t)));
     renderAlertBtn(); if (!$('alertPop').hidden) renderAlertPop();
   }
@@ -6519,10 +6533,30 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     renderAlertPop();
   }
   // the first armed alert on a device with notifications not set up: show where to turn them on
+  // Every new alert makes sure this device will be told even when the app is closed: the tap that set the alert
+  // is the gesture the browser needs to ask for notifications, so nobody has to find the button first.
   function alertAskPushOnce() {
-    if (store.get('smc.alertPush', false) || store.get('smc.alertAsked', false)) { alertClaim().then(() => alertPushSoon()).catch(() => {}); return; }
-    store.set('smc.alertAsked', true);
-    setAlertPop(true);
+    const can = 'serviceWorker' in navigator && 'PushManager' in window && typeof Notification !== 'undefined';
+    if (can && Notification.permission !== 'denied' && (Notification.permission !== 'granted' || !store.get('smc.alertPush', false))) { alertEnablePush(); return; }
+    if (can && Notification.permission === 'denied' && !store.get('smc.alertAsked', false)) { store.set('smc.alertAsked', true); setAlertPop(true); }
+    alertClaim().then(() => alertPushSoon()).catch(() => {});
+  }
+  // with notifications already allowed, keep this device's subscription known to the server (it may have been reset)
+  async function alertResubscribe() {
+    try {
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || !store.get('smc.alertPush', false)) return;
+      const reg = await navigator.serviceWorker.ready;
+      const { pub } = await alertApi('GET', '/vapid');
+      const keyBytes = Uint8Array.from(atob(pub.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((pub.length + 3) % 4)), c => c.charCodeAt(0));
+      let sub = await reg.pushManager.getSubscription();
+      if (sub && sub.options && sub.options.applicationServerKey) {
+        const have = new Uint8Array(sub.options.applicationServerKey);
+        if (have.length !== keyBytes.length || have.some((v, i) => v !== keyBytes[i])) { await sub.unsubscribe(); sub = null; }
+      }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes });
+      const dev = /Android/i.test(navigator.userAgent) ? 'Телефон' : /Windows/i.test(navigator.userAgent) ? 'Ноутбук' : 'Устройство';
+      await alertApi('POST', '/sub', { sub: sub.toJSON(), dev });
+    } catch {}
   }
 
   // ---------- alert list ----------
@@ -6587,6 +6621,31 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     $('alertBtn').setAttribute('aria-pressed', open);
     if (open) { $('settings').hidden = true; setThemePop(false); setSyncPop(false); setLayoutPop(false); floatCoinClose(); applyUi(); renderAlertPop(); alertPull(); alertNewFill(0); }
   }
+  // Alerts that rang while the app was not on screen stay in a strip at the top until looked at (a toast would be gone)
+  function alertMissed(e) {
+    let m = store.get('smc.alertMissed', []);
+    if (!Array.isArray(m)) m = [];
+    if (m.some(x => x.id === e.id)) return;
+    m.push(e);
+    store.set('smc.alertMissed', m.slice(-20));
+    renderMissed();
+  }
+  function renderMissed() {
+    const box = $('alertMissedBar'), m = store.get('smc.alertMissed', []) || [];
+    box.hidden = !m.length;
+    if (!m.length) return;
+    const list = $('alertMissedList');
+    list.replaceChildren();
+    for (const e of m.slice().reverse()) {
+      const b = document.createElement('button');
+      const tm = new Date(e.t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      b.textContent = `${tm} · ${e.title}: ${e.body}`;
+      b.title = 'Открыть график';
+      b.addEventListener('click', () => { if (e.sym && e.sym !== state.symbol) setSymbol(e.sym); });
+      list.append(b);
+    }
+  }
+  $('alertMissedClose').addEventListener('click', () => { store.set('smc.alertMissed', []); renderMissed(); });
   // a new alert by typing its price (easiest on a phone): the current price ± a step, or any number
   function alertNewFill(k) {
     const [p] = lastPx();
@@ -6609,7 +6668,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     toast(`🔔 Алёрт: ${coinOf(state.symbol)} · уровень ${fmt(v, chartPrec(v))}`, 'up');
     renderAlertBtn(); renderAlertPop();
     if (!store.get('smc.alertPush', false)) $('alertPushNote').textContent = 'Чтобы алёрт пришёл и при закрытом приложении, включите уведомления кнопкой выше.';
-    alertClaim().then(() => alertPushSoon()).catch(() => {});
+    alertAskPushOnce();
   });
   function floatAlertClose() { if (matchMedia('(max-width: 759px)').matches) setAlertPop(false); }
   $('alertBtn').addEventListener('click', () => setAlertPop($('alertPop').hidden));
@@ -7917,8 +7976,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   setTool('cursor');
   if (store.get('smc.coinDock', false) && dockable()) setCoinPop(true);
   renderAlertBtn();
+  renderMissed();
   if (MAIN && alertKey()) {
-    alertClaim().then(() => { alertPush(true); alertPull(); }).catch(() => {});
+    alertClaim().then(() => { alertPush(true); alertPull(); alertResubscribe(); }).catch(() => {});
     setInterval(() => { if (!document.hidden) { alertPull(); alertPush(); } }, 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) alertPull(); });
   }
