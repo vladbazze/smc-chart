@@ -54,6 +54,7 @@ often in the «Серый» look, and also on a Windows laptop.
   `state.editFor` (style bar for any other drawing).
   A level (h) or horizontal ray (hray) has a «цена» field there (`#swPrice`) to type its exact price. A caption's colour:
   «A» next to the caption (`#swTextCol`, `d.textColor`; «Авто» = line colour / black in the grey looks).
+  Fibonacci: «← влево / вправо →» extend the levels; level captions left / right / hidden (`#fibLab`, style `fibLab`).
 - A selected zone (rect) or circle is dragged whole from anywhere inside (`findGrab` → 'body', 'move' cursor); a circle's centre handle
   moves the whole circle too. Another drawing's line inside the zone still wins, so it stays pickable.
 - Path tool (`path`, key W): polyline with an arrow; `pts`, handles `v0…vN`; finished by a click on the last point,

@@ -1,0 +1,16 @@
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, HERE)
+src=open('test82.py').read().split("    for name,(w,h,mob)")[0].replace("with sync_playwright() as pw:","pw=sync_playwright().start()\nif True:")
+exec(src)
+for name,(w,h,mob) in {'desk':(1360,860,False),'phone':(390,820,True)}.items():
+    ctx=b.new_context(viewport={'width':w,'height':h},is_mobile=mob,has_touch=mob,device_scale_factor=2 if mob else 1); ctx.route('**/*',route); pg=ctx.new_page(); pg.on('pageerror',lambda e:print('PAGEERR',e))
+    pg.goto('file://'+HERE+'/hook.html'); pg.evaluate("localStorage.clear(); localStorage.setItem('smc.tf', JSON.stringify('1h'))"); pg.reload(); pg.wait_for_timeout(1500)
+    bars=pg.evaluate("__s.bars"); hi=max(x['high'] for x in bars[-60:]); lo=min(x['low'] for x in bars[-60:])
+    pg.evaluate(f"__s.drawings.push({{id:'f',type:'fib',p1:{{t:{bars[-60]['time']},p:{lo}}},p2:{{t:{bars[-30]['time']},p:{hi}}}}}); __s.selected='f'; __s.editFor='f'; __ui()"); pg.wait_for_timeout(200)
+    print(name, 'extR visible', pg.is_visible('#swExtR'), '| label seg', pg.is_visible('#fibLab'), pg.evaluate("[...document.querySelectorAll('#fibLab button')].map(b=>b.textContent+':'+b.getAttribute('aria-pressed'))"))
+    pg.click('#swExtR'); pg.click('#fibLab button[data-l="right"]'); pg.wait_for_timeout(200)
+    print(' style', pg.evaluate("JSON.stringify({extR:__s.drawings[0].style.extR, lab:__s.drawings[0].style.fibLab})"))
+    pg.evaluate("__s.selected=null; __s.editFor=null; __ui()"); pg.wait_for_timeout(300)
+    pg.screenshot(path=f'fib_right_{name}.png')
+    ctx.close()
+b.close(); pw.stop()
