@@ -78,7 +78,7 @@ often in the «Серый» look, and also on a Windows laptop.
 - Placed points of a drawing in progress (path points, first corners) stay visible after a finger lifts (`drawPreview`).
 - «Разбор участка» copies a text summary of a chart range for Vlad to paste to Claude for analysis.
 
-- Alerts: new ones from the «+» by the price scale (mouse hover, `drawPricePlus`; on a phone a tap on the price scale) →
+- Alerts: new ones by typing a price in `#alertPop` (`#alertNew`, prefilled with the price, steps ±0,5/1 %; easiest on a phone), from the «+» by the price scale (mouse hover, `drawPricePlus`; on a phone a tap on the price scale) →
   `#pxMenu` «🔔 Алёрт на X» / «— Горизонтальный уровень X», the 🔔 tool / Alt+A, or «🔔 Алёрт» in the style bar of a level or
   horizontal ray only (`ALERT_UI`); older alerts on other shapes still work and can be switched off. List in `#alertPop`. `d.alert = {on, at, geo, legs}`
   on a drawing (h, hray, trend/ray as an extended line, rect zone, position entry/stop/take legs). A leg fires once when the

@@ -380,6 +380,11 @@ select.num { width: auto; }
 .sb-price input { width: 92px; font: 600 13px var(--font-num); color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
 #alertBtn .badge:not(:empty) { margin-left: 4px; font: 700 10px var(--font-num); background: #f0b54a; color: #111; border-radius: 8px; padding: 1px 5px; }
 .settings.alert-pop { right: 8px; left: auto; width: min(420px, calc(100% - 16px)); display: flex; flex-direction: column; gap: 10px; max-height: calc(100% - 16px); overflow: hidden; }
+.alert-new { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.alert-new > span:first-child { font: 700 13px var(--font-num); }
+.alert-new input { flex: 1; min-width: 100px; font: 600 16px var(--font-num); color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; }
+.alert-steps { display: flex; gap: 4px; flex-basis: 100%; }
+.alert-steps button { flex: 1; border: 1px solid var(--line); background: none; color: var(--fg); border-radius: 6px; padding: 6px 0; font: 12px var(--font-num); cursor: pointer; }
 .alert-sound { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
 .alert-sound select { font: 13px var(--font-ui); color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
 .alert-push { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -756,6 +761,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     <div class="px-menu" id="pxMenu" hidden role="menu" aria-label="Действия на цене"></div>
     <div class="settings theme-pop alert-pop" id="alertPop" hidden role="dialog" aria-label="Алёрты">
       <div class="set-head"><span>Алёрты</span><button class="btn sm" id="alertClose" aria-label="Закрыть">✕</button></div>
+      <form class="alert-new" id="alertNew" autocomplete="off">
+        <span id="alertNewSym">BTC</span>
+        <input id="alertNewPx" type="text" inputmode="decimal" aria-label="Цена алёрта" placeholder="цена">
+        <button class="btn" type="submit">🔔 Поставить</button>
+        <span class="alert-steps" id="alertSteps"><button type="button" data-k="-1">−1%</button><button type="button" data-k="-0.5">−0,5%</button><button type="button" data-k="0">сейчас</button><button type="button" data-k="0.5">+0,5%</button><button type="button" data-k="1">+1%</button></span>
+      </form>
       <div class="alert-push">
         <button class="btn" id="alertPushOn">🔔 Включить уведомления на этом устройстве</button>
         <button class="btn sm" id="alertTest" hidden>Проверить</button>
@@ -768,7 +779,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       </div>
       <p class="lay-note" style="margin:0">Это звук в открытом приложении. Звук push-уведомления при закрытом — в настройках телефона: Настройки → Уведомления → Chrome (или SMC Chart).</p>
       <div class="alert-list" id="alertList"></div>
-      <p class="lay-note">Поставить: «+» у шкалы цены (на телефоне — нажатие на шкалу цены) → «🔔 Алёрт». Или двойное нажатие на горизонтальный уровень / луч → «🔔 Алёрт», или инструмент 🔔 (Alt+A). Срабатывает один раз, когда цена дойдёт до уровня.</p>
+      <p class="lay-note">Ещё способы: «+» у шкалы цены (на телефоне — нажатие на шкалу цены), двойное нажатие на уровень или луч → «🔔 Алёрт», инструмент 🔔 (Alt+A). Алёрт срабатывает один раз; на графике это уровень с колокольчиком — его можно перетащить.</p>
     </div>
     <div class="settings sync-pop" id="syncPop" hidden role="dialog" aria-label="Аккаунт">
       <div class="set-head"><span>Аккаунт</span><button class="btn sm" id="syncClose" aria-label="Закрыть">✕</button></div>
@@ -6536,7 +6547,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     box.replaceChildren();
     if (!all.length) {
       const p = document.createElement('p'); p.className = 'lay-note';
-      p.textContent = 'Алёртов пока нет. Нажмите «+» у шкалы цены (на телефоне — на саму шкалу) → «🔔 Алёрт на …».';
+      p.textContent = 'Алёртов пока нет. Впишите цену выше и нажмите «🔔 Поставить».';
       box.append(p);
     }
     for (const x of all) {
@@ -6574,8 +6585,32 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function setAlertPop(open) {
     $('alertPop').hidden = !open;
     $('alertBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; setThemePop(false); setSyncPop(false); setLayoutPop(false); floatCoinClose(); applyUi(); renderAlertPop(); alertPull(); }
+    if (open) { $('settings').hidden = true; setThemePop(false); setSyncPop(false); setLayoutPop(false); floatCoinClose(); applyUi(); renderAlertPop(); alertPull(); alertNewFill(0); }
   }
+  // a new alert by typing its price (easiest on a phone): the current price ± a step, or any number
+  function alertNewFill(k) {
+    const [p] = lastPx();
+    $('alertNewSym').textContent = coinOf(state.symbol);
+    if (p == null) return;
+    const v = p * (1 + k / 100), prec = chartPrec(p);
+    $('alertNewPx').value = v.toFixed(prec);
+  }
+  $('alertSteps').addEventListener('click', e => { const b = e.target.closest('button'); if (b) alertNewFill(+b.dataset.k); });
+  $('alertNew').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = parseFloat($('alertNewPx').value.replace(/\s/g, '').replace(',', '.'));
+    if (!(v > 0)) { $('alertNewPx').focus(); return; }
+    const last = state.bars[state.bars.length - 1], [lp, lt] = lastPx();
+    const d = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'h', p1: { t: last ? last.time : 0, p: v }, style: newStyle('h') };
+    armAlert(d, lp, lt);
+    state.drawings.push(d);
+    saveDrawings(true);
+    $('alertNewPx').blur();
+    toast(`🔔 Алёрт: ${coinOf(state.symbol)} · уровень ${fmt(v, chartPrec(v))}`, 'up');
+    renderAlertBtn(); renderAlertPop();
+    if (!store.get('smc.alertPush', false)) $('alertPushNote').textContent = 'Чтобы алёрт пришёл и при закрытом приложении, включите уведомления кнопкой выше.';
+    alertClaim().then(() => alertPushSoon()).catch(() => {});
+  });
   function floatAlertClose() { if (matchMedia('(max-width: 759px)').matches) setAlertPop(false); }
   $('alertBtn').addEventListener('click', () => setAlertPop($('alertPop').hidden));
   $('alertClose').addEventListener('click', () => setAlertPop(false));
