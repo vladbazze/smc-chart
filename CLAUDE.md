@@ -49,6 +49,7 @@ often in the «Серый» look, and also on a Windows laptop.
   narrow screens keep the floating popup that closes on pick. Second tab: Binance TradFi perpetuals (metals, oil, stocks, index funds) found in `/exchangeInfo`, names in `TRADFI_NAMES`.
 - Price tags on the scale (levels, orders, selected position) are collected in `axisTags` and stacked by `drawAxisTags`
   so they never cover the current price + countdown (`drawCountdown`) or each other; the crosshair price (`drawCrossLabel`) goes over all.
+  Tag text is black or white by the tag colour's brightness (`inkOn`), so white/yellow levels stay readable.
 - A tap selects a drawing (handles, drag); a double tap opens its settings: `state.calcFor` (position calculator) or
   `state.editFor` (style bar for any other drawing).
   A level (h) or horizontal ray (hray) has a «цена» field there (`#swPrice`) to type its exact price. A caption's colour:

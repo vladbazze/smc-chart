@@ -5326,7 +5326,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     ctx.font = `600 11px ${css('--font-num')}`;
     for (const d of levels) {
       const y = yOf(d.p1.p); if (y == null) continue;
-      axisTags.push({ y, p: d.p1.p, bg: styleOf(d).color, fg: '#fff', text: fmt(d.p1.p, prec) });
+      axisTags.push({ y, p: d.p1.p, bg: styleOf(d).color, fg: inkOn(styleOf(d).color), text: fmt(d.p1.p, prec) });
     }
   }
   // Price tags on the scale (levels, orders, the selected position) never cover the current price or each other:
@@ -7058,12 +7058,20 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const tk = t.take != null ? { text: `Тейк ${usd(pnlAt(t.take), true)}${rTxt(pnlAt(t.take))}`, color: css('--bull') } : null;
     return { main, st, tk };
   }
+  // black or white text, whichever reads on that background (a white or yellow line got white-on-white tags)
+  function inkOn(bg) {
+    let m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(bg).trim()), r, g, b;
+    if (m) { let h = m[1]; if (h.length === 3) h = h.replace(/./g, '$&$&'); [r, g, b] = [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); }
+    else if ((m = /rgba?\(([^)]+)\)/.exec(String(bg)))) [r, g, b] = m[1].split(',').map(Number);
+    else return '#fff';
+    return 0.299 * r + 0.587 * g + 0.114 * b > 160 ? '#000' : '#fff';
+  }
   function tagBox(text, color, xRight, y) {
     ctx.font = `600 11px ${css('--font-num')}`;
     const w = ctx.measureText(text).width + 12, x = xRight - w;
     ctx.fillStyle = color; ctx.globalAlpha = 0.92;
     ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y - 9, w, 18, 4) : ctx.rect(x, y - 9, w, 18); ctx.fill();
-    ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.fillText(text, x + 6, y + 4);
+    ctx.globalAlpha = 1; ctx.fillStyle = inkOn(color); ctx.fillText(text, x + 6, y + 4);
     return x;
   }
   function drawSim(paneW) {
@@ -7150,7 +7158,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       for (const [k, col] of [['entry', css('--accent')], ['stop', css('--bear')], ['take', css('--bull')]]) {
         if (t[k] == null) continue;
         const y = yOf(t[k]); if (y == null) continue;
-        axisTags.push({ y, p: t[k], bg: col, fg: '#fff', text: fmt(t[k], prec) });
+        axisTags.push({ y, p: t[k], bg: col, fg: inkOn(col), text: fmt(t[k], prec) });
       }
     }
   }
