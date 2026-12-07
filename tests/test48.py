@@ -27,7 +27,7 @@ with sync_playwright() as pw:
     for tf in ['1h','4h','1d','1h']:
         pg.click(f'#tf button[data-tf="{tf}"]'); pg.wait_for_timeout(600); print(tf, vals())
     pg.click('#tf button[data-tf="4h"]'); pg.wait_for_timeout(600)
-    pg.click('#setToggle'); pg.fill('#vzoRsi','9'); pg.wait_for_timeout(200)
+    pg.evaluate("__ind('vzo')"); pg.fill('#vzoRsi','9'); pg.wait_for_timeout(200)
     pg.click('#tf button[data-tf="1h"]'); pg.wait_for_timeout(600); print('1h after 4h edit', vals())
     pg.click('#tf button[data-tf="4h"]'); pg.wait_for_timeout(600); print('4h', vals())
     pg.click('#vzoReset'); print('4h reset', vals())

@@ -171,8 +171,9 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 #overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
 .seg.tools { flex-wrap: wrap; }
 .btn.sm { padding: 3px 8px; font-size: 11.5px; }
+.legend-box { position: absolute; z-index: 4; left: 12px; top: 8px; max-width: calc(100% - 100px); pointer-events: none;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .legend {
-  position: absolute; z-index: 4; left: 12px; top: 8px; max-width: calc(100% - 100px); pointer-events: none;
   display: flex; flex-wrap: wrap; gap: 2px 12px; font: 500 11.5px var(--font-num); color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -600,6 +601,42 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
 }
+.ind-leg { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+.ind-row { pointer-events: auto; display: inline-flex; align-items: center; gap: 5px; min-height: 20px; padding: 0 4px; margin-left: -5px;
+  border: 1px solid transparent; border-radius: 5px; font: 500 11.5px var(--font-num); color: var(--fg); cursor: default;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation; white-space: nowrap; }
+.ind-row .nm { font-weight: 600; }
+.ind-row .pr { color: var(--muted); }
+.ind-row .val { color: var(--accent); font-weight: 600; }
+.ind-row .ib { display: none; align-items: center; justify-content: center; width: 20px; height: 18px; padding: 0; border: 0; border-radius: 4px;
+  background: none; color: var(--muted); font-size: 12px; line-height: 1; cursor: pointer; }
+.ind-row .ib:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 10%, transparent); }
+.ind-row .ib svg { width: 14px; height: 14px; }
+.ind-row.act { background: var(--panel); border-color: var(--line); }
+.ind-row.act .ib { display: inline-flex; }
+@media (hover: hover) { .ind-row:hover { background: var(--panel); border-color: var(--line); } .ind-row:hover .ib { display: inline-flex; } }
+.ind-row.off .nm, .ind-row.off .pr { opacity: .45; }
+.ind-row.off .ib.eye { display: inline-flex; }
+#bandLegs { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 4; }
+#bandLegs .ind-row { position: absolute; left: 13px; }
+@media (max-width: 560px) { .ind-row { font-size: 10.5px; min-height: 24px; } .ind-row .ib { width: 26px; height: 24px; } }
+.settings.ind-pop { left: 50%; right: auto; transform: translateX(-50%); width: min(440px, calc(100% - 16px)); display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.settings.ind-pop > * { flex: none; }
+.ind-find { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-size: 14px; }
+.ind-list { flex: 1 1 auto !important; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 1px; align-content: start; }
+.ind-cat { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 8px 10px 3px; }
+.ind-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--fg); text-align: left; cursor: pointer; font: inherit; }
+.ind-item:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.ind-item .tx { display: grid; gap: 2px; min-width: 0; }
+.ind-item .t { font-weight: 600; font-size: 13.5px; }
+.ind-item .d { font-size: 11.5px; color: var(--muted); white-space: normal; }
+.ind-item .st { margin-left: auto; flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); color: var(--muted); font-size: 15px; }
+.ind-item.on .st { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ind-note { margin: 0; font-size: 11.5px; color: var(--muted); }
+.ind-empty { padding: 14px 10px; color: var(--muted); font-size: 13px; }
+.settings.ind-set { width: min(440px, calc(100% - 16px)); }
+.ind-none { margin: 0; font-size: 12.5px; color: var(--muted); }
+.set-foot { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .set-head { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 14px; }
 .settings .group { gap: 8px 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .settings .group:last-child { border-bottom: 0; padding-bottom: 0; }
@@ -612,7 +649,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   .seg button { padding: 5px 7px; }
   .quote .px { font-size: 19px; }
   .chip::before { width: 8px; height: 8px; }
-  .legend { font-size: 10.5px; gap: 1px 8px; max-width: calc(100% - 70px); }
+  .legend { font-size: 10.5px; gap: 1px 8px; }
+  .legend-box { max-width: calc(100% - 70px); }
   /* ten round buttons in one row on a 390px phone */
   .hdr-btns { gap: 4px; }
   .hdr-btns .btn { padding: 6px 7px; }
@@ -831,29 +869,37 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       </div>
       <div class="sync-status" id="syncStatus" aria-live="polite"></div>
     </div>
-    <div class="settings" id="settings" hidden role="dialog" aria-label="Индикаторы">
-      <div class="set-head"><span>Индикаторы</span><button class="btn sm" id="setClose" aria-label="Закрыть настройки">✕</button></div>
-      <div class="group">
-        <span class="label">FVG</span>
-        <label class="check"><input type="checkbox" id="fvgOn" checked> показать</label>
+    <div class="settings ind-pop" id="indPop" hidden role="dialog" aria-label="Индикаторы">
+      <div class="set-head"><span>Индикаторы</span><button class="btn sm" id="indClose" aria-label="Закрыть">✕</button></div>
+      <input class="ind-find" id="indFind" type="search" placeholder="Поиск: RSI, объём, FVG…" autocomplete="off" spellcheck="false" aria-label="Поиск индикатора">
+      <div class="ind-list" id="indList" role="list"></div>
+      <p class="ind-note">Тап — добавить на график, ещё тап — убрать. Настройки — двойной тап по названию индикатора на графике (или по самому индикатору).</p>
+    </div>
+    <div class="settings ind-set" id="settings" hidden role="dialog" aria-label="Настройки индикатора">
+      <div class="set-head"><span id="setTitle">Настройки</span><button class="btn sm" id="setClose" aria-label="Закрыть настройки">✕</button></div>
+      <div class="group" data-ind="fvg">
+        <label class="check" hidden><input type="checkbox" id="fvgOn" checked> показать</label>
         <label class="check"><input type="checkbox" id="fvgFilled"> закрытые</label>
         <label class="check" title="Минимальный размер гэпа в % от цены">мин % <input class="num" id="fvgMin" type="number" min="0" step="0.01" value="0.05"></label>
         <label class="check" title="Подпись в зоне: объём трёх свечей, которые создали гэп, и во сколько раз он больше обычного"><input type="checkbox" id="fvgVol"> объём</label>
         <label class="check" title="Насыщенность заливки FVG">заливка <input type="range" id="fvgAlpha" min="10" max="100" step="5" style="width:90px"></label>
         <span class="count" id="fvgCount"></span>
       </div>
-      <div class="group">
-        <span class="label">Слом</span>
-        <label class="check"><input type="checkbox" id="msOn" checked> BOS / CHoCH</label>
+      <div class="group" data-ind="ms">
+        <label class="check" hidden><input type="checkbox" id="msOn" checked> BOS / CHoCH</label>
         <label class="check" title="Сколько свечей слева и справа экстремум должен быть выше или ниже соседних, чтобы считаться свингом">свинг <input class="num" id="msLen" type="number" min="2" max="50" step="1" value="10"></label>
         <span class="trend" id="msTrend"></span>
       </div>
-      <div class="group">
-        <span class="label">Объём</span>
-        <label class="check"><input type="checkbox" id="volOn" checked> объём</label>
-        <label class="check" title="Профиль объёма по видимой части графика: POC и зона стоимости 70%"><input type="checkbox" id="vpOn"> профиль экрана</label>
-        <label class="check" title="Цена обновляет хай, а объём на этом движении меньше, чем на прошлом (и наоборот для лоёв). Пунктир на графике и на объёме"><input type="checkbox" id="vdOn" checked> дивергенции</label>
-        <label class="check" title="Кластеры (footprint): объём продаж и покупок по рынку на каждом уровне цены внутри свечи"><input type="checkbox" id="fpOn"> кластеры</label>
+      <div class="group" data-ind="vol">
+        <label class="check" hidden><input type="checkbox" id="volOn" checked> объём</label>
+        <label class="check" title="Цена обновляет хай, а объём на этом движении меньше, чем на прошлом (и наоборот для лоёв). Пунктир на графике и на объёме"><input type="checkbox" id="vdOn" checked> дивергенции объёма</label>
+      </div>
+      <div class="group" data-ind="vp">
+        <label class="check" hidden><input type="checkbox" id="vpOn"> профиль экрана</label>
+      </div>
+      <div class="group" data-ind="fp">
+        <label class="check" hidden><input type="checkbox" id="fpOn"> кластеры</label>
+        <span class="check">вид</span>
         <select class="num" id="fpMode" aria-label="Вид кластеров">
           <option value="vol">объём</option>
           <option value="bidask">продажи × покупки</option>
@@ -862,16 +908,18 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <label class="check" title="Шаг цены для кластеров. Пусто — подбирается сам">шаг <input class="num" id="fpStep" type="number" min="0" step="any" placeholder="авто"></label>
         <span class="count" id="fpStatus"></span>
       </div>
-      <div class="group">
-        <span class="label">Дельта</span>
-        <label class="check" title="Число над каждой свечой: покупки по рынку минус продажи по рынку"><input type="checkbox" id="deltaOn" checked> над свечами</label>
-        <label class="check" title="Столбики дельты внизу графика"><input type="checkbox" id="dhOn" checked> гистограмма</label>
-        <label class="check" title="Свечи, где дельта в несколько раз больше обычной при повышенном объёме, и уровень, пробой которого после них важен"><input type="checkbox" id="spOn" checked> всплески</label>
+      <div class="group" data-ind="delta">
+        <label class="check" hidden><input type="checkbox" id="deltaOn" checked> над свечами</label>
+      </div>
+      <div class="group" data-ind="dh">
+        <label class="check" hidden><input type="checkbox" id="dhOn" checked> гистограмма</label>
+      </div>
+      <div class="group" data-ind="sp">
+        <label class="check" hidden><input type="checkbox" id="spOn" checked> всплески</label>
         <label class="check" title="Во сколько раз дельта должна быть больше средней за последние 50 свечей">порог × <input class="num" id="spK" type="number" min="1.2" max="10" step="0.1" value="2.5"></label>
       </div>
-      <div class="group">
-        <span class="label">RSI</span>
-        <label class="check"><input type="checkbox" id="rsiOn" checked> показать</label>
+      <div class="group" data-ind="rsi">
+        <label class="check" hidden><input type="checkbox" id="rsiOn" checked> показать</label>
         <label class="check">длина <input class="num" id="rsiLen" type="number" min="2" max="100" step="1" value="14"></label>
         <select class="num" id="rsiType" aria-label="Сглаживание RSI">
           <option value="wilder">Уайлдер (как в TradingView)</option>
@@ -880,14 +928,13 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         </select>
         <label class="check" title="Цена обновляет хай, а RSI нет (и наоборот для лоёв). Сплошная линия на графике и на RSI"><input type="checkbox" id="rdOn" checked> дивергенции</label>
       </div>
-      <div class="group">
-        <span class="label">VZ канал</span>
-        <label class="check"><input type="checkbox" id="vzChan" checked> показать</label>
+      <div class="group" data-ind="vz">
+        <label class="check" hidden><input type="checkbox" id="vzChan" checked> показать</label>
         <label class="check" title="Точки, когда свеча вышла за внутреннюю полосу и закрылась обратно"><input type="checkbox" id="vzDots" checked> точки</label>
         <label class="check"><input type="checkbox" id="vzLines"> средняя и EMA 21/100</label>
         <label class="check"><input type="checkbox" id="vzNeutral"> нейтральная заливка</label>
       </div>
-      <div class="group" title="У 1H, 4H и 1D свои настройки канала: переключили таймфрейм — включились его настройки">
+      <div class="group" data-ind="vz" title="У 1H, 4H и 1D свои настройки канала: переключили таймфрейм — включились его настройки">
         <span class="check">настройки для <b id="vzTfName" style="margin-left:4px"></b></span>
         <label class="check" title="Длина средней линии">средняя <input class="num" id="vzBase" type="number" min="5" step="1"></label>
         <label class="check" title="Длина волатильности (ATR)">ATR <input class="num" id="vzAtr" type="number" min="5" step="1"></label>
@@ -895,12 +942,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <label class="check" title="Ширина внешней зоны (× ATR)">внешн. × <input class="num" id="vzOut" type="number" min="0.1" step="0.1"></label>
         <button class="btn sm" id="vzReset" title="Вернуть стандартные настройки для этого таймфрейма">по умолчанию</button>
       </div>
-      <div class="group">
-        <span class="label">VZ осциллятор</span>
-        <label class="check"><input type="checkbox" id="vzOsc" checked> показать</label>
+      <div class="group" data-ind="vzo">
+        <label class="check" hidden><input type="checkbox" id="vzOsc" checked> показать</label>
         <label class="check" title="Подсветка свечей, где осциллятор развернулся из крайней зоны у полосы канала"><input type="checkbox" id="vzBg" checked> подсветка сигналов</label>
       </div>
-      <div class="group" title="У 1H, 4H и 1D свои настройки осциллятора: переключили таймфрейм — включились его настройки">
+      <div class="group" data-ind="vzo" title="У 1H, 4H и 1D свои настройки осциллятора: переключили таймфрейм — включились его настройки">
         <span class="check">настройки для <b id="vzoTfName" style="margin-left:4px"></b></span>
         <label class="check" title="Длина RSI внутри стохастика">RSI <input class="num" id="vzoRsi" type="number" min="2" max="100" step="1"></label>
         <label class="check" title="Длина стохастика">стох. <input class="num" id="vzoSt" type="number" min="2" max="100" step="1"></label>
@@ -910,11 +956,14 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <label class="check">перепрод. <input class="num" id="vzOs" type="number" min="0" max="50" step="1"></label>
         <button class="btn sm" id="vzoReset" title="Вернуть стандартные настройки осциллятора для этого таймфрейма">по умолчанию</button>
       </div>
+      <p class="ind-none" id="setNone" hidden>Своих настроек у этого индикатора нет.</p>
+      <div class="set-foot"><button class="btn sm" id="setEye" title="Скрыть или показать, не убирая из списка">👁 Скрыть</button><button class="btn sm" id="setRemove">Убрать с графика</button></div>
     </div>
     <div id="chart"></div>
     <canvas id="underlay"></canvas>
     <canvas id="overlay"></canvas>
-    <div class="legend" id="legend" aria-live="off"></div>
+    <div class="legend-box" id="legendBox"><div class="legend" id="legend" aria-live="off"></div><div class="ind-leg" id="indLeg"></div></div>
+    <div id="bandLegs"></div>
     <div class="hint" id="hint" hidden></div>
     <div class="stylebar" id="stylebar" hidden>
       <div class="swatches" id="swColors" role="group" aria-label="Цвет" hidden></div>
@@ -2067,6 +2116,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       top += h;
     }
     series.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: total ? total + 0.03 : 0.08 } });
+    if (typeof renderInd === 'function' && indReady) renderInd();
   }
   function deltaPoint(b) {
     const d = 2 * Math.min(b.tb, b.v) - b.v;
@@ -2523,10 +2573,13 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       const y = paneH * bnd.top;
       ctx.strokeStyle = css('--line'); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(paneW, y); ctx.stroke();
-      let txt = names[id];
-      if (id === 'rsi') { const v = rsiVals[rsiVals.length - 1]; if (v != null) txt += ` · ${v.toFixed(1)}`; }
+      let val = '';
+      if (id === 'rsi') { const v = rsiVals[rsiVals.length - 1]; if (v != null) val = v.toFixed(1); }
+      // the indicator's legend row (renderInd) carries the name; only its live value is updated here
+      const row = indReady ? bandRow(id) : null;
+      if (row) { const el = row.querySelector('.val'); if (el && el.textContent !== val) el.textContent = val; continue; }
       ctx.fillStyle = css('--muted');
-      ctx.fillText(txt, 8, y + 12);
+      ctx.fillText(names[id] + (val ? ' · ' + val : ''), 8, y + 12);
     }
   }
 
@@ -3826,6 +3879,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         return;
       }
       if (state.multi) { state.multi = null; renderHint(); }
+      if (!sel && param.point && indChartClick(param.point.x, param.point.y)) return;
       // one tap selects a drawing (to move it); a double tap opens its settings: the calculator of a position,
       // the colour / width / text bar of any other drawing
       const dbl = sel && lastPick.id === sel && now - lastPick.t < 450;
@@ -4106,6 +4160,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   if (PANE) for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'])
     window.addEventListener(ev, () => { lastInput = Date.now(); }, { capture: true, passive: true });
   function render() {
+    if (indReady) placeBandLegs();
     // several charts on screen: the ones not being touched redraw about 15 times a second instead of every frame
     if (PANE && Date.now() - lastInput > 1500 && performance.now() - lastPaint < 66) { requestAnimationFrame(render); return; }
     lastPaint = performance.now();
@@ -5920,9 +5975,14 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function applyUi() {
     $('toolsBar').hidden = !uiCfg.tools;
     $('toolsToggle').setAttribute('aria-pressed', uiCfg.tools);
-    $('setToggle').setAttribute('aria-pressed', !$('settings').hidden);
+    $('setToggle').setAttribute('aria-pressed', !$('settings').hidden || !$('indPop').hidden);
   }
-  function setSettings(open) { $('settings').hidden = !open; if (open) { setSyncPop(false); setThemePop(false); setLayoutPop(false); floatCoinClose(); } applyUi(); }
+  function setSettings(open) {
+    $('settings').hidden = !open;
+    if (open) { $('indPop').hidden = true; setSyncPop(false); setThemePop(false); setLayoutPop(false); floatCoinClose(); }
+    else { $('indPop').hidden = true; setFor = null; }
+    applyUi();
+  }
   $('aiClose').addEventListener('click', closeAi);
   $('aiAsk').addEventListener('click', aiAsk);
   $('aiCopy').addEventListener('click', aiCopyText);
@@ -5936,7 +5996,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('undoBtn').addEventListener('click', undo);
   $('redoBtn').addEventListener('click', redo);
   $('toolsToggle').addEventListener('click', () => { uiCfg.tools = !uiCfg.tools; store.set('smc.ui', uiCfg); applyUi(); });
-  $('setToggle').addEventListener('click', () => setSettings($('settings').hidden));
+  $('setToggle').addEventListener('click', () => { if ($('indPop').hidden) setIndPop(true); else setSettings(false); });
   $('setClose').addEventListener('click', () => setSettings(false));
   applyUi();
   $('frToggle').addEventListener('click', () => setPanel($('fr').hidden));
@@ -6291,7 +6351,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (user) store.set('smc.coinDock', dock);
     else if (!open && wasDock) store.set('smc.coinDock', false);
     if (!open) return;
-    if (!dock) { $('settings').hidden = true; setThemePop(false); setSyncPop(false); setLayoutPop(false); }
+    if (!dock) { $('settings').hidden = true; $('indPop').hidden = true; setThemePop(false); setSyncPop(false); setLayoutPop(false); }
     applyUi();
     $('coinText').value = coins.join(', ');
     renderCoins();
@@ -6417,6 +6477,206 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('fvgOn').addEventListener('change', e => { fvgCfg.on = e.target.checked; store.set('smc.fvg', fvgCfg); });
   $('fvgFilled').addEventListener('change', e => { fvgCfg.filled = e.target.checked; store.set('smc.fvg', fvgCfg); });
   $('fvgMin').addEventListener('input', e => { fvgCfg.min = Math.max(0, +e.target.value || 0); store.set('smc.fvg', fvgCfg); computeFvg(); });
+
+  // ---------- indicators like TradingView: ⚙ Индикаторы adds them by name; the chart lists the added ones top left
+  // (a bottom panel's at the top of its panel): eye hides, ⚙ / double tap opens its own settings, ✕ takes it off.
+  // Showing = the old checkbox (fvgOn, rsiOn…), so every compute path stays as it was; added = smc.ind (order of adding).
+  const INDS = [
+    { id: 'fvg', cat: 'SMC', name: 'FVG — имбалансы', short: 'FVG', desc: 'Гэпы между свечами, открытые и закрытые', keys: 'fvg imbalance имбаланс гэп', chk: 'fvgOn', on: () => fvgCfg.on, par: () => (+fvgCfg.min ? fvgCfg.min + '%' : '') },
+    { id: 'ms', cat: 'SMC', name: 'Структура BOS / CHoCH', short: 'BOS / CHoCH', desc: 'Сломы структуры по свингам', keys: 'bos choch mss структура слом swing', chk: 'msOn', on: () => msCfg.on, par: () => String(msCfg.len) },
+    { id: 'vol', cat: 'Объём и дельта', name: 'Объём', desc: 'Столбики объёма внизу и дивергенции объёма', keys: 'volume объем', chk: 'volOn', on: () => volCfg.vol, band: 'vol' },
+    { id: 'vp', cat: 'Объём и дельта', name: 'Профиль объёма экрана', short: 'Профиль объёма', desc: 'POC и зона стоимости 70% по видимой части графика', keys: 'volume profile poc vah val профиль', chk: 'vpOn', on: () => volCfg.vp },
+    { id: 'fp', cat: 'Объём и дельта', name: 'Кластеры (footprint)', short: 'Кластеры', desc: 'Покупки и продажи по рынку на каждом уровне внутри свечи', keys: 'footprint cluster кластер', chk: 'fpOn', on: () => volCfg.fp, par: () => ({ vol: 'объём', bidask: 'продажи × покупки', delta: 'дельта' })[volCfg.fpMode] || '' },
+    { id: 'dh', cat: 'Объём и дельта', name: 'Дельта — гистограмма', short: 'Дельта', desc: 'Покупки минус продажи по рынку, столбики внизу', keys: 'delta cvd дельта', chk: 'dhOn', on: () => volCfg.dh, band: 'delta' },
+    { id: 'delta', cat: 'Объём и дельта', name: 'Дельта над свечами', desc: 'Число дельты над каждой свечой', keys: 'delta дельта', chk: 'deltaOn', on: () => volCfg.delta },
+    { id: 'sp', cat: 'Объём и дельта', name: 'Всплески дельты', desc: 'Свечи с дельтой в разы больше обычной и их уровни', keys: 'delta spike absorption поглощение всплеск', chk: 'spOn', on: () => volCfg.sp, par: () => '× ' + volCfg.spK },
+    { id: 'rsi', cat: 'Осцилляторы', name: 'RSI', desc: 'Индекс относительной силы и его дивергенции', keys: 'rsi relative strength осциллятор', chk: 'rsiOn', on: () => rsiCfg.on, band: 'rsi', par: () => String(rsiCfg.len) },
+    { id: 'vzo', cat: 'Осцилляторы', name: 'VZ осциллятор', desc: 'Стохастик RSI с сигналами у полос канала', keys: 'vz stoch стохастик осциллятор', chk: 'vzOsc', on: () => vzCfg.osc, band: 'vzo', par: () => { const o = vzO(); return `${o.rsi} ${o.st} ${o.k} ${o.d}`; } },
+    { id: 'vz', cat: 'Каналы', name: 'VZ канал', desc: 'Канал волатильности: средняя ± ATR', keys: 'vz channel atr канал', chk: 'vzChan', on: () => vzCfg.chan, par: () => { const p = vzP(); return `${p.base} ${p.atr}`; } },
+  ];
+  const indById = Object.fromEntries(INDS.map(x => [x.id, x]));
+  let indAdded = store.get('smc.ind', null);
+  if (!Array.isArray(indAdded)) { indAdded = INDS.filter(x => x.on()).map(x => x.id); store.set('smc.ind', indAdded); }
+  indAdded = indAdded.filter(id => indById[id]);
+  // something switched on another way (settings synced from an older version) is in the list too
+  for (const x of INDS) if (x.on() && !indAdded.includes(x.id)) indAdded.push(x.id);
+  const indSave = () => store.set('smc.ind', indAdded);
+  function indShow(x, on) {
+    const c = $(x.chk);
+    if (c.checked !== on) { c.checked = on; c.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
+  function indAdd(id) { if (!indAdded.includes(id)) { indAdded.push(id); indSave(); } indShow(indById[id], true); renderInd(); }
+  function indRemove(id) {
+    indAdded = indAdded.filter(v => v !== id); indSave(); indShow(indById[id], false);
+    if (setFor === id) setSettings(false);
+    renderInd();
+  }
+  function indEye(id) { const x = indById[id]; indShow(x, !x.on()); renderInd(); }
+
+  // the add dialog: a searchable list by group; a tap adds, a tap on an added one takes it off
+  function renderIndList() {
+    const q = $('indFind').value.trim().toLowerCase(), out = [];
+    let cat = null;
+    for (const x of INDS) {
+      if (q && !`${x.name} ${x.desc} ${x.keys || ''}`.toLowerCase().includes(q)) continue;
+      if (x.cat !== cat) { cat = x.cat; const h = document.createElement('div'); h.className = 'ind-cat'; h.textContent = cat; out.push(h); }
+      const on = indAdded.includes(x.id), b = document.createElement('button');
+      b.className = 'ind-item' + (on ? ' on' : ''); b.dataset.ind = x.id; b.setAttribute('aria-pressed', on);
+      b.title = on ? 'Убрать с графика' : 'Добавить на график';
+      const tx = document.createElement('span'); tx.className = 'tx';
+      const t = document.createElement('span'); t.className = 't'; t.textContent = x.name;
+      const d = document.createElement('span'); d.className = 'd'; d.textContent = x.desc;
+      const st = document.createElement('span'); st.className = 'st'; st.textContent = on ? '✓' : '+';
+      tx.append(t, d); b.append(tx, st); out.push(b);
+    }
+    if (!out.length) { const e = document.createElement('div'); e.className = 'ind-empty'; e.textContent = 'Ничего не нашлось'; out.push(e); }
+    $('indList').replaceChildren(...out);
+  }
+  function setIndPop(open) {
+    $('indPop').hidden = !open;
+    if (open) {
+      $('settings').hidden = true; setFor = null;
+      setSyncPop(false); setThemePop(false); setLayoutPop(false); floatCoinClose();
+      $('indFind').value = ''; renderIndList();
+      if (matchMedia('(hover: hover)').matches) $('indFind').focus();
+    }
+    applyUi();
+  }
+  $('indClose').addEventListener('click', () => setIndPop(false));
+  $('indFind').addEventListener('input', renderIndList);
+  $('indFind').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('indList').querySelector('.ind-item'); if (b) b.click(); } });
+  $('indList').addEventListener('click', e => {
+    const b = e.target.closest('.ind-item');
+    if (!b) return;
+    const id = b.dataset.ind;
+    if (indAdded.includes(id)) indRemove(id); else indAdd(id);
+    renderIndList();
+  });
+
+  // one indicator's settings: only its groups of the old panel are shown
+  let setFor = null;
+  function openIndSet(id) {
+    const x = indById[id];
+    if (!x) return;
+    setFor = id;
+    $('setTitle').textContent = x.name;
+    let any = false;
+    for (const g of $('settings').querySelectorAll('.group[data-ind]')) {
+      const show = g.dataset.ind === id && [...g.children].some(c => !c.hidden);
+      g.hidden = !show; any = any || show;
+    }
+    $('setNone').hidden = any;
+    setSettings(true);
+    renderSetFoot();
+  }
+  function renderSetFoot() {
+    const x = indById[setFor];
+    if (!x) return;
+    $('setEye').textContent = x.on() ? '👁 Скрыть' : '👁 Показать';
+    $('setEye').setAttribute('aria-pressed', !x.on());
+  }
+  $('setEye').addEventListener('click', () => { if (setFor) { indEye(setFor); renderSetFoot(); } });
+  $('setRemove').addEventListener('click', () => { if (setFor) indRemove(setFor); });
+  // a changed setting shows in the legend at once (RSI 14 → 21)
+  for (const ev of ['input', 'change']) $('settings').addEventListener(ev, () => { renderInd(); renderSetFoot(); });
+
+  // the legend rows
+  const IND_ICONS = {
+    eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  };
+  let indAct = null, indActTimer = null;
+  function indRow(x) {
+    const on = x.on(), r = document.createElement('div');
+    r.className = 'ind-row' + (on ? '' : ' off') + (indAct === x.id ? ' act' : '');
+    r.dataset.ind = x.id;
+    r.title = 'Двойной тап — настройки';
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = x.short || x.name;
+    r.append(nm);
+    const p = on && x.par ? x.par() : '';
+    if (p) { const s = document.createElement('span'); s.className = 'pr'; s.textContent = p; r.append(s); }
+    if (x.id === 'rsi' && on) { const v = document.createElement('span'); v.className = 'val'; r.append(v); }
+    for (const [k, icon, title] of [['eye', on ? IND_ICONS.eye : IND_ICONS.eyeOff, on ? 'Скрыть' : 'Показать'], ['set', IND_ICONS.gear, 'Настройки'], ['del', IND_ICONS.del, 'Убрать с графика']]) {
+      const b = document.createElement('button');
+      b.className = 'ib ' + k; b.dataset.k = k; b.title = title; b.setAttribute('aria-label', `${title}: ${x.name}`);
+      b.innerHTML = icon; r.append(b);
+    }
+    return r;
+  }
+  const bandPaneH = () => chartEl.clientHeight - chart.timeScale().height();
+  function renderInd() {
+    const top = [], low = [];
+    for (const id of indAdded) {
+      const x = indById[id];
+      if (x.band && x.on() && state.bands && state.bands[x.band]) low.push(indRow(x)); else top.push(indRow(x));
+    }
+    $('indLeg').replaceChildren(...top);
+    $('bandLegs').replaceChildren(...low);
+    bandLegsAt = '';
+    placeBandLegs();
+  }
+  // each bottom panel's row sits at the panel's top; checked every frame (cheap) as panels and the window resize
+  let bandLegsAt = '';
+  const bandRow = band => { for (const r of $('bandLegs').children) if (indById[r.dataset.ind].band === band) return r; return null; };
+  function placeBandLegs() {
+    const rows = $('bandLegs').children;
+    if (!rows.length || !state.bands) return;
+    const H = bandPaneH(), sig = H + JSON.stringify(state.bands);
+    if (sig === bandLegsAt) return;
+    bandLegsAt = sig;
+    for (const r of rows) { const b = state.bands[indById[r.dataset.ind].band]; if (b) r.style.top = Math.round(b.top * H + 3) + 'px'; }
+  }
+  let indTap = { id: null, t: 0 };
+  function onIndRowClick(e) {
+    const r = e.target.closest('.ind-row');
+    if (!r) return;
+    e.stopPropagation();
+    const id = r.dataset.ind, b = e.target.closest('.ib');
+    if (b) {
+      if (b.dataset.k === 'eye') indEye(id);
+      else if (b.dataset.k === 'set') openIndSet(id);
+      else indRemove(id);
+      return;
+    }
+    const now = Date.now();
+    if (indTap.id === id && now - indTap.t < 450) { indTap = { id: null, t: 0 }; openIndSet(id); return; }
+    indTap = { id, t: now };
+    // a tap shows the row's buttons for a while (a phone has no hover)
+    indAct = id; clearTimeout(indActTimer);
+    indActTimer = setTimeout(() => { indAct = null; renderInd(); }, 4000);
+    renderInd();
+  }
+  for (const el of [$('indLeg'), $('bandLegs')]) {
+    el.addEventListener('click', onIndRowClick);
+    el.addEventListener('dblclick', e => { e.stopPropagation(); });
+  }
+  // a double tap on the indicator itself: a bottom panel, or an FVG zone
+  function indAt(x, y) {
+    const H = bandPaneH();
+    if (state.bands) for (const [band, b] of Object.entries(state.bands)) if (y >= b.top * H + 6 && y <= (b.top + b.h) * H) {
+      const ind = INDS.find(v => v.band === band);
+      return ind && indAdded.includes(ind.id) ? ind.id : null;
+    }
+    if (fvgCfg.on && indAdded.includes('fvg') && state.fvgs) {
+      const L = chart.timeScale().coordinateToLogical(x), p = series.coordinateToPrice(y);
+      if (L != null && p != null) for (const z of state.fvgs) {
+        if (z.end != null && !fvgCfg.filled) continue;
+        if (L >= z.start + 0.5 && (z.end == null || L <= z.end) && p <= z.top && p >= z.bot) return 'fvg';
+      }
+    }
+    return null;
+  }
+  let indChartTap = { id: null, t: 0 };
+  function indChartClick(x, y) {
+    const id = indAt(x, y), now = Date.now();
+    if (id && indChartTap.id === id && now - indChartTap.t < 450) { indChartTap = { id: null, t: 0 }; openIndSet(id); return true; }
+    indChartTap = { id, t: now };
+    return false;
+  }
+  var indReady = true;
+  renderInd();
 
   document.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
@@ -6779,7 +7039,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function setAlertPop(open) {
     $('alertPop').hidden = !open;
     $('alertBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; setThemePop(false); setSyncPop(false); setLayoutPop(false); floatCoinClose(); applyUi(); renderAlertPop(); alertPull(); alertNewFill(0); }
+    if (open) { $('settings').hidden = true; $('indPop').hidden = true; setThemePop(false); setSyncPop(false); setLayoutPop(false); floatCoinClose(); applyUi(); renderAlertPop(); alertPull(); alertNewFill(0); }
   }
   // Alerts that rang while the app was not on screen stay in a strip at the top until looked at (a toast would be gone)
   function alertMissed(e) {
@@ -6979,6 +7239,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   window.addEventListener('pointerdown', e => {
     if (e.button > 0 || state.tool !== 'cursor' || brush.on || simDrag) return;
+    if (e.target.closest && e.target.closest('.ind-row')) return;
     const h = bandHit(e.clientX, e.clientY, e.pointerType !== 'mouse');
     if (!h) return;
     bandDrag = h;
@@ -7058,7 +7319,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function setThemePop(open) {
     $('themePop').hidden = !open;
     $('themeBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; setSyncPop(false); setLayoutPop(false); floatCoinClose(); applyUi(); }
+    if (open) { $('settings').hidden = true; $('indPop').hidden = true; setSyncPop(false); setLayoutPop(false); floatCoinClose(); applyUi(); }
     else if (bgPick) { bgPick = null; renderBg(); }
   }
   $('themeBtn').addEventListener('click', () => setThemePop($('themePop').hidden));
@@ -7860,7 +8121,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // Synced: drawings of every symbol, indicator settings, drawing style, calculator, footprint steps.
   // Kept per device: symbol and timeframe on screen, panel layout, the Claude API key.
   const SYNC_FILE = 'smc-chart-sync.json';
-  const SYNC_KEYS = ['smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.flags', 'smc.flagNames', 'smc.sheets', 'smc.alertKey', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc'];
+  const SYNC_KEYS = ['smc.ind', 'smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.flags', 'smc.flagNames', 'smc.sheets', 'smc.alertKey', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc'];
   const isSyncKey = k => SYNC_KEYS.includes(k) || k.startsWith('smc.draw.') || k.startsWith('smc.fpq.');
   const sync = Object.assign({ token: '', login: '', gist: '', rev: 0, dirty: false, at: 0 }, store.get('smc.sync', {}));
   const saveSync = () => { try { localStorage.setItem('smc.sync', JSON.stringify(sync)); } catch {} };
@@ -7885,7 +8146,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function setSyncPop(open) {
     $('syncPop').hidden = !open;
     $('syncBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; setThemePop(false); setLayoutPop(false); floatCoinClose(); applyUi(); renderSyncPop(); }
+    if (open) { $('settings').hidden = true; $('indPop').hidden = true; setThemePop(false); setLayoutPop(false); floatCoinClose(); applyUi(); renderSyncPop(); }
   }
 
   async function gh(path, opts = {}) {
@@ -8074,7 +8335,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function setLayoutPop(open) {
     $('layoutPop').hidden = !open;
     $('layoutBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; setThemePop(false); setSyncPop(false); floatCoinClose(); applyUi(); renderLayoutPop(); }
+    if (open) { $('settings').hidden = true; $('indPop').hidden = true; setThemePop(false); setSyncPop(false); floatCoinClose(); applyUi(); renderLayoutPop(); }
   }
   function renderLayoutPop() {
     const L = store.get('smc.layout', null);
@@ -8105,7 +8366,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       else if (m.smc === 'maxed') $('layMax').textContent = m.i === PANE.i ? 'Вернуть все графики' : 'Развернуть этот график';
     });
     // changes made on another chart: drawings of the same coin and the look apply in place, indicator settings reload the chart
-    const RELOAD_KEYS = ['smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.style', 'smc.bg'];
+    const RELOAD_KEYS = ['smc.ind', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.style', 'smc.bg'];
     let reloadTimer = null;
     const takeDrawings = () => {
       if (drag.on || brush.on || state.pending) { setTimeout(takeDrawings, 600); return; }

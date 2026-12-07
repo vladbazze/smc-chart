@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     pg.click('#tf button[data-tf="1h"]'); pg.wait_for_timeout(800)
     print(pg.evaluate("__s.fvgs.filter(z=>z.end==null).slice(-3).map(z=>[Math.round(z.vol),z.volX&&z.volX.toFixed(2)])"))
     pg.screenshot(path='fvg1.png', clip={'x':0,'y':130,'width':1000,'height':330})
-    pg.click('#setToggle'); pg.fill('#fvgAlpha','30'); pg.dispatch_event('#fvgAlpha','input'); pg.click('#setClose'); pg.wait_for_timeout(300)
+    pg.evaluate("__ind('fvg')"); pg.fill('#fvgAlpha','30'); pg.dispatch_event('#fvgAlpha','input'); pg.click('#setClose'); pg.wait_for_timeout(300)
     pg.screenshot(path='fvg2.png', clip={'x':0,'y':130,'width':1000,'height':330})
     pg.click('#themeBtn'); pg.click('#themeSeg button[data-theme="grey"]'); pg.click('#themeClose'); pg.wait_for_timeout(300)
     pg.screenshot(path='fvg3.png', clip={'x':0,'y':130,'width':1000,'height':330})

@@ -25,7 +25,7 @@ with sync_playwright() as pw:
     pg.goto('file://'+HERE+'/hook.html'); pg.evaluate("localStorage.clear(); localStorage.setItem('smc.theme', JSON.stringify('grey'))"); pg.reload(); pg.wait_for_timeout(1500)
     pg.click('#frToggle'); pg.wait_for_timeout(200)
     v0=pg.input_value('#frH'); pg.click('#frH + .num-spin button:first-child'); pg.click('#frH + .num-spin button:first-child'); print('frH', v0, '->', pg.input_value('#frH'))
-    pg.click('#setToggle'); pg.wait_for_timeout(200)
+    pg.evaluate("__ind('rsi')"); pg.wait_for_timeout(200)
     r0=pg.input_value('#rsiLen'); pg.click('#rsiLen + .num-spin button:last-child'); print('rsiLen', r0, '->', pg.input_value('#rsiLen'), 'stored', pg.evaluate("JSON.parse(localStorage.getItem('smc.rsi')||'{}').len"))
     pg.click('#setClose'); pg.screenshot(path='spin.png', clip={'x':1020,'y':140,'width':340,'height':120})
     b.close()

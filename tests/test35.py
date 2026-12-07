@@ -61,7 +61,7 @@ with sync_playwright() as pw:
     print('remote rev', rem['rev'], 'keys', sorted(rem['data'].keys()))
     A.screenshot(path='sync_a.png')
     # A changes RSI length -> pushed
-    A.click('#syncClose'); A.click('#setToggle'); A.fill('#rsiLen','21'); A.press('#rsiLen','Tab'); A.click('#setClose')
+    A.click('#syncClose'); A.evaluate("__ind('rsi')"); A.fill('#rsiLen','21'); A.press('#rsiLen','Tab'); A.click('#setClose')
     A.wait_for_timeout(3500)
     rem=json.loads(GISTS['g1']['files']['smc-chart-sync.json']['content'])
     print('after rsi: rev', rem['rev'], 'rsi', rem['data'].get('smc.rsi'))

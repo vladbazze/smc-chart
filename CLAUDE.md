@@ -24,6 +24,12 @@ often in the «Серый» look, and also on a Windows laptop.
 - `render()` runs every animation frame and redraws the overlay.
 - Future dates on the time axis: whitespace `futureSeries` (`FUTURE_BARS`).
 - Bottom panels (volume, delta, RSI, VZ oscillator) share the pane; heights in `bandH` (`smc.bandh`).
+- Indicators like TradingView (`INDS`): ⚙ «Индикаторы» opens `#indPop`, a searchable list by group; a tap adds / removes
+  (`indAdd` / `indRemove`, added list `smc.ind`, synced). Added ones are listed top left under the OHLC legend (`#indLeg`), a bottom
+  panel's at its panel top (`#bandLegs`, `placeBandLegs`; RSI's live value goes there instead of the canvas label): eye hides,
+  ⚙ / double tap on the row, the panel or an FVG zone (`indAt`) opens `openIndSet(id)` = the old `#settings` panel showing only
+  that indicator's `.group[data-ind]`. Shown/hidden is still the old checkbox (`fvgOn`, `rsiOn`…, now hidden), toggled with a
+  `change` event so every compute path stays the same. Tests open a settings page with `__ind('rsi')`.
 - Binance REST goes through `getJson`: after a 429/418 (IP ban, shared with Vlad's trading bots on the same network) every
   chart stops REST calls until Binance's time (`restHold`, shared in `smc.restHold`), shows «Пауза Binance» and reloads itself.
   Footprint history (`aggTrades`, weight 20) is paced by `fpTurn`: one call per `FP_GAP` = 2.5 s for the whole device (all panes

@@ -1,0 +1,45 @@
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, HERE)
+src=open('test82.py').read().split("    for name,(w,h,mob)")[0].replace("with sync_playwright() as pw:","pw=sync_playwright().start()\nif True:")
+exec(src)
+for name,(w,h,mob) in {'desk':(1280,800,False),'phone':(390,820,True)}.items():
+    ctx=b.new_context(viewport={'width':w,'height':h},is_mobile=mob,has_touch=mob,device_scale_factor=2 if mob else 1); ctx.route('**/*',route); pg=ctx.new_page(); pg.on('pageerror',lambda e:print('PAGEERR',e))
+    pg.goto('file://'+HERE+'/hook.html'); pg.evaluate("localStorage.clear(); localStorage.setItem('smc.fresh','true'); localStorage.setItem('smc.tf', JSON.stringify('1h'))"); pg.reload(); pg.wait_for_timeout(1500)
+    rows=lambda: pg.evaluate("[...document.querySelectorAll('.ind-row')].map(r=>r.dataset.ind+(r.classList.contains('off')?'(off)':'')+(r.parentElement.id==='bandLegs'?'@band':''))")
+    print(name,'fresh: rows',rows(),'stored',pg.evaluate("localStorage.getItem('smc.ind')"))
+    tap=(lambda s: pg.locator(s).first.tap()) if mob else (lambda s: pg.locator(s).first.click())
+    tap('#setToggle'); pg.wait_for_timeout(200)
+    print(' pop open', pg.is_visible('#indPop'), 'items', pg.locator('.ind-item').count())
+    tap('.ind-item[data-ind="rsi"]'); tap('.ind-item[data-ind="fvg"]'); tap('.ind-item[data-ind="vol"]'); pg.wait_for_timeout(200)
+    print(' after add: rsiOn', pg.evaluate("document.getElementById('rsiOn').checked"), 'rows', rows())
+    pg.fill('#indFind','дельт'); print(' search дельт ->', pg.evaluate("[...document.querySelectorAll('.ind-item')].map(b=>b.dataset.ind)"))
+    pg.screenshot(path=f'ind_pop_{name}.png')
+    tap('#indClose'); pg.wait_for_timeout(200)
+    pg.screenshot(path=f'ind_leg_{name}.png')
+    # double tap on the RSI row name → its settings
+    nm=pg.locator('#bandLegs .ind-row[data-ind="rsi"] .nm')
+    if mob: nm.tap(); pg.wait_for_timeout(120); nm.tap()
+    else: nm.dblclick()
+    pg.wait_for_timeout(250)
+    print(' settings open', pg.is_visible('#settings'), 'title', pg.inner_text('#setTitle'), 'groups', pg.evaluate("[...document.querySelectorAll('#settings .group[data-ind]')].filter(g=>!g.hidden).map(g=>g.dataset.ind)"))
+    pg.fill('#rsiLen','21'); pg.wait_for_timeout(150); print(' legend after len 21:', pg.inner_text('#bandLegs .ind-row[data-ind="rsi"]').replace('\n',' '))
+    pg.screenshot(path=f'ind_set_{name}.png')
+    tap('#setEye'); pg.wait_for_timeout(200); print(' eye -> rsiOn', pg.evaluate("document.getElementById('rsiOn').checked"), rows())
+    tap('#setClose'); pg.wait_for_timeout(200)
+    # phone: one tap on a row shows its buttons; eye shows it again
+    r='#indLeg .ind-row[data-ind="rsi"]'
+    if mob: pg.locator(r+' .nm').tap(); pg.wait_for_timeout(200); print(' act after tap', pg.evaluate(f"document.querySelector('{r}').classList.contains('act')"))
+    else: pg.hover(r)
+    tap(r+' .ib.eye'); pg.wait_for_timeout(250); print(' eye on again', rows())
+    # double tap inside the RSI panel → settings
+    bx=pg.locator('#chart').bounding_box(); bands=pg.evaluate("__s.bands"); H=pg.evaluate("document.getElementById('chart').clientHeight-__c.timeScale().height()")
+    y=bx['y']+(bands['rsi']['top']+bands['rsi']['h']/2)*H; x=bx['x']+bx['width']*0.4
+    if mob: pg.touchscreen.tap(x,y); pg.wait_for_timeout(150); pg.touchscreen.tap(x,y)
+    else: pg.mouse.click(x,y); pg.wait_for_timeout(120); pg.mouse.click(x,y)
+    pg.wait_for_timeout(300); print(' double tap in RSI panel -> settings', pg.is_visible('#settings'), pg.inner_text('#setTitle'))
+    tap('#setRemove'); pg.wait_for_timeout(200); print(' removed ->', rows(), pg.evaluate("localStorage.getItem('smc.ind')"))
+    # an old user (settings on, no smc.ind) gets the list made from what is on
+    pg.evaluate("localStorage.clear(); localStorage.setItem('smc.fresh','false'); localStorage.setItem('smc.tf', JSON.stringify('1h'))"); pg.reload(); pg.wait_for_timeout(1500)
+    print(' old user rows', rows())
+    ctx.close()
+b.close(); pw.stop()
