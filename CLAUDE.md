@@ -121,7 +121,8 @@ often in the «Серый» look, and also on a Windows laptop.
   bucketed by ~0.1 % of the price (`wallStep`), ranked by the biggest single order (a sum would always favour the thick
   books near the price), top n per side. `walls.track` ages them (dashed = new, solid after 10 min); a wall that drops
   below half its size is «снята» (price never came within 0.1 %, `wallWatch` tracks closes) or «исполнена», shown faded
-  3 min. `drawWalls` on the overlay: line, size bar at the right edge, caption plate (pushed apart, leader line);
+  3 min. `drawWalls` on the overlay: a thin light line, size bar at the right edge, a short caption (size; exchanges too on screens ≥700px)
+  right of the last candle; walls closer than 15px share one caption (the biggest), gone walls are a faded stub without text;
   the ladder of walls and each exchange's state (✓ / нет пары / лимит) in the settings card (`wallShow`). Test: test99.
 - «Магнит» checkbox is off by default and remembered per device (`smc.magnet`); Ctrl still snaps once.
 

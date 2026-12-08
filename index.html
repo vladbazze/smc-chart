@@ -2939,45 +2939,47 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
 
   function drawWalls(paneW, paneH) {
     if (!wallCfg.on || walls.sym !== state.symbol || !walls.list.length && !walls.gone.length) return;
-    const now = Date.now(), bull = css('--bull'), bear = css('--bear'), ink = css('--label-text') || css('--fg'), bg = css('--bg');
-    const max = Math.max(...walls.list.map(w => w.usd), 1), barW = Math.min(140, paneW * 0.16);
-    const prec = chartPrec(walls.px);
+    const now = Date.now(), bull = css('--bull'), bear = css('--bear'), bg = css('--bg');
+    const max = Math.max(...walls.list.map(w => w.usd), 1), barW = Math.min(110, paneW * 0.14);
+    const wide = paneW >= 700;
     ctx.save();
-    ctx.font = `600 10px ${css('--font-num')}`;
+    // pulled / filled walls: only a short faded dotted stub by the scale, no caption (the ladder in the settings lists them)
+    for (const g of walls.gone) {
+      const y = yOf(g.p);
+      if (y == null || y < 0 || y > paneH) continue;
+      ctx.globalAlpha = 0.3 * (1 - (now - g.at) / WALL_GONE_SHOW) + 0.08;
+      ctx.strokeStyle = g.side === 'bid' ? bull : bear; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+      ctx.beginPath(); ctx.moveTo(paneW - barW, y); ctx.lineTo(paneW, y); ctx.stroke();
+    }
+    ctx.setLineDash([]);
     const labs = [];
     for (const w of walls.list) {
       const y = yOf(w.p);
       if (y == null || y < 0 || y > paneH) continue;
       const col = w.side === 'bid' ? bull : bear, old = now - w.first >= WALL_OLD, rel = w.usd / max;
-      ctx.strokeStyle = col; ctx.globalAlpha = old ? 0.6 : 0.4; ctx.lineWidth = old ? 1 + rel : 1;
-      ctx.setLineDash(old ? [] : [5, 4]);
+      // a thin, light line across the chart so candles stay readable; new walls dashed
+      ctx.strokeStyle = col; ctx.globalAlpha = old ? 0.35 : 0.22; ctx.lineWidth = 1;
+      ctx.setLineDash(old ? [] : [4, 4]);
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(paneW, y); ctx.stroke();
-      ctx.setLineDash([]); ctx.globalAlpha = 0.75; ctx.fillStyle = col;
-      const bw = Math.max(3, rel * barW);
+      ctx.setLineDash([]); ctx.globalAlpha = 0.8; ctx.fillStyle = col;
+      const bw = Math.max(4, rel * barW);
       ctx.fillRect(paneW - bw, y - 3, bw, 6);
-      labs.push({ y, txt: `${wallUsd(w.usd)} ${wallTags(w)} · ${old ? wallAge(now - w.first) : 'новая'}`, x: paneW - barW - 6 });
+      labs.push({ y, usd: w.usd, col, x: paneW - bw - 5, txt: wallUsd(w.usd) + (wide ? '  ' + wallTags(w) : '') });
     }
-    for (const g of walls.gone) {
-      const y = yOf(g.p);
-      if (y == null || y < 0 || y > paneH) continue;
-      ctx.globalAlpha = 0.35 * (1 - (now - g.at) / WALL_GONE_SHOW) + 0.1;
-      ctx.strokeStyle = g.side === 'bid' ? bull : bear; ctx.lineWidth = 1; ctx.setLineDash([2, 4]);
-      ctx.beginPath(); ctx.moveTo(paneW * 0.5, y); ctx.lineTo(paneW, y); ctx.stroke(); ctx.setLineDash([]);
-      labs.push({ y, txt: `${g.filled ? 'исполнена' : 'снята'} ${wallUsd(g.usd)} ${fmt(g.p, prec)}`, x: paneW - barW - 6, faded: true });
-    }
-    // captions on a plate left of the bars, pushed apart so they never cover each other
-    labs.sort((a, b) => a.y - b.y);
-    let prevY = -Infinity;
-    for (const l of labs) {
-      const y = Math.max(l.y - 5, prevY + 13);
-      prevY = y;
-      const tw = ctx.measureText(l.txt).width, x = l.x - tw;
-      if (Math.abs(y - 4 - l.y) > 5) {   // pushed off its line: a short leader shows which line it belongs to
-        ctx.globalAlpha = 0.6; ctx.strokeStyle = ink; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(l.x + 3, y - 4); ctx.lineTo(l.x + 8, l.y); ctx.stroke();
-      }
-      ctx.globalAlpha = l.faded ? 0.55 : 0.85; ctx.fillStyle = bg; ctx.fillRect(x - 3, y - 10, tw + 6, 13);
-      ctx.globalAlpha = l.faded ? 0.6 : 1; ctx.fillStyle = ink; ctx.fillText(l.txt, x, y);
+    // captions: the size only (exchanges too on a wide screen), on the wall's own line next to its bar.
+    // Walls closer than a caption's height share one caption — the biggest — instead of being pushed into a column.
+    ctx.font = `600 ${wide ? 11 : 10.5}px ${css('--font-num')}`;
+    ctx.textBaseline = 'middle';
+    const placed = [], lastBar = state.bars[state.bars.length - 1];
+    const lastX = lastBar ? xOfTime(lastBar.time) : null;
+    for (const l of labs.sort((a, b) => b.usd - a.usd)) {
+      if (placed.some(y => Math.abs(y - l.y) < 15)) continue;
+      placed.push(l.y);
+      // right of the last candle where there is room (labels must not sit on candles), over the bar if need be
+      const tw = ctx.measureText(l.txt).width;
+      const right = Math.min(paneW - 3, Math.max(l.x, lastX != null ? lastX + 8 + tw : l.x)), x = right - tw;
+      ctx.globalAlpha = 0.82; ctx.fillStyle = bg; ctx.fillRect(x - 4, l.y - 7, tw + 8, 14);
+      ctx.globalAlpha = 1; ctx.fillStyle = l.col; ctx.fillText(l.txt, x, l.y + 0.5);
     }
     ctx.restore();
   }
