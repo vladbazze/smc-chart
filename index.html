@@ -379,6 +379,8 @@ select.num { width: auto; }
 .sw-tcol { font: 800 14px var(--font-ui); width: 30px; height: 28px; border-radius: 6px; border: 1px solid var(--line); background: var(--raise); color: var(--fg); cursor: pointer; box-shadow: inset 0 -4px 0 var(--tc, var(--fg)); }
 .tcol-pal { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; flex-basis: 100%; }
 .tcol-pal[hidden] { display: none; }
+.sw-fcol { background: var(--fc, var(--raise)); opacity: 1; box-shadow: none; }
+.sw-fcol::after { content: ''; display: block; margin: auto; width: 14px; height: 10px; border-radius: 2px; border: 1px solid var(--line); background: var(--fc2, transparent); }
 .tcol-pal .tc-auto { font-size: 12px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); background: none; color: var(--fg); cursor: pointer; }
 .tcol-pal .tc-auto[aria-pressed="true"] { border-color: var(--fg); }
 .tcol-pal input[type=color] { width: 28px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
@@ -641,6 +643,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
 .settings .group { gap: 8px 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .settings .group:last-child { border-bottom: 0; padding-bottom: 0; }
 .settings .group > .label { flex-basis: 100%; }
+.wall-src { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.wall-src .err { color: var(--bear); }
+.wall-list { flex-basis: 100%; font: 12px var(--font-num); display: grid; grid-template-columns: auto auto auto 1fr auto; gap: 2px 10px; }
+.wall-list .up { color: var(--bear); } .wall-list .dn { color: var(--bull); }
+.wall-list .mid { grid-column: 1 / -1; color: var(--muted); border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); padding: 1px 0; }
+.wall-list .muted { color: var(--muted); }
 @media (max-width: 560px) {
   .hide-sm { display: none; }
   .sym input { width: 86px; font-size: 13px; padding: 4px 6px; }
@@ -908,6 +916,15 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <label class="check" title="Шаг цены для кластеров. Пусто — подбирается сам">шаг <input class="num" id="fpStep" type="number" min="0" step="any" placeholder="авто"></label>
         <span class="count" id="fpStatus"></span>
       </div>
+      <div class="group" data-ind="walls">
+        <label class="check" hidden><input type="checkbox" id="wallOn"> крупные лимитки</label>
+        <label class="check" title="Во сколько раз заявка должна быть больше обычного уровня стакана той же биржи">порог × <input class="num" id="wallK" type="number" min="2" max="50" step="0.5" value="5"></label>
+        <label class="check" title="Насколько далеко от цены искать, в %">диапазон % <input class="num" id="wallRange" type="number" min="0.5" max="10" step="0.5" value="3"></label>
+        <label class="check" title="Сколько стен показывать над ценой и под ценой">сколько <input class="num" id="wallN" type="number" min="1" max="15" step="1" value="5"></label>
+        <span class="count" id="wallStatus"></span>
+        <span class="wall-src" id="wallSrc"></span>
+        <div class="wall-list" id="wallList" hidden></div>
+      </div>
       <div class="group" data-ind="delta">
         <label class="check" hidden><input type="checkbox" id="deltaOn" checked> над свечами</label>
       </div>
@@ -1015,6 +1032,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       </div>
       <div class="sb-extra" id="sbExtra">
         <label class="check" id="sbFill" title="Насколько плотная заливка: 0 — без заливки">заливка <input type="range" id="swFill" min="0" max="60" step="2" aria-label="Прозрачность заливки"></label>
+        <button class="sw-tcol sw-fcol" id="swFillCol" title="Цвет заливки" aria-expanded="false" aria-label="Цвет заливки"></button>
+        <div class="tcol-pal" id="swFillPal" hidden role="group" aria-label="Цвет заливки"></div>
         <button class="btn sm" id="swBorder" title="Контур зоны">контур</button>
         <button class="btn sm" id="swMid" title="Средняя линия 0,5">0,5</button>
         <button class="btn sm" id="swExtL" title="Продлить влево до края графика">← влево</button>
@@ -2718,6 +2737,251 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     mark(lo + vaLo * size, 'VAL', true);
   }
 
+  // ---------- big limit orders across exchanges («Стены») ----------
+  // Public order books of several exchanges, read straight from the page (all of them allow it, no keys). A REST snapshot
+  // of a futures book is shallow (Binance ±0.3 %, Bybit ±0.15 % for BTC), so far levels come from spot books, OKX and
+  // Hyperliquid. A level is a wall when it is k times bigger than an average level of the same exchange in the range:
+  // books differ in tick and depth, so each exchange is measured against itself before they are put together.
+  const WALL_SRCS = ['binf', 'bins', 'bybit', 'okx', 'cb', 'hl'];
+  const WALL_NAME = { binf: 'Binance фьюч.', bins: 'Binance спот', bybit: 'Bybit фьюч.', okx: 'OKX фьюч.', cb: 'Coinbase спот', hl: 'Hyperliquid' };
+  const WALL_TAG = { binf: 'BNf', bins: 'BN', bybit: 'BY', okx: 'OKX', cb: 'CB', hl: 'HL' };
+  // how often each book is read: Binance futures shares its weight budget with the bots, a Coinbase book is megabytes
+  const WALL_EVERY = { binf: 10e3, bins: 30e3, bybit: 10e3, okx: 10e3, cb: 60e3, hl: 10e3 };
+  const WALL_OLD = 10 * 60e3, WALL_GONE_SHOW = 3 * 60e3;
+  const wallCfg = Object.assign({ on: false, k: 5, range: 3, n: 5 }, store.get('smc.walls', {}));
+  wallCfg.src = Object.assign(Object.fromEntries(WALL_SRCS.map(s => [s, true])), wallCfg.src || {});
+  const walls = { sym: null, books: {}, next: {}, err: {}, busy: {}, okxCt: {}, list: [], track: new Map(), gone: [], px: 0 };
+
+  // names of the chart's coin on each exchange; 1000PEPEUSDT is priced per 1000 coins, PEPEUSDT on spot per one
+  function wallNames(sym) {
+    const m = /^(1000000|10000|1000)?([A-Z0-9]+?)USDT$/.exec(sym);
+    if (!m) return null;
+    const mult = m[1] ? +m[1] : 1, base = m[2];
+    return { mult, binf: sym, bins: base + 'USDT', bybit: sym, okx: base + '-USDT-SWAP', cb: base + '-USD', hl: mult === 1000 ? 'k' + base : mult === 1 ? base : null };
+  }
+  async function wallJson(url, body) {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 12000);
+    try {
+      const r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ac.signal } : { signal: ac.signal });
+      if (r.status === 400 || r.status === 404) throw 'нет пары';
+      if (r.status === 429 || r.status === 418) throw 'лимит запросов';
+      if (!r.ok) throw 'ошибка ' + r.status;
+      return await r.json();
+    } finally { clearTimeout(to); }
+  }
+  // [[price, qty]] → [[chart price, $]]; ct = contract size (OKX counts contracts)
+  const wallRows = (rows, mult, ct = 1) => rows.map(r => [+r[0] * mult, +r[0] * +r[1] * ct]).filter(r => r[1] > 0);
+  const wallBook = (b, a, mult, ct) => ({ bid: wallRows(b, mult, ct), ask: wallRows(a, mult, ct) });
+  const WALL_FETCH = {
+    async binf(n) { const j = await getJson(`${REST}/depth?symbol=${n.binf}&limit=500`); return wallBook(j.bids, j.asks, 1); },
+    async bins(n) { const j = await wallJson(`https://api.binance.com/api/v3/depth?symbol=${n.bins}&limit=5000`); return wallBook(j.bids, j.asks, n.mult); },
+    async bybit(n) {
+      const j = await wallJson(`https://api.bybit.com/v5/market/orderbook?category=linear&symbol=${n.bybit}&limit=500`);
+      if (j.retCode || !j.result || !j.result.b) throw 'нет пары';
+      return wallBook(j.result.b, j.result.a, 1);
+    },
+    async okx(n) {
+      let ct = walls.okxCt[n.okx];
+      if (ct == null) {
+        const i = await wallJson(`https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId=${n.okx}`);
+        ct = walls.okxCt[n.okx] = +(i.data && i.data[0] && i.data[0].ctVal) || 0;
+      }
+      if (!ct) throw 'нет пары';
+      const j = await wallJson(`https://www.okx.com/api/v5/market/books-full?instId=${n.okx}&sz=5000`);
+      const d = j.data && j.data[0];
+      if (!d) throw 'нет пары';
+      return wallBook(d.bids, d.asks, n.mult, ct);
+    },
+    async cb(n) { const j = await wallJson(`https://api.exchange.coinbase.com/products/${n.cb}/book?level=2`); return wallBook(j.bids, j.asks, n.mult); },
+    async hl(n) {
+      if (!n.hl) throw 'нет пары';
+      // 3 significant figures: levels grouped by ~0.2 % of the price, so 20 levels reach several % from it
+      const j = await wallJson('https://api.hyperliquid.xyz/info', { type: 'l2Book', coin: n.hl, nSigFigs: 3 });
+      if (!j || !j.levels) throw 'нет пары';
+      return wallBook(j.levels[0].map(l => [l.px, l.sz]), j.levels[1].map(l => [l.px, l.sz]), 1);
+    },
+  };
+  // bucket ≈ 0.1 % of the price, rounded to 1/2/2.5/5 × 10^k
+  function wallStep(px) {
+    const raw = px * 0.001, e = Math.pow(10, Math.floor(Math.log10(raw)));
+    for (const m of [1, 2, 2.5, 5, 10]) if (m * e >= raw) return m * e;
+    return 10 * e;
+  }
+  function wallReset() {
+    walls.sym = state.symbol; walls.books = {}; walls.next = {}; walls.err = {}; walls.list = []; walls.track = new Map(); walls.gone = [];
+    wallShow();
+  }
+  function wallTick() {
+    if (!wallCfg.on || document.hidden || !state.bars.length || isDom(state.symbol)) return;
+    if (walls.sym !== state.symbol) wallReset();
+    wallWatch();
+    const n = wallNames(state.symbol);
+    if (!n) return;
+    const now = Date.now(), sym = state.symbol;
+    for (const s of WALL_SRCS) {
+      if (!wallCfg.src[s] || walls.busy[s] || now < (walls.next[s] || 0)) continue;
+      walls.busy[s] = true;
+      walls.next[s] = now + WALL_EVERY[s];
+      WALL_FETCH[s](n).then(b => {
+        if (walls.sym !== sym) return;
+        walls.books[s] = Object.assign(b, { t: Date.now() }); walls.err[s] = null;
+        wallBuild();
+      }, e => {
+        if (walls.sym !== sym) return;
+        walls.err[s] = e === 'hold' ? 'пауза Binance' : typeof e === 'string' ? e : 'нет связи';
+        // a coin missing on an exchange is not asked again for 10 minutes, other errors in a minute
+        walls.next[s] = Date.now() + (walls.err[s] === 'нет пары' ? 600e3 : 60e3);
+        delete walls.books[s];
+        wallShow();
+      }).finally(() => { walls.busy[s] = false; });
+    }
+  }
+  // how far the price went while a wall stood (the candle's own low/high may be from before the wall appeared)
+  function wallWatch() {
+    const last = state.bars[state.bars.length - 1];
+    if (!last) return;
+    for (const t of walls.track.values()) { t.lo = Math.min(t.lo, last.close); t.hi = Math.max(t.hi, last.close); }
+  }
+  setInterval(wallTick, 2000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wallTick(); });
+
+  function wallBuild() {
+    const last = state.bars[state.bars.length - 1];
+    if (!last) return;
+    const px = walls.px = last.close, step = wallStep(px), now = Date.now();
+    const lo = px * (1 - wallCfg.range / 100), hi = px * (1 + wallCfg.range / 100);
+    const sides = { bid: new Map(), ask: new Map() };   // bucket → { p, big, usd, by: {src: $} }
+    for (const s of WALL_SRCS) {
+      const b = walls.books[s];
+      if (!b || !wallCfg.src[s] || now - b.t > 4 * WALL_EVERY[s]) continue;
+      for (const side of ['bid', 'ask']) {
+        // only the resting side of the price: a crossed level in a stale snapshot is not a wall
+        const rows = b[side].filter(([p]) => p >= lo && p <= hi && (side === 'bid' ? p <= px * 1.0005 : p >= px * 0.9995));
+        if (rows.length < 3) continue;
+        const avg = rows.reduce((a, r) => a + r[1], 0) / rows.length;
+        for (const [p, usd] of rows) {
+          if (usd < wallCfg.k * avg) continue;
+          const key = Math.round(p / step) * step;
+          let w = sides[side].get(key);
+          if (!w) sides[side].set(key, w = { p, big: 0, usd: 0, by: {} });
+          w.usd += usd; w.by[s] = (w.by[s] || 0) + usd;
+          if (usd > w.big) { w.big = usd; w.p = p; }   // the line goes at the biggest single order of the bucket
+        }
+      }
+    }
+    // rank by the biggest single order, not by the sum: near the price every book is thick, a sum would always win there
+    const list = [];
+    for (const side of ['bid', 'ask']) {
+      const top = [...sides[side].entries()].sort((a, b) => b[1].big - a[1].big).slice(0, wallCfg.n);
+      for (const [key, w] of top) {
+        const id = side + ':' + key;
+        let t = walls.track.get(id);
+        if (!t) walls.track.set(id, t = { first: now, max: 0, lo: last.close, hi: last.close });
+        t.last = now; t.max = Math.max(t.max, w.usd); t.p = w.p; t.side = side;
+        list.push(Object.assign(w, { side, id, first: t.first }));
+      }
+    }
+    // a wall that left the list: still there (just outranked) → keep watching; mostly gone → pulled or filled
+    for (const [id, t] of walls.track) {
+      if (t.last === now) continue;
+      const w = sides[t.side].get(+id.split(':')[1]);
+      if (w && w.usd >= t.max * 0.5) { t.last = now; continue; }
+      walls.track.delete(id);
+      if (now - t.first < 60e3) continue;   // a blink of a minute is not worth a mark
+      const reached = t.side === 'bid' ? Math.min(t.lo, last.close) <= t.p * 1.001 : Math.max(t.hi, last.close) >= t.p * 0.999;
+      walls.gone.push({ p: t.p, side: t.side, usd: t.max, at: now, filled: reached });
+    }
+    walls.gone = walls.gone.filter(g => now - g.at < WALL_GONE_SHOW);
+    walls.list = list;
+    wallShow();
+  }
+
+  const wallUsd = v => v >= 1e9 ? `$${(v / 1e9).toFixed(1).replace('.', ',')}B` : v >= 1e6 ? `$${(v / 1e6).toFixed(1).replace('.', ',')}M` : `$${Math.round(v / 1e3)}K`;
+  const wallAge = ms => { const m = Math.floor(ms / 60e3); return m < 1 ? 'новая' : m < 60 ? m + ' мин' : Math.floor(m / 60) + ' ч ' + (m % 60) + ' мин'; };
+  const wallTags = w => Object.keys(w.by).sort((a, b) => w.by[b] - w.by[a]).map(s => WALL_TAG[s]).join('·');
+
+  // the settings card: exchanges with their state and the current walls as a small ladder
+  function wallShow() {
+    const box = $('wallSrc');
+    if (!box) return;
+    if (!box.childElementCount) {
+      for (const s of WALL_SRCS) {
+        const l = document.createElement('label');
+        l.className = 'check';
+        l.innerHTML = `<input type="checkbox" data-src="${s}"> ${WALL_NAME[s]} <span class="st"></span>`;
+        l.querySelector('input').checked = wallCfg.src[s];
+        l.querySelector('input').addEventListener('change', e => {
+          wallCfg.src[s] = e.target.checked; store.set('smc.walls', wallCfg);
+          if (!e.target.checked) delete walls.books[s]; else walls.next[s] = 0;
+          wallBuild(); wallTick();
+        });
+        box.appendChild(l);
+      }
+    }
+    for (const l of box.children) {
+      const s = l.querySelector('input').dataset.src, st = l.querySelector('.st');
+      const err = walls.err[s], ok = walls.books[s];
+      st.className = 'st' + (err ? ' err' : '');
+      st.textContent = !wallCfg.on || !wallCfg.src[s] ? '' : err ? '— ' + err : ok ? '✓' : '…';
+    }
+    const dom = isDom(state.symbol) || !wallNames(state.symbol);
+    $('wallStatus').textContent = !wallCfg.on ? '' : dom ? 'только для монет' : walls.list.length ? `${walls.list.length} стен` : 'ищу…';
+    const lb = $('wallList');
+    lb.hidden = !wallCfg.on || dom || !walls.list.length;
+    if (lb.hidden) return;
+    const prec = chartPrec(walls.px), now = Date.now(), row = w =>
+      `<span class="${w.side === 'ask' ? 'up' : 'dn'}">${w.side === 'ask' ? '▲' : '▼'} ${fmt(w.p, prec)}</span>` +
+      `<span>${wallUsd(w.usd)}</span><span class="muted">${((w.p / walls.px - 1) * 100).toFixed(2).replace('.', ',')}%</span>` +
+      `<span>${wallTags(w)}</span><span class="muted">${wallAge(now - w.first)}</span>`;
+    const asks = walls.list.filter(w => w.side === 'ask').sort((a, b) => b.p - a.p), bids = walls.list.filter(w => w.side === 'bid').sort((a, b) => b.p - a.p);
+    lb.innerHTML = asks.map(row).join('') + `<span class="mid">цена ${fmt(walls.px, prec)}</span>` + bids.map(row).join('');
+  }
+
+  function drawWalls(paneW, paneH) {
+    if (!wallCfg.on || walls.sym !== state.symbol || !walls.list.length && !walls.gone.length) return;
+    const now = Date.now(), bull = css('--bull'), bear = css('--bear'), ink = css('--label-text') || css('--fg'), bg = css('--bg');
+    const max = Math.max(...walls.list.map(w => w.usd), 1), barW = Math.min(140, paneW * 0.16);
+    const prec = chartPrec(walls.px);
+    ctx.save();
+    ctx.font = `600 10px ${css('--font-num')}`;
+    const labs = [];
+    for (const w of walls.list) {
+      const y = yOf(w.p);
+      if (y == null || y < 0 || y > paneH) continue;
+      const col = w.side === 'bid' ? bull : bear, old = now - w.first >= WALL_OLD, rel = w.usd / max;
+      ctx.strokeStyle = col; ctx.globalAlpha = old ? 0.6 : 0.4; ctx.lineWidth = old ? 1 + rel : 1;
+      ctx.setLineDash(old ? [] : [5, 4]);
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(paneW, y); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 0.75; ctx.fillStyle = col;
+      const bw = Math.max(3, rel * barW);
+      ctx.fillRect(paneW - bw, y - 3, bw, 6);
+      labs.push({ y, txt: `${wallUsd(w.usd)} ${wallTags(w)} · ${old ? wallAge(now - w.first) : 'новая'}`, x: paneW - barW - 6 });
+    }
+    for (const g of walls.gone) {
+      const y = yOf(g.p);
+      if (y == null || y < 0 || y > paneH) continue;
+      ctx.globalAlpha = 0.35 * (1 - (now - g.at) / WALL_GONE_SHOW) + 0.1;
+      ctx.strokeStyle = g.side === 'bid' ? bull : bear; ctx.lineWidth = 1; ctx.setLineDash([2, 4]);
+      ctx.beginPath(); ctx.moveTo(paneW * 0.5, y); ctx.lineTo(paneW, y); ctx.stroke(); ctx.setLineDash([]);
+      labs.push({ y, txt: `${g.filled ? 'исполнена' : 'снята'} ${wallUsd(g.usd)} ${fmt(g.p, prec)}`, x: paneW - barW - 6, faded: true });
+    }
+    // captions on a plate left of the bars, pushed apart so they never cover each other
+    labs.sort((a, b) => a.y - b.y);
+    let prevY = -Infinity;
+    for (const l of labs) {
+      const y = Math.max(l.y - 5, prevY + 13);
+      prevY = y;
+      const tw = ctx.measureText(l.txt).width, x = l.x - tw;
+      if (Math.abs(y - 4 - l.y) > 5) {   // pushed off its line: a short leader shows which line it belongs to
+        ctx.globalAlpha = 0.6; ctx.strokeStyle = ink; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(l.x + 3, y - 4); ctx.lineTo(l.x + 8, l.y); ctx.stroke();
+      }
+      ctx.globalAlpha = l.faded ? 0.55 : 0.85; ctx.fillStyle = bg; ctx.fillRect(x - 3, y - 10, tw + 6, 13);
+      ctx.globalAlpha = l.faded ? 0.6 : 1; ctx.fillStyle = ink; ctx.fillText(l.txt, x, y);
+    }
+    ctx.restore();
+  }
+
   // ---------- footprint (clusters) ----------
   // Trades are kept per minute: price level → [sold by market, bought by market].
   // A candle of any timeframe is the sum of its minutes, so switching 1m / 5m / 1H reuses the same data.
@@ -4202,6 +4466,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       drawAiBand(priceH);
       if (vzCfg.chan) drawVZ(paneW, priceH);
       if (volCfg.vp) drawProfile(paneW, priceH);
+      drawWalls(paneW, priceH);
       if (volCfg.fp) drawFootprint(paneW, priceH); else fp.tops = null;
       if (volCfg.delta) drawCandleDeltas(priceH);
       drawUser(paneW);
@@ -4330,9 +4595,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // extra options per drawing type, with their defaults
   const TYPE_OPTS = {
     trend: { extL: false, extR: false },
-    channel: { fill: 0.1, mid: true, extL: false, extR: false },
-    rect: { fill: 0.14, border: true, mid: false, extL: false, extR: false },
-    circle: { fill: 0.12, border: true },
+    channel: { fill: 0.1, fillColor: '', mid: true, extL: false, extR: false },
+    rect: { fill: 0.14, fillColor: '', border: true, mid: false, extL: false, extR: false },
+    circle: { fill: 0.12, fillColor: '', border: true },
+    pattern: { fill: 0.12, fillColor: '' },   // only head and shoulders and the triangle have an area (patFill)
     fib: { fill: 0.1, extL: false, extR: false, prices: true, levels: null, fibLab: 'left' },
   };
   // Fibonacci: level 0 sits at the second click (end of the move), 1 at the first; 0.5 is the middle (premium / discount)
@@ -4387,6 +4653,15 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (st.extR) r = Math.max(r, W);
     return [l, r];
   }
+  const patFill = d => d.type !== 'pattern' || d.kind === 'hs' || d.kind === 'tri';
+  // a shape's fill under the candles: its own colour if one was picked, else the line's (the stroke colour of the moment)
+  function shapeFill(st, paint) {
+    if (!(st.fill > 0)) return;
+    const prev = ctx.fillStyle;
+    ctx.globalAlpha = st.fill; ctx.fillStyle = st.fillColor || prev;
+    underFill(paint);
+    ctx.globalAlpha = 1; ctx.fillStyle = prev;
+  }
   function strokeDrawing(d, color, selected) {
     const st = styleOf(d);
     color = color || st.color;
@@ -4418,9 +4693,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const at = (a, b, x) => b[0] === a[0] ? a[1] : a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
     if (d.kind === 'hs' && all) {
       // the neckline through both troughs, from the start to past the end; a light fill over the pattern
-      ctx.globalAlpha = 0.12; ctx.fillStyle = col;
-      underFill(() => { ctx.beginPath(); ctx.moveTo(...xy[0]); for (const q of xy.slice(1)) ctx.lineTo(...q); ctx.closePath(); ctx.fill(); });
-      ctx.globalAlpha = 1;
+      shapeFill(st, () => { ctx.beginPath(); ctx.moveTo(...xy[0]); for (const q of xy.slice(1)) ctx.lineTo(...q); ctx.closePath(); ctx.fill(); });
       const x0 = xy[0][0], x1 = xy[6][0] + (xy[6][0] - xy[5][0]) * 0.6;
       ctx.save(); ctx.setLineDash([6, 4]); line([x0, at(xy[2], xy[4], x0)], [x1, at(xy[2], xy[4], x1)]); ctx.restore();
     }
@@ -4431,9 +4704,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       let xe = Math.max(C[0], D[0]) + Math.abs(D[0] - A[0]) * 0.4;
       if (Math.abs(k1 - k2) > 1e-9) { const xm = (B[1] - A[1] + k1 * A[0] - k2 * B[0]) / (k1 - k2); if (xm > Math.max(C[0], D[0]) && xm < xe * 3) xe = xm; }
       const ua = [xe, at(A, C, xe)], lb = [xe, at(B, D, xe)];
-      ctx.globalAlpha = 0.12; ctx.fillStyle = col;
-      underFill(() => { ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...ua); ctx.lineTo(...lb); ctx.lineTo(...B); ctx.closePath(); ctx.fill(); });
-      ctx.globalAlpha = 1;
+      shapeFill(st, () => { ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...ua); ctx.lineTo(...lb); ctx.lineTo(...B); ctx.closePath(); ctx.fill(); });
       line(A, ua); line(B, lb);
     }
     // the zigzag itself
@@ -4535,11 +4806,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       const st = styleOf(d), lw = ctx.lineWidth, dash = ctx.getLineDash();
       const [ax1, ay1, ax2, ay2] = extendSeg(g.x1, g.y1, g.x2, g.y2, st.extL, st.extR);
       const [bx1, by1, bx2, by2] = extendSeg(g.x1, g.y1o, g.x2, g.y2o, st.extL, st.extR);
-      if (st.fill > 0) {
-        ctx.globalAlpha = st.fill;
-        underFill(() => { ctx.beginPath(); ctx.moveTo(ax1, ay1); ctx.lineTo(ax2, ay2); ctx.lineTo(bx2, by2); ctx.lineTo(bx1, by1); ctx.closePath(); ctx.fill(); });
-        ctx.globalAlpha = 1;
-      }
+      shapeFill(st, () => { ctx.beginPath(); ctx.moveTo(ax1, ay1); ctx.lineTo(ax2, ay2); ctx.lineTo(bx2, by2); ctx.lineTo(bx1, by1); ctx.closePath(); ctx.fill(); });
       ctx.beginPath(); ctx.moveTo(ax1, ay1); ctx.lineTo(ax2, ay2); ctx.moveTo(bx1, by1); ctx.lineTo(bx2, by2); ctx.stroke();
       if (st.mid) {
         ctx.setLineDash([4, 4]); ctx.globalAlpha = 0.7; ctx.lineWidth = Math.max(1, lw * 0.6);
@@ -4567,7 +4834,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (d.type === 'circle') {
       // centre at the first point, through the second; round on screen at any zoom
       const st = styleOf(d), r = Math.hypot(x2 - x1, y2 - y1);
-      if (st.fill > 0) { ctx.globalAlpha = st.fill; underFill(() => { ctx.beginPath(); ctx.arc(x1, y1, r, 0, Math.PI * 2); ctx.fill(); }); ctx.globalAlpha = 1; }
+      shapeFill(st, () => { ctx.beginPath(); ctx.arc(x1, y1, r, 0, Math.PI * 2); ctx.fill(); });
       if (st.border) underFill(() => { ctx.beginPath(); ctx.arc(x1, y1, r, 0, Math.PI * 2); ctx.stroke(); });
       return [[x1, y1], [x2, y2]];
     }
@@ -4576,7 +4843,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
     } else {
       const st = styleOf(d), [l, r] = rectSpan(d, x1, x2), top = Math.min(y1, y2), h = Math.abs(y2 - y1);
-      if (st.fill > 0) { ctx.globalAlpha = st.fill; underFill(() => ctx.fillRect(l, top, r - l, h)); ctx.globalAlpha = 1; }
+      shapeFill(st, () => ctx.fillRect(l, top, r - l, h));
       if (st.border) underFill(() => ctx.strokeRect(l, top, r - l, h));
       if (st.mid) {
         const lw = ctx.lineWidth, dash = ctx.getLineDash();
@@ -5641,10 +5908,15 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     for (const b of $('swWidth').children) b.setAttribute('aria-pressed', +b.dataset.w === st.width);
     for (const b of $('swDash').children) b.setAttribute('aria-pressed', b.dataset.dash === st.dash);
     // options that only some shapes have
-    const has = k => k in (TYPE_OPTS[d.type] || {});
+    const has = k => k in (TYPE_OPTS[d.type] || {}) && (!k.startsWith('fill') || patFill(d));
     $('sbFill').hidden = !has('fill'); $('swBorder').hidden = !has('border'); $('swMid').hidden = !has('mid');
     $('swExtL').hidden = $('swExtR').hidden = !has('extL');
-    $('sbExtra').hidden = !Object.keys(TYPE_OPTS[d.type] || {}).length;
+    $('sbExtra').hidden = !['fill', 'border', 'mid', 'extL'].some(has);
+    $('swFillCol').hidden = !has('fillColor');
+    if (!has('fillColor')) $('swFillPal').hidden = true;
+    $('swFillCol').style.setProperty('--fc', 'var(--raise)');
+    $('swFillCol').style.setProperty('--fc2', st.fillColor || st.color);
+    for (const b of $('swFillPal').children) b.setAttribute('aria-pressed', (b.dataset.color || '') === (st.fillColor || ''));
     $('sbFib').hidden = d.type !== 'fib';
     if (d.type === 'fib') {
       const box = $('fibChips');
@@ -5758,6 +6030,23 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     pal.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTc(b.dataset.color); });
     own.addEventListener('input', e => setTc(e.target.value));
     $('swTextCol').addEventListener('click', () => { pal.hidden = !pal.hidden; $('swTextCol').setAttribute('aria-expanded', !pal.hidden); });
+  }
+  // fill colour of a zone, circle, channel or pattern: «Как линия» = the line's colour
+  {
+    const pal = $('swFillPal');
+    const auto = document.createElement('button'); auto.className = 'tc-auto'; auto.textContent = 'Как линия'; auto.dataset.color = ''; pal.append(auto);
+    for (const c of ['#000000', '#ffffff', '#787b86', '#f23645', '#ff9800', '#f7c600', '#089981', '#00bcd4', '#2962ff', '#9c27b0', '#e91e63']) pal.append(swatch(c));
+    const own = document.createElement('input'); own.type = 'color'; own.title = 'Свой цвет'; own.setAttribute('aria-label', 'Свой цвет заливки'); pal.append(own);
+    const setFc = c => {
+      const d = selectedDrawing();
+      if (!d) return;
+      // picking a colour while the fill is off turns it on, otherwise nothing would change on the chart
+      const st = styleOf(d);
+      applyStyle(c && !(st.fill > 0) ? { fillColor: c, fill: (TYPE_OPTS[d.type] || {}).fill || 0.12 } : { fillColor: c });
+    };
+    pal.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setFc(b.dataset.color); });
+    own.addEventListener('input', e => setFc(e.target.value));
+    $('swFillCol').addEventListener('click', () => { pal.hidden = !pal.hidden; $('swFillCol').setAttribute('aria-expanded', !pal.hidden); });
   }
   $('swPrice').addEventListener('change', e => {
     const d = selectedDrawing(), v = parseFloat(e.target.value.replace(/\s/g, '').replace(',', '.'));
@@ -6470,6 +6759,18 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (!(v >= 2 && v <= 50)) return;
     msCfg.len = v; store.set('smc.ms', msCfg); computeStructure();
   });
+  // walls (big limit orders)
+  const saveWall = () => store.set('smc.walls', wallCfg);
+  $('wallOn').checked = wallCfg.on; $('wallK').value = wallCfg.k; $('wallRange').value = wallCfg.range; $('wallN').value = wallCfg.n;
+  $('wallOn').addEventListener('change', e => {
+    wallCfg.on = e.target.checked; saveWall();
+    if (wallCfg.on) { walls.next = {}; wallTick(); } else { walls.list = []; walls.gone = []; walls.track = new Map(); }
+    wallShow();
+  });
+  for (const [id, key, min, max] of [['wallK', 'k', 2, 50], ['wallRange', 'range', 0.5, 10], ['wallN', 'n', 1, 15]]) {
+    $(id).addEventListener('input', e => { const v = num(e.target.value); if (!(v >= min && v <= max)) return; wallCfg[key] = key === 'n' ? Math.round(v) : v; saveWall(); wallBuild(); });
+  }
+  wallShow();
   $('fvgOn').checked = fvgCfg.on; $('fvgFilled').checked = fvgCfg.filled; $('fvgMin').value = fvgCfg.min;
   $('fvgVol').checked = fvgCfg.vol; $('fvgAlpha').value = Math.round((fvgCfg.alpha ?? 1) * 100);
   $('fvgVol').addEventListener('change', e => { fvgCfg.vol = e.target.checked; store.set('smc.fvg', fvgCfg); });
@@ -6492,6 +6793,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     { id: 'sp', cat: 'Объём и дельта', name: 'Всплески дельты', desc: 'Свечи с дельтой в разы больше обычной и их уровни', keys: 'delta spike absorption поглощение всплеск', chk: 'spOn', on: () => volCfg.sp, par: () => '× ' + volCfg.spK },
     { id: 'rsi', cat: 'Осцилляторы', name: 'RSI', desc: 'Индекс относительной силы и его дивергенции', keys: 'rsi relative strength осциллятор', chk: 'rsiOn', on: () => rsiCfg.on, band: 'rsi', par: () => String(rsiCfg.len) },
     { id: 'vzo', cat: 'Осцилляторы', name: 'VZ осциллятор', desc: 'Стохастик RSI с сигналами у полос канала', keys: 'vz stoch стохастик осциллятор', chk: 'vzOsc', on: () => vzCfg.osc, band: 'vzo', par: () => { const o = vzO(); return `${o.rsi} ${o.st} ${o.k} ${o.d}`; } },
+    { id: 'walls', cat: 'Стакан', name: 'Стены — крупные лимитки', short: 'Стены', desc: 'Крупные лимитные заявки в стаканах Binance, Bybit, OKX, Coinbase и Hyperliquid', keys: 'walls orderbook стакан лимитки стены заявки ликвидность', chk: 'wallOn', on: () => wallCfg.on, par: () => `× ${wallCfg.k} ±${wallCfg.range}%` },
     { id: 'vz', cat: 'Каналы', name: 'VZ канал', desc: 'Канал волатильности: средняя ± ATR', keys: 'vz channel atr канал', chk: 'vzChan', on: () => vzCfg.chan, par: () => { const p = vzP(); return `${p.base} ${p.atr}`; } },
   ];
   const indById = Object.fromEntries(INDS.map(x => [x.id, x]));
@@ -8121,7 +8423,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // Synced: drawings of every symbol, indicator settings, drawing style, calculator, footprint steps.
   // Kept per device: symbol and timeframe on screen, panel layout, the Claude API key.
   const SYNC_FILE = 'smc-chart-sync.json';
-  const SYNC_KEYS = ['smc.ind', 'smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.flags', 'smc.flagNames', 'smc.sheets', 'smc.alertKey', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc'];
+  const SYNC_KEYS = ['smc.ind', 'smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.flags', 'smc.flagNames', 'smc.sheets', 'smc.alertKey', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc', 'smc.walls'];
   const isSyncKey = k => SYNC_KEYS.includes(k) || k.startsWith('smc.draw.') || k.startsWith('smc.fpq.');
   const sync = Object.assign({ token: '', login: '', gist: '', rev: 0, dirty: false, at: 0 }, store.get('smc.sync', {}));
   const saveSync = () => { try { localStorage.setItem('smc.sync', JSON.stringify(sync)); } catch {} };
@@ -8366,7 +8668,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       else if (m.smc === 'maxed') $('layMax').textContent = m.i === PANE.i ? 'Вернуть все графики' : 'Развернуть этот график';
     });
     // changes made on another chart: drawings of the same coin and the look apply in place, indicator settings reload the chart
-    const RELOAD_KEYS = ['smc.ind', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.style', 'smc.bg'];
+    const RELOAD_KEYS = ['smc.ind', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.style', 'smc.bg', 'smc.walls'];
     let reloadTimer = null;
     const takeDrawings = () => {
       if (drag.on || brush.on || state.pending) { setTimeout(takeDrawings, 600); return; }

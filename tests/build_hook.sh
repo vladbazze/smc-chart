@@ -7,6 +7,7 @@ sed -e 's/^  const state = {/  const state = window.__s = {/' \
     -e 's/^  function updateSelUI() {/  window.__ui = () => updateSelUI(); function updateSelUI() {/' \
     -e 's/^  const fp = {/  const fp = window.__fp = {/' \
     -e 's/^  function openIndSet(id) {/  window.__ind = id => openIndSet(id); function openIndSet(id) {/' \
+    -e 's/^  const walls = { sym/  const walls = window.__walls = { sym/' \
     -e 's/^  function applyBar(bar) {/  window.__apply = b => applyBar(b); function applyBar(bar) {/' \
     ../index.html > hook.html
 # older tests click tool buttons directly: show the grouped tools inline unless a test sets html.tg-real
