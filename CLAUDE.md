@@ -104,6 +104,16 @@ often in the «Серый» look, and also on a Windows laptop.
   Alerts that rang while the app was hidden, and server events pulled later, stay in `#alertMissedBar` («Пока вас не было»,
   `smc.alertMissed`) until «Понятно». Server `/pub` shows counts (subs, devices, alerts, last check) without the key.
   In-app sound: `ALERT_SOUNDS` (WebAudio notes), choice in `#alertSound` (`smc.alertSound`, this device). Push sound = phone settings.
+- «Стены» (⚙ Индикаторы → Стены, off by default, `wallCfg` = `smc.walls`, synced): big limit orders from the public books of
+  Binance futures (`getJson`, limit 500, every 10 s) and spot (limit 5000, 30 s), Bybit linear (500), OKX swap books-full
+  (contracts × `ctVal` from `/public/instruments`), Coinbase spot full book (60 s, megabytes) and Hyperliquid `l2Book`
+  (nSigFigs 3). All answer a page directly (CORS), no keys. Names per exchange in `wallNames` (1000PEPE → PEPE spot ×1000,
+  `kPEPE` on HL). `wallBuild`: per exchange, a level ≥ k × that exchange's average level in ±range % is a wall; walls are
+  bucketed by ~0.1 % of the price (`wallStep`), ranked by the biggest single order (a sum would always favour the thick
+  books near the price), top n per side. `walls.track` ages them (dashed = new, solid after 10 min); a wall that drops
+  below half its size is «снята» (price never came within 0.1 %, `wallWatch` tracks closes) or «исполнена», shown faded
+  3 min. `drawWalls` on the overlay: line, size bar at the right edge, caption plate (pushed apart, leader line);
+  the ladder of walls and each exchange's state (✓ / нет пары / лимит) in the settings card (`wallShow`). Test: test98.
 - «Магнит» checkbox is off by default and remembered per device (`smc.magnet`); Ctrl still snaps once.
 
 ## Conventions
@@ -120,3 +130,4 @@ often in the «Серый» look, and also on a Windows laptop.
 ## Ideas not built yet
 
 - Fractal time-stretch, a "copy and open Claude" button, OI / funding / liquidations panels.
+- Walls: Binance/Bybit futures books deeper than the REST snapshot via a WebSocket diff stream; walls as alert targets.
