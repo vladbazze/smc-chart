@@ -57,7 +57,7 @@ often in the «Серый» look, and also on a Windows laptop.
   so they never cover the current price + countdown (`drawCountdown`) or each other; the crosshair price (`drawCrossLabel`) goes over all.
   Tag text is black or white by the tag colour's brightness (`inkOn`), so white/yellow levels stay readable.
 - A tap selects a drawing (handles, drag); a double tap opens its settings: `state.calcFor` (position calculator) or
-  `state.editFor` (style bar for any other drawing).
+  `state.editFor` (style bar for any other drawing; its ✕ `#swClose` closes the card and keeps the drawing selected).
   A level (h) or horizontal ray (hray) has a «цена» field there (`#swPrice`) to type its exact price. A caption's colour:
   «A» next to the caption (`#swTextCol`, `d.textColor`; «Авто» = line colour / black in the grey looks).
   Fibonacci: «← влево / вправо →» extend the levels; level captions left / right / hidden (`#fibLab`, style `fibLab`).

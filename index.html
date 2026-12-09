@@ -205,6 +205,7 @@ select.num { width: auto; }
 .pal-grid .swatch { width: 20px; height: 20px; border-radius: 5px; }
 .pal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .pal-row input[type="color"] { width: 34px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--raise); cursor: pointer; }
+.stylebar .sw-close { margin-left: auto; min-width: 34px; font-size: 15px; }
 .stylebar .seg button { display: inline-grid; place-items: center; min-width: 34px; height: 24px; }
 .sb-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .sb-fib { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex-basis: 100%; }
@@ -1041,6 +1042,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       </div>
       <button class="btn sm" id="swAlert" aria-pressed="false" title="Звук и уведомление, когда цена дойдёт до этого рисунка">🔔 Алёрт</button>
       <button class="btn sm" id="swDel">Удалить</button>
+      <button class="btn sm sw-close" id="swClose" title="Закрыть настройки (рисунок останется выбранным)" aria-label="Закрыть настройки рисунка">✕</button>
     </div>
     <div class="calc" id="calc" hidden>
       <div class="calc-head">
@@ -5987,6 +5989,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('swWidth').addEventListener('click', e => { const b = e.target.closest('button'); if (b) applyStyle({ width: +b.dataset.w }); });
   $('swDash').addEventListener('click', e => { const b = e.target.closest('button'); if (b) applyStyle({ dash: b.dataset.dash }); });
   $('swDel').addEventListener('click', () => deleteSelected());
+  // closes the card only: the drawing stays selected (handles, drag); a double tap opens the card again
+  $('swClose').addEventListener('click', () => {
+    for (const id of ['swPalette', 'swTextPal', 'swFillPal']) $(id).hidden = true;
+    state.editFor = null; updateSelUI(); renderHint();
+  });
   const fibSet = levels => applyStyle({ levels: levels.map(o => ({ v: o.v, on: o.on })) });
   $('fibChips').addEventListener('click', e => {
     const b = e.target.closest('.fib-chip'), d = selectedDrawing();
