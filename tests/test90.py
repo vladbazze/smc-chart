@@ -30,7 +30,7 @@ pg.click('#coinList .coin-head[data-sec="f:green"] .ren'); pg.wait_for_timeout(2
 pg.click('#coinGroup button[data-g="fav"]'); pg.wait_for_timeout(200)
 print('fav tab', rows(), 'chips', pg.evaluate("[...document.querySelectorAll('#flagFilter button')].map(b=>b.innerText)"))
 pg.click('#flagFilter button:nth-child(2)'); pg.wait_for_timeout(100); print('filtered', rows())
-pg.click('#coinGroup button[data-g="crypto"]'); pg.click('#coinSort button[data-s="bots"]'); pg.wait_for_timeout(200); print('bots mode rows', len(rows()), 'edit visible', pg.is_visible('#coinEditBox'))
+pg.click('#coinGroup button[data-g="crypto"]'); pg.click('#coinSort button[data-s="all"]'); pg.wait_for_timeout(200); print('all mode rows', len(rows()), 'heads', heads(), 'first', rows()[:6])
 pg.click('#coinSort button[data-s="sector"]'); pg.wait_for_timeout(200)
 pg.screenshot(path='flags_desk.png')
 print('stored', pg.evaluate("localStorage.getItem('smc.flags')"), pg.evaluate("localStorage.getItem('smc.flagNames')"))

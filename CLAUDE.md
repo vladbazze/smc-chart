@@ -44,8 +44,12 @@ often in the «Серый» look, and also on a Windows laptop.
   chart library; `smc.layout`). `PANE`/`MAIN` in the main script: sync and trainer run only in pane 0; shared crosshair
   and linked coin go through `postMessage`.
 - Coin list (☰ «Монеты» next to the symbol): tab «Крипто» = market indices + every Binance USDT-M crypto perpetual
-  (`allCrypto` from `/exchangeInfo`, ~500; sorts Секторы / Объём (24h turnover) / Рост / Падение / Боты). «Боты» = `BOT_COINS`,
-  the trading bots' list, editable and synced (`smc.coins`); prices and 24h change from one `/ticker/24hr` call.
+  (`allCrypto` from `/exchangeInfo`, ~500; sorts Секторы / Объём (24h turnover) / Рост / Падение / Общий список). «Общий список»
+  (`coinSort` 'all') = crypto only, A–Z (1000PEPE under P), no indices, no sector or flag headings. The old «Боты» tab and its editor
+  are gone; `coins` (`BOT_COINS` / `smc.coins`) still heads the other sorts. Prices and 24h change from one `/ticker/24hr` call.
+  Several charts: a pane's list opens in the middle of the whole screen (`.mid`, moved to body, `#coinShade` dims and closes):
+  the pane posts `{smc:'lift'}` and the host makes that iframe `position: fixed; inset: 0` until the list closes; a lifted pane
+  never docks (`dockable`). Test: test104.
   Colour flags like TradingView (`FLAGS`, `smc.flags` = [[coin, colour]…] in set order, names `smc.flagNames`, both synced; the
   row's flag opens `#flagPop`): flagged coins head every list in a group per colour (✎ names it, e.g. «Шорты»); tab ⚑ shows
   only flagged coins, filter chips per colour (`renderFlagFilter`). Old ★ favourites (`smc.fav`) became red flags.

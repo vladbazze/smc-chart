@@ -425,6 +425,13 @@ select.num { width: auto; }
 .coin-tools input { flex: 1 1 140px; min-width: 0; font: 13px var(--font-num); background: var(--raise); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
 .coin-tools .seg button { padding: 4px 8px; font-size: 11.5px; }
 .settings.coin-pop > .coin-list { flex: 1 1 auto; }
+/* several charts: while the list is open the page lifts this chart's frame over the whole screen, so the list sits in its middle */
+#host iframe.lift { position: fixed; inset: 0; z-index: 10; }
+.coin-shade { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .45); }
+.coin-shade[hidden] { display: none; }
+.settings.coin-pop.mid { position: fixed; z-index: 41; left: 50%; top: 50%; right: auto; transform: translate(-50%, -50%);
+  width: min(440px, calc(100% - 24px)); height: min(680px, calc(100% - 40px)); max-height: none; }
+.settings.coin-pop.mid > .coin-list { min-height: 0; }
 .coin-list { display: block; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 8px; }
 .coin-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 62px 26px; gap: 8px; align-items: center; padding: 5px 4px 5px 10px; border: 0; border-bottom: 1px solid var(--line); width: 100%; box-sizing: border-box;
   background: none; color: var(--fg); text-align: left; cursor: pointer; font: 13px var(--font-num); font-variant-numeric: tabular-nums; }
@@ -464,8 +471,6 @@ select.num { width: auto; }
 .coin-head { position: sticky; top: 0; z-index: 1; padding: 5px 10px; font-size: 11px; font-weight: 700; letter-spacing: .03em;
   color: var(--muted); background: var(--panel); border-bottom: 1px solid var(--line); }
 .coin-head span { font-weight: 400; margin-left: 4px; }
-.coin-edit summary { cursor: pointer; font-size: 12px; color: var(--muted); }
-.coin-edit textarea { width: 100%; box-sizing: border-box; margin-top: 8px; font: 12px var(--font-num); background: var(--raise); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; }
 .sheet-tabs { max-width: min(46vw, 420px); overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
 .sheet-tabs::-webkit-scrollbar { display: none; }
 .sheet-tabs button { flex: none; font-size: 12px; padding: 4px 10px; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -737,6 +742,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   </div>
 </div>
 
+<div class="coin-shade" id="coinShade" hidden></div>
 <div class="stage">
   <div class="plot">
     <div class="settings coin-pop" id="coinPop" hidden role="dialog" aria-label="Монеты">
@@ -746,17 +752,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       <p class="lay-note dom-note" id="domNote" hidden></p>
       <div class="coin-tools">
         <input id="coinFind" type="search" placeholder="Найти: SOL, PEPE…" autocomplete="off" spellcheck="false" aria-label="Поиск монеты">
-        <div class="seg" id="coinSort" role="group" aria-label="Порядок"><button data-s="sector" title="По секторам">Секторы</button><button data-s="list" title="Все монеты по объёму торгов за сутки">Объём</button><button data-s="up">Рост</button><button data-s="down">Падение</button><button data-s="bots" title="Только монеты торговых ботов">Боты</button></div>
+        <div class="seg" id="coinSort" role="group" aria-label="Порядок"><button data-s="sector" title="По секторам">Секторы</button><button data-s="list" title="Все монеты по объёму торгов за сутки">Объём</button><button data-s="up">Рост</button><button data-s="down">Падение</button><button data-s="all" title="Вся крипта Binance одним списком по алфавиту, без секторов и индексов">Общий список</button></div>
       </div>
       <div class="coin-list" id="coinList" role="listbox" aria-label="Монеты"></div>
       <div class="flag-pop" id="flagPop" hidden role="menu" aria-label="Цвет отметки"></div>
       <p class="lay-note" id="coinNote"></p>
-      <details class="coin-edit" id="coinEditBox">
-        <summary>Изменить список ботов</summary>
-        <textarea id="coinText" rows="5" spellcheck="false" aria-label="Список монет"></textarea>
-        <p class="lay-note">Через пробел, запятую или с новой строки: BTC, ETH, 1000PEPE… Можно вставить список из конфига бота как есть.</p>
-        <div class="pal-row"><button class="btn sm" id="coinSave">Сохранить</button><button class="btn sm" id="coinReset">Вернуть список бота</button></div>
-      </details>
     </div>
     <div class="settings theme-pop sheet-pop" id="sheetPop" hidden role="dialog" aria-label="Вкладка рисунков">
       <div class="set-head"><span>Вкладка рисунков</span><button class="btn sm" id="sheetClose" aria-label="Закрыть">✕</button></div>
@@ -1290,6 +1290,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       window.__smcLayout(m.kind, L.panes[from]);
       location.reload();
     } else if (m.smc === 'xhair') send(m, from);
+    else if (m.smc === 'lift') frames.forEach((f, i) => f.classList.toggle('lift', !!m.on && i === from));
     else if (m.smc === 'max') {
       const on = grid.dataset.max !== String(from);
       if (on) grid.dataset.max = from; else delete grid.dataset.max;
@@ -6408,17 +6409,6 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     '1000FLOKI', 'POPCAT', 'JTO', 'STRK', 'ZK', 'ENS', 'FLOW', 'XTZ', 'NEO', 'KAVA', 'ZEC', 'DASH', 'CHZ', 'GALA', 'APE', 'DYDX', 'SNX', 'COMP',
     '1INCH', 'PENDLE', 'JASMY', 'IOTA', 'ROSE', 'MINA', 'CFX', 'AR', 'ORDI', 'TRB', 'GMX', 'ZRO', 'ETHFI', 'CAKE', 'HYPE', 'VIRTUAL', 'BRETT',
     'TRUMP', 'MOVE', 'S', 'BERA', 'ZIL', 'CELO'];
-  // 'PEPE/USDT:USDT', 'shib1000', 'BTCUSDT' → Binance futures base names
-  function parseCoins(text) {
-    const out = [];
-    for (let t of String(text).toUpperCase().split(/[\s,;"'\[\]]+/)) {
-      t = t.replace(/:USDT$/, '').replace(/\/USDT$/, '').replace(/USDT$/, '').replace(/\.P$/, '');
-      const m = /^(\w+?)1000$/.exec(t);
-      if (m) t = '1000' + m[1];
-      if (t && /^[A-Z0-9]{1,15}$/.test(t) && !out.includes(t)) out.push(t);
-    }
-    return out;
-  }
   let coins = store.get('smc.coins', null);
   if (!Array.isArray(coins) || !coins.length) coins = BOT_COINS.slice();
   // Colour flags, like TradingView's: [[coin, colour], …] in the order they were set; flagged coins go to the top of the
@@ -6518,22 +6508,22 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     // Binance's BTC dominance index (BTCDOMUSDT) heads the coins: a chart of dominance with all the tools
     // and the dominance charts worked out here (USDT.D, BTC.D)
     // Crypto: the market indices, then every USDT-M crypto perpetual of Binance (about 500; the bots' list until it loads),
-    // «По объёму» = by the day's turnover; «Боты» = only the bots' own list (editable below)
+    // «По объёму» = by the day's turnover; «Общий список» = every crypto perpetual A–Z, no indices, no groups
     const IDX = ['TOTAL', 'TOTAL2', 'TOTAL3', 'BTC.D', 'USDT.D', 'DXY', 'BTCDOM'];
     const vol = c => { const t = tickers && (tickers.get(c + 'USDT') || tickers.get('1000' + c + 'USDT')); return t ? t.v : 0; };
     const cryptoAll = () => {
-      const base = coinSort === 'bots' || !allCrypto ? coins : [...coins, ...allCrypto.filter(c => !coins.includes(c))];
+      const base = !allCrypto ? coins : [...coins, ...allCrypto.filter(c => !coins.includes(c))];
       const rest = base.filter(c => !IDX.includes(c));
+      if (coinSort === 'all') { const k = c => c.replace(/^1000+/, ''); return rest.sort((a, b) => k(a).localeCompare(k(b))); }   // 1000PEPE under P
       if (coinSort === 'list') rest.sort((a, b) => vol(b) - vol(a));
-      return coinSort === 'bots' ? rest : [...IDX, ...rest];
+      return [...IDX, ...rest];
     };
     const src = coinGroup === 'tradfi' ? (tradfi || []) : coinGroup === 'fav' ? flags.filter(f => !flagShow || f[1] === flagShow).map(f => f[0]) : cryptoAll();
     for (const b of $('coinGroup').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.g === coinGroup);
-    $('coinEditBox').hidden = !(coinGroup === 'crypto' && coinSort === 'bots');
     renderFlagFilter();
     $('coinFind').placeholder = coinGroup === 'tradfi' ? 'Найти: XAU, TSLA…' : 'Найти: SOL, PEPE…';
     $('coinSort').querySelector('[data-s="sector"]').textContent = coinGroup === 'tradfi' ? 'Группы' : 'Секторы';
-    $('coinSort').querySelector('[data-s="bots"]').hidden = coinGroup !== 'crypto';
+    $('coinSort').querySelector('[data-s="all"]').hidden = coinGroup !== 'crypto';
     const domT = c => DOM_SYMS[c].ext ? (extQuote[c] || { p: null, c: null }) : ({ p: domLive.v ? domLive.v[DOM_SYMS[c].cg] : null, c: null });
     let rows = src.map((c, i) => { if (isDom(c)) return { c, i, t: domT(c) }; c = binName(c); return { c, i, t: tickers ? tickers.get(c + 'USDT') : null }; });
     { const seen = new Set(); rows = rows.filter(r => !seen.has(r.c) && seen.add(r.c)); }   // PEPE typed in the bots' list = 1000PEPE
@@ -6542,7 +6532,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (q) rows = rows.filter(r => r.c.includes(q));
     if ((coinSort === 'up' || coinSort === 'down') && tickers) rows.sort((a, b) => coinSort === 'up' ? b.t.c - a.t.c : a.t.c - b.t.c);
     // groups: flagged coins first, a group per colour; then sectors, or one plain list
-    const bySector = !q && (coinGroup === 'fav' || coinSort === 'sector' || coinSort === 'list' || coinSort === 'bots');
+    const bySector = !q && (coinGroup === 'fav' || coinSort === 'sector' || coinSort === 'list');
     if (bySector) {
       const fi = c => flags.findIndex(x => x[0] === c);
       for (const r of rows) { const f = flagOf(r.c); r.sec = f ? 'f:' + f : coinSort === 'sector' && coinGroup !== 'fav' ? sectorOf(r.c) : 'all'; }
@@ -6586,8 +6576,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       return;
     }
     $('coinNote').textContent = (tickers ? `${rows.length} из ${src.length - missing.length}` : `${src.length} монет`) +
-      (coinSort === 'bots' && missing.length ? ` · нет на фьючерсах Binance: ${missing.join(', ')}` : '') +
-      (coinSort !== 'bots' && !allCrypto ? ' · загружаю все монеты Binance…' : '');
+      (!allCrypto ? ' · загружаю все монеты Binance…' : '');
   }
   // the colour picker next to a row's flag
   function openFlagPop(btn, c) {
@@ -6698,16 +6687,22 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   // On a wide screen the list docks to the right of the chart, like TradingView's watchlist: it stays open while coins
   // are picked, ↑/↓ step through it, ✕ or ☰ fold it; that choice is remembered on this device. Narrow screens keep the popup.
-  const dockable = () => matchMedia('(min-width: 760px)').matches;
+  // a lifted chart (see setCoinPop) is screen-wide only for the list, so it never counts as wide enough to dock
+  const dockable = () => matchMedia('(min-width: 760px)').matches && !$('coinPop').classList.contains('mid');
   const coinDocked = () => !$('coinPop').hidden && $('coinPop').classList.contains('dock');
   function floatCoinClose() { if (!coinDocked()) setCoinPop(false); }
   function markCoinRows() { for (const r of $('coinList').querySelectorAll('.coin-row')) r.setAttribute('aria-selected', r.dataset.sym === state.symbol); }
   function setCoinPop(open, user) {
     const pop = $('coinPop'), dock = open && dockable();
     const wasDock = coinDocked();
+    // one of several charts: the list goes in the middle of the whole screen (the page lifts this frame over the others)
+    const mid = open && !dock && !!PANE;
     pop.hidden = !open;
     pop.classList.toggle('dock', dock);
-    const home = dock ? document.querySelector('.stage') : document.querySelector('.plot');
+    pop.classList.toggle('mid', mid);
+    $('coinShade').hidden = !mid;
+    if (PANE) toHost({ smc: 'lift', on: mid });
+    const home = dock ? document.querySelector('.stage') : mid ? document.body : document.querySelector('.plot');
     if (pop.parentElement !== home) { if (dock) home.appendChild(pop); else home.insertBefore(pop, home.firstChild); }
     $('coinBtn').setAttribute('aria-pressed', open);
     if (user) store.set('smc.coinDock', dock);
@@ -6715,7 +6710,6 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (!open) return;
     if (!dock) { $('settings').hidden = true; $('indPop').hidden = true; setThemePop(false); setSyncPop(false); setLayoutPop(false); }
     applyUi();
-    $('coinText').value = coins.join(', ');
     renderCoins();
     Promise.all([loadTickers(), loadTradfi()]).then(() => { if (!$('coinPop').hidden) renderCoins(); });
     loadDominance().then(() => { if (!$('coinPop').hidden) renderCoins(); });
@@ -6752,7 +6746,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('coinGroup').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    coinGroup = b.dataset.g; renderCoins();
+    coinGroup = b.dataset.g;
+    if (coinGroup !== 'crypto' && coinSort === 'all') coinSort = 'sector';
+    renderCoins();
     Promise.all([loadTradfi(), loadTickers()]).then(() => { if (!$('coinPop').hidden) renderCoins(); });
   });
   $('coinList').addEventListener('click', e => {
@@ -6777,8 +6773,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (coinDocked()) markCoinRows(); else setCoinPop(false);
   });
   $('coinList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('coin-row')) e.target.click(); });
-  $('coinSave').addEventListener('click', () => { const v = parseCoins($('coinText').value); if (v.length) { coins = v; store.set('smc.coins', coins); renderCoins(); } });
-  $('coinReset').addEventListener('click', () => { coins = BOT_COINS.slice(); store.set('smc.coins', null); $('coinText').value = coins.join(', '); renderCoins(); });
+  $('coinShade').addEventListener('click', () => setCoinPop(false, true));
   symInput.addEventListener('keydown', e => { if (e.key === 'Enter') { symInput.blur(); } });
   symInput.addEventListener('change', commitSymbol);
 
