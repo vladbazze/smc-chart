@@ -4258,12 +4258,34 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const r = chartBox(), x = e.clientX - r.left, y = e.clientY - r.top;
     const W = chart.timeScale().width();
     if (y > r.height - chart.timeScale().height()) return;
-    // the «+» next to the price scale (mouse), or a tap on the price scale (finger): alert or level at that price
-    if (x > W && e.pointerType !== 'mouse') { openPxMenu(y); return; }
-    if (x > W) return;
+    if (x > W) { priceScaleTap(y, e.pointerType); return; }
     if (e.pointerType === 'mouse' && state.tool === 'cursor' && x >= W - 22 && x <= W - 2) { openPxMenu(y); return; }
     onChartClick({ point: { x, y } });
   });
+  // A tap on the price scale: first drops a selected drawing (so the chart can be moved again), else (finger) opens
+  // the alert / level menu — after a short wait, as a second tap within it is a double tap: the view goes back
+  // to the start like TradingView's (price scale on auto, the latest candles in view).
+  let scaleTap = { t: 0, timer: null };
+  function priceScaleTap(y, ptype) {
+    const now = Date.now();
+    if (now - scaleTap.t < 380) {
+      clearTimeout(scaleTap.timer); scaleTap = { t: 0, timer: null };
+      $('pxMenu').hidden = true;
+      resetView();
+      return;
+    }
+    scaleTap = { t: now, timer: null };
+    if (state.selected || state.multi) {
+      state.selected = null; state.multi = null; state.editFor = null; state.calcFor = null;
+      updateSelUI(); renderHint();
+      return;
+    }
+    if (ptype !== 'mouse') scaleTap.timer = setTimeout(() => { scaleTap.timer = null; openPxMenu(y); }, 300);
+  }
+  function resetView() {
+    series.priceScale().applyOptions({ autoScale: true });
+    chart.timeScale().scrollToRealTime();
+  }
   chart.subscribeCrosshairMove(param => {
     state.hoverXY = param && param.point ? { ...param.point } : null;
     state.hover = pointFromParam(param);
@@ -5244,6 +5266,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     // Cancelling a mouse pointerdown would also stop the mouse moves the chart uses for its crosshair,
     // so for the mouse only the press itself is kept from the chart (no panning) and the crosshair keeps following.
     const block = () => { e.stopPropagation(); if (e.cancelable && !(e.type === 'pointerdown' && e.pointerType === 'mouse')) e.preventDefault(); };
+    // a second finger: pinch / zoom belongs to the chart, so a drag in progress is undone and dropped
+    if (touch && ((e.touches && e.touches.length > 1) || (e.type === 'pointerdown' && e.isPrimary === false))) { cancelDrag(); return; }
     if (drag.on) { block(); return; }
     if (state.tool !== 'cursor') return;
     if (e.ctrlKey || e.metaKey) return;   // Ctrl+click picks drawings into a group instead of dragging
@@ -5251,8 +5275,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const x = cx - r.left, y = cy - r.top;
     const key = findGrab(x, y, touch);
     if (!key) return;
-    block();
     const d = selectedDrawing();
+    // A finger inside a big area (position, zone, circle, profile) pans and zooms the chart as usual;
+    // holding it still for a moment picks the area up, so a selected position can't take the whole screen hostage.
+    if (touch && key === 'body' && isArea(d)) { startHold(e, cx, cy, x, y, d); return; }
+    block();
     Object.assign(drag, { on: true, key, d, touch, sx: cx, sy: cy, moved: false, ox: 0, oy: 0, startPt: pointFromXY(x, y, false), startD: JSON.parse(JSON.stringify(d)) });
     if (touch && key !== 'body') {
       // a finger moves the handle by how much it moves, so the handle can be pulled from just beside it and stays visible
@@ -5266,6 +5293,43 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     }
     renderHint();
   }
+  const isArea = d => d && (isPos(d) || d.type === 'rect' || d.type === 'circle' || d.type === 'vprof');
+  let hold = null;
+  function startHold(e, cx, cy, x, y, d) {
+    if (hold && hold.timer) clearTimeout(hold.timer);
+    hold = { cx, cy, d, timer: setTimeout(() => {
+      if (!hold || state.selected !== d.id || drag.on) { hold = null; return; }
+      hold = null;
+      Object.assign(drag, { on: true, held: true, key: 'body', d, touch: true, sx: cx, sy: cy, moved: false, ox: 0, oy: 0, startPt: pointFromXY(x, y, false), startD: JSON.parse(JSON.stringify(d)) });
+      if (chart.clearCrosshairPosition) chart.clearCrosshairPosition();
+      try { navigator.vibrate && navigator.vibrate(15); } catch {}
+      renderHint();
+    }, 380) };
+  }
+  function dropHold() { if (hold) { clearTimeout(hold.timer); hold = null; } }
+  // undo a drag in progress (a second finger came): the drawing goes back to where it was
+  function cancelDrag() {
+    dropHold();
+    if (!drag.on) return;
+    if (drag.moved && drag.d && drag.startD) {
+      for (const k of Object.keys(drag.d)) delete drag.d[k];
+      Object.assign(drag.d, JSON.parse(JSON.stringify(drag.startD)));
+    }
+    drag.on = false; drag.held = false; drag.moved = false;
+    renderHint();
+  }
+  // the hold timer is dropped when the finger moves (it pans) or lifts
+  window.addEventListener('touchmove', e => {
+    if (hold) { const t = e.touches[0]; if (e.touches.length > 1 || (t && Math.hypot(t.clientX - hold.cx, t.clientY - hold.cy) > 8)) dropHold(); }
+    // a held pick-up: the chart saw the finger go down, so its moves are kept from it here (capture, before the chart)
+    if (drag.on && drag.held) {
+      if (e.touches.length > 1) { cancelDrag(); return; }
+      e.stopPropagation(); if (e.cancelable) e.preventDefault();
+      const t = e.touches[0]; if (t) moveDrag(t.clientX, t.clientY);
+    }
+  }, { capture: true, passive: false });
+  for (const ev of ['touchend', 'touchcancel']) window.addEventListener(ev, dropHold, true);
+  window.addEventListener('pointermove', e => { if (drag.on && drag.held && e.pointerType === 'touch') e.stopPropagation(); }, true);
   function moveDrag(cx, cy) {
     if (!drag.on) return;
     if (!drag.moved && Math.hypot(cx - drag.sx, cy - drag.sy) < 4) return;   // a tap is not a drag
@@ -5324,7 +5388,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   function endDrag() {
     if (!drag.on) return;
-    drag.on = false;
+    drag.on = false; drag.held = false;
     if (drag.touch && chart.clearCrosshairPosition) chart.clearCrosshairPosition();
     renderHint();
     if (!drag.moved) {
@@ -5623,11 +5687,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const card = $('calc');
     if (!isPos(d) || state.calcFor !== d.id) {
       card.hidden = true;
-      if (isPos(d) && !drag.on) setHint('Тяните позицию за рамку и уголки · двойное нажатие — калькулятор и цвета');
-      else if (state.baseHint && state.baseHint.startsWith('Тяните позицию')) setHint('');
+      if (isPos(d) && !drag.on) setHint(matchMedia('(pointer: coarse)').matches ? 'Позиция: тяните уголки · удержите палец внутри — переместить целиком · двойное нажатие — калькулятор' : 'Тяните позицию за рамку и уголки · двойное нажатие — калькулятор и цвета');
+      else if (state.baseHint && /^(Тяните позицию|Позиция: тяните)/.test(state.baseHint)) setHint('');
       return;
     }
-    if (state.baseHint && state.baseHint.startsWith('Тяните позицию')) setHint('');
+    if (state.baseHint && /^(Тяните позицию|Позиция: тяните)/.test(state.baseHint)) setHint('');
     card.hidden = false;
     $('calcAlert').setAttribute('aria-pressed', !!(d.alert && !alertDone(d)));
     $('calcAlert').hidden = !(d.alert && !alertDone(d));   // only to switch off an alert set before

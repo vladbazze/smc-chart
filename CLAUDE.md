@@ -63,6 +63,11 @@ often in the «Серый» look, and also on a Windows laptop.
   Fibonacci: «← влево / вправо →» extend the levels; level captions left / right / hidden (`#fibLab`, style `fibLab`).
 - A selected zone (rect) or circle is dragged whole from anywhere inside (`findGrab` → 'body', 'move' cursor); a circle's centre handle
   moves the whole circle too. Another drawing's line inside the zone still wins, so it stays pickable.
+- Touch and big areas (`isArea`: position, zone, circle, volume profile): a finger inside a selected area pans / zooms the chart;
+  holding it still 380 ms picks the area up (`startHold`, vibrates; moves then go through a capture `touchmove` so the chart,
+  which saw the finger go down, does not pan). A second finger cancels any drag and puts the drawing back (`cancelDrag`).
+  Price scale (`priceScaleTap`): a tap first drops the selection; else on a finger it opens `#pxMenu` after 300 ms;
+  a double tap = `resetView` (price scale back to auto + `scrollToRealTime`), like TradingView. Test: test103.
 - Toolbar groups like TradingView (`TOOL_GROUPS`): Линии / Фибоначчи и фигуры / Зоны и рисование / Позиции и замеры. Each group is one
   button (`.tg-main`) showing its last tool (`smc.toolGroups`); a tap takes that tool, a tap on the active one (or its corner,
   right-click) opens the list (`.tg-fly`, fixed so the scrolling row does not clip it). The real tool buttons live in the lists.

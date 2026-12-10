@@ -43,7 +43,7 @@ with sync_playwright() as pw:
     pg.mouse.move(ox+3,oy+3); pg.mouse.down(); pg.mouse.move(ox+60,oy-40,steps=6); pg.mouse.up(); pg.wait_for_timeout(300)
     print('circle', pg.evaluate("__s.drawings.find(d=>d.id==='o')"))
     pg.screenshot(path='rect_move.png')
-    # phone: tap the edge to select, then drag the zone by a finger inside it
+    # phone: tap the edge to select, then hold a finger inside the zone and drag it
     pg=b.new_context(viewport={'width':390,'height':820},is_mobile=True,has_touch=True,device_scale_factor=2).new_page()
     pg.on('pageerror',lambda e:print('PAGEERR',e)); pg.route('**/*',route)
     pg.goto('file://'+HERE+'/hook.html'); pg.evaluate(f"localStorage.clear(); localStorage.setItem('smc.draw.BTCUSDT', JSON.stringify([{{id:'r',type:'rect',p1:{{t:{t(40)},p:{c}*1.08}},p2:{{t:{t(6)},p:{c}*0.94}}}}]))"); pg.reload(); pg.wait_for_timeout(1500)
@@ -51,7 +51,7 @@ with sync_playwright() as pw:
     ex,ey=xy(t(30),1.08); pg.touchscreen.tap(ex,ey); pg.wait_for_timeout(600); print('phone selected', pg.evaluate("__s.selected"))
     r0=pg.evaluate("__s.drawings[0]"); cx,cy=xy(t(20),1.01)
     cdp=pg.context.new_cdp_session(pg)
-    cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':cx,'y':cy}]})
+    cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':cx,'y':cy}]}); pg.wait_for_timeout(550)   # a finger inside an area picks it up after a hold
     for k in range(1,11): cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':cx-k*6,'y':cy+k*5}]}); pg.wait_for_timeout(16)
     cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]}); pg.wait_for_timeout(400)
     r1=pg.evaluate("__s.drawings[0]")
