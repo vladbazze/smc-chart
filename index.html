@@ -4528,9 +4528,14 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
 
   // The crosshair's price on the scale, drawn over every other tag (the chart's own label sits under the overlay,
   // so levels and the current price would hide it): what the cursor points at is always readable.
+  // fingers on the screen now: the crosshair's price tag shows only while one is down (a lifted finger left it behind)
+  let fingersDown = 0, lastPtr = 'mouse';
+  for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) window.addEventListener(ev, e => { fingersDown = e.touches.length; lastPtr = 'touch'; }, true);
+  window.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') lastPtr = 'mouse'; }, true);
   function drawCrossLabel(paneW, w, paneH) {
     const h = state.hoverXY;
     if (!h || h.x > paneW) return;
+    if (lastPtr === 'touch' && !fingersDown && !aim.on) return;
     const y = Math.round(h.y);
     if (y < 0 || y > paneH) return;
     const p = series.coordinateToPrice(y);
@@ -5429,7 +5434,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   const clearCross = () => {
     if (aim.on || drag.on) return;
     if (chart.clearCrosshairPosition) chart.clearCrosshairPosition();
-    state.hover = null;
+    state.hover = null; state.hoverXY = null;
     legendIdx = null; renderLegend();   // the legend goes back to the latest candle
     if (PANE) postCross(null);
   };
