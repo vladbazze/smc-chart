@@ -63,6 +63,10 @@ often in the «Серый» look, and also on a Windows laptop.
   Tag text is black or white by the tag colour's brightness (`inkOn`), so white/yellow levels stay readable.
 - A tap selects a drawing (handles, drag); a double tap opens its settings: `state.calcFor` (position calculator) or
   `state.editFor` (style bar for any other drawing; its ✕ `#swClose` closes the card and keeps the drawing selected).
+  A position is the exception: a single tap on it is left to the chart (`flashHint` says so), a double tap picks it, and
+  a double tap on the picked one opens the calculator. 🔒 (`#swLock` in the style bar, `#calcLock` in the calculator,
+  `toggleLock`) sets `d.locked`: `findGrab` gives nothing for it (the chart pans), a padlock (`drawLockMark`) replaces
+  the handles; typed prices and «Удалить» still work. Test: test106.
   A level (h) or horizontal ray (hray) has a «цена» field there (`#swPrice`) to type its exact price. A caption's colour:
   «A» next to the caption (`#swTextCol`, `d.textColor`; «Авто» = line colour / black in the grey looks).
   Fibonacci: «← влево / вправо →» extend the levels; level captions left / right / hidden (`#fibLab`, style `fibLab`).
@@ -122,7 +126,9 @@ often in the «Серый» look, and also on a Windows laptop.
   switched on without hunting for the button; `alertResubscribe` re-registers this device with the server at start.
   Alerts that rang while the app was hidden, and server events pulled later, stay in `#alertMissedBar` («Пока вас не было»,
   `smc.alertMissed`) until «Понятно». Server `/pub` shows counts (subs, devices, alerts, last check) without the key.
-  In-app sound: `ALERT_SOUNDS` (WebAudio notes), choice in `#alertSound` (`smc.alertSound`, this device). Push sound = phone settings.
+  In-app sound: `ALERT_SOUNDS` (WebAudio notes; default «Звонкий» `ring` = bell partials, `bellHit`), choice in `#alertSound`
+  (`smc.alertSound`, this device), loudness `#alertLoud` (`smc.alertLoud`, `ALERT_LOUD` ×1 / 2.2 / 3.5 through a compressor
+  so it does not crackle). Push sound = phone settings.
 - «Стены» (indicator `walls` in `INDS`, group «Стакан», off by default, `wallCfg` = `smc.walls`, synced): big limit orders from the public books of
   Binance futures (`getJson`, limit 500, every 10 s) and spot (limit 5000, 30 s), Bybit linear (500), OKX swap books-full
   (contracts × `ctVal` from `/public/instruments`), Coinbase spot full book (60 s, megabytes) and Hyperliquid `l2Book`

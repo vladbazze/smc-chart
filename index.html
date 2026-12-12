@@ -846,6 +846,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       <div class="alert-sound">
         <span>Звук</span>
         <select id="alertSound" aria-label="Звук алёрта"></select>
+        <select id="alertLoud" aria-label="Громкость звука алёрта"><option value="norm">Обычно</option><option value="loud">Громко</option><option value="max">Максимум</option></select>
         <button class="btn sm" id="alertSoundTry" title="Послушать">▶</button>
       </div>
       <p class="lay-note" style="margin:0">Это звук в открытом приложении. Звук push-уведомления при закрытом — в настройках телефона: Настройки → Уведомления → Chrome (или SMC Chart).</p>
@@ -1041,6 +1042,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <button class="btn sm" id="swExtR" title="Продлить вправо до края графика">вправо →</button>
       </div>
       <button class="btn sm" id="swAlert" aria-pressed="false" title="Звук и уведомление, когда цена дойдёт до этого рисунка">🔔 Алёрт</button>
+      <button class="btn sm sw-lock" id="swLock" aria-pressed="false" title="Заблокировать: рисунок нельзя сдвинуть случайно">🔓</button>
       <button class="btn sm" id="swDel">Удалить</button>
       <button class="btn sm sw-close" id="swClose" title="Закрыть настройки (рисунок останется выбранным)" aria-label="Закрыть настройки рисунка">✕</button>
     </div>
@@ -1049,6 +1051,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <span class="pill long" id="calcSide">Лонг</span>
         <button class="btn sm" id="calcFlip" title="Сделать из лонга шорт и наоборот">Развернуть</button>
         <button class="btn sm push" id="calcAlert" aria-pressed="false" title="Снять алёрты позиции" hidden>🔔</button>
+        <button class="btn sm sw-lock" id="calcLock" aria-pressed="false" title="Заблокировать: позицию нельзя сдвинуть случайно">🔓</button>
         <button class="btn sm" id="calcDel">Удалить</button>
         <button class="btn sm" id="calcClose" aria-label="Скрыть калькулятор">✕</button>
       </div>
@@ -4129,6 +4132,13 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
 
   let suppressClickUntil = 0;
   let lastPick = { id: null, t: 0 };
+  // a short note in the hint line that gives the line back to whatever it showed
+  let flashTimer = null;
+  function flashHint(text) {
+    setHint(text);
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { if (state.baseHint === text) setHint(''); }, 2200);
+  }
   function onChartClick(param) {
     if (Date.now() < suppressClickUntil) return;
     if (state.tool === 'brush') return;
@@ -4153,8 +4163,22 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       // the colour / width / text bar of any other drawing
       const dbl = sel && lastPick.id === sel && now - lastPick.t < 450;
       lastPick = { id: sel, t: now };
-      state.selected = sel;
       const sd = sel ? state.drawings.find(d => d.id === sel) : null;
+      // A position covers a big part of the chart, so a single tap on it is for the chart (nothing gets picked);
+      // a double tap picks it. Once picked, a double tap opens its calculator as before.
+      if (isPos(sd) && state.selected !== sel) {
+        if (dbl) {
+          lastPick = { id: null, t: 0 };
+          state.selected = sel; state.calcFor = null; state.editFor = null;
+          updateSelUI();
+        } else {
+          state.selected = null; state.calcFor = null; state.editFor = null;
+          updateSelUI();
+          flashHint('Позиция выбирается двойным нажатием');
+        }
+        return;
+      }
+      state.selected = sel;
       state.calcFor = dbl && isPos(sd) ? sel : sel && sel === state.calcFor ? sel : null;
       state.editFor = dbl && sd && !isPos(sd) ? sel : sel && sel === state.editFor ? sel : null;
       updateSelUI();
@@ -4959,13 +4983,25 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       const sel = d.id === state.selected || (state.multi && state.multi.has(d.id));
       if (isPos(d)) { drawPosition(d, sel); continue; }
       const handles = strokeDrawing(d, null, sel);
-      if (sel) {
+      if (sel && d.locked) drawLockMark(handles[0]);
+      else if (sel) {
         ctx.fillStyle = css('--bg'); ctx.strokeStyle = styleOf(d).color; ctx.lineWidth = 1.5;
         for (const [x, y] of handles) { ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       }
     }
   }
 
+  // a locked drawing shows a small padlock instead of its handles
+  function drawLockMark(at) {
+    if (!at) return;
+    const [x, y] = at;
+    ctx.save();
+    ctx.fillStyle = css('--panel'); ctx.strokeStyle = css('--muted'); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - 9, y - 20, 18, 16, 4) : ctx.rect(x - 9, y - 20, 18, 16); ctx.fill(); ctx.stroke();
+    ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = css('--fg');
+    ctx.fillText('🔒', x, y - 11.5);
+    ctx.restore();
+  }
   // ---------- long / short position ----------
   // a position's edges sit on the centres of the candles its times fall in, also when it was drawn on a lower timeframe
   const xOfCandle = t => { const l = timeToLogical(t); return l == null ? null : xOfLogical(Math.floor(l + 1e-6)); };
@@ -5100,7 +5136,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       // at the entry: only the size and R:R, small, so it does not cover the candles
       tag(`${fmtSize(m.size)} ${baseAsset()} · R:R ${rr}`, cx, ye, css('--panel'), m.valid ? fg : bear, x1, null, true);
     }
-    if (sel) {
+    if (sel && d.locked) drawLockMark((h => h && [h.x, h.y])(posHandles(d)[0]));
+    else if (sel) {
       for (const h of posHandles(d)) {
         ctx.fillStyle = css('--bg'); ctx.strokeStyle = h.c; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.rect(h.x - 4.5, h.y - 4.5, 9, 9); ctx.fill(); ctx.stroke();
@@ -5200,7 +5237,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function selectedDrawing() { return state.drawings.find(d => d.id === state.selected) || null; }
   function findGrab(x, y, touch) {
     const d = selectedDrawing();
-    if (!d) return null;
+    if (!d || d.locked) return null;   // a locked drawing never moves: the finger or mouse pans the chart
     const tol = touch ? 18 : 9;
     if (d.type === 'h') {
       const yy = yOf(d.p1.p);
@@ -5693,11 +5730,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const card = $('calc');
     if (!isPos(d) || state.calcFor !== d.id) {
       card.hidden = true;
-      if (isPos(d) && !drag.on) setHint(matchMedia('(pointer: coarse)').matches ? 'Позиция: тяните уголки · удержите палец внутри — переместить целиком · двойное нажатие — калькулятор' : 'Тяните позицию за рамку и уголки · двойное нажатие — калькулятор и цвета');
-      else if (state.baseHint && /^(Тяните позицию|Позиция: тяните)/.test(state.baseHint)) setHint('');
+      if (isPos(d) && !drag.on && d.locked) setHint('Позиция заблокирована 🔒 · двойное нажатие — калькулятор, там её можно разблокировать');
+      else if (isPos(d) && !drag.on) setHint(matchMedia('(pointer: coarse)').matches ? 'Позиция: тяните уголки · удержите палец внутри — переместить целиком · двойное нажатие — калькулятор' : 'Тяните позицию за рамку и уголки · двойное нажатие — калькулятор и цвета');
+      else if (state.baseHint && /^(Тяните позицию|Позиция: тяните|Позиция заблокирована)/.test(state.baseHint)) setHint('');
       return;
     }
-    if (state.baseHint && /^(Тяните позицию|Позиция: тяните)/.test(state.baseHint)) setHint('');
+    if (state.baseHint && /^(Тяните позицию|Позиция: тяните|Позиция заблокирована)/.test(state.baseHint)) setHint('');
     card.hidden = false;
     $('calcAlert').setAttribute('aria-pressed', !!(d.alert && !alertDone(d)));
     $('calcAlert').hidden = !(d.alert && !alertDone(d));   // only to switch off an alert set before
@@ -5934,7 +5972,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     $('vzoTfName').textContent = vzCfg.otfs[state.tf] ? state.tf.toUpperCase() : 'остальных ТФ';
     for (const [id, key] of [['vzoRsi', 'rsi'], ['vzoSt', 'st'], ['vzoK', 'k'], ['vzoD', 'd'], ['vzOb', 'ob'], ['vzOs', 'os']]) if (document.activeElement !== $(id)) $(id).value = O[key];
   }
-  function updateSelUI() { $('del').disabled = !state.selected && !state.multi; renderCalc(); renderStyleBar(); }
+  function updateSelUI() { $('del').disabled = !state.selected && !state.multi; renderCalc(); renderStyleBar(); if (typeof renderLockBtns === 'function') renderLockBtns(); }
 
   // ---------- line style: colour, thickness, dashes ----------
   const COLORS = ['#f0b54a', '#4c8dff', '#22a892', '#ea5455', '#a77bff', '#8a94a6'];
@@ -6059,6 +6097,26 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('swWidth').addEventListener('click', e => { const b = e.target.closest('button'); if (b) applyStyle({ width: +b.dataset.w }); });
   $('swDash').addEventListener('click', e => { const b = e.target.closest('button'); if (b) applyStyle({ dash: b.dataset.dash }); });
   $('swDel').addEventListener('click', () => deleteSelected());
+  // lock / unlock the selected drawing (TradingView's padlock): kept in the drawing, so it syncs with it
+  function toggleLock() {
+    const d = selectedDrawing();
+    if (!d) return;
+    if (d.locked) delete d.locked; else d.locked = true;
+    saveDrawings(); renderLockBtns(); renderHint();
+    flashHint(d.locked ? 'Заблокировано 🔒: рисунок не сдвинется. Нажмите 🔒 ещё раз — разблокировать' : 'Разблокировано: рисунок снова можно двигать');
+  }
+  function renderLockBtns() {
+    const d = selectedDrawing(), on = !!(d && d.locked);
+    for (const id of ['swLock', 'calcLock']) {
+      const b = $(id);
+      b.textContent = on ? '🔒' : '🔓';
+      b.setAttribute('aria-pressed', on);
+      b.title = on ? 'Заблокирован: нажмите, чтобы снова двигать' : 'Заблокировать: рисунок нельзя сдвинуть случайно';
+      b.setAttribute('aria-label', on ? 'Разблокировать рисунок' : 'Заблокировать рисунок');
+    }
+  }
+  $('swLock').addEventListener('click', toggleLock);
+  $('calcLock').addEventListener('click', toggleLock);
   // closes the card only: the drawing stays selected (handles, drag); a double tap opens the card again
   $('swClose').addEventListener('click', () => {
     for (const id of ['swPalette', 'swTextPal', 'swFillPal']) $(id).hidden = true;
@@ -7191,7 +7249,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   let actx = null;
   document.addEventListener('pointerdown', () => { try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch {} }, true);
   // alert sounds, made on the fly: [delay s, frequency Hz, length s, wave] per note
+  // a bright struck bell: a fundamental plus the high, slightly out-of-tune partials of a real bell, so it rings and cuts through
+  const bellHit = (t, f) => [[t, f, 1.1], [t, f * 2, 0.8, null, 0.5], [t, f * 2.76, 0.6, null, 0.35], [t, f * 5.4, 0.35, null, 0.2]];
   const ALERT_SOUNDS = {
+    ring: { name: 'Звонкий', notes: [...bellHit(0, 1760), ...bellHit(0.32, 2093), ...bellHit(0.64, 1760), ...bellHit(0.96, 2093)] },
     chime: { name: 'Колокольчик', notes: [[0, 880, 0.17], [0.18, 1175, 0.17], [0.36, 1568, 0.3]] },
     beep: { name: 'Сигнал', notes: [[0, 1000, 0.12, 'square'], [0.2, 1000, 0.12, 'square'], [0.4, 1000, 0.12, 'square']] },
     bell: { name: 'Звонок', notes: [[0, 1318, 0.9], [0, 1975, 0.5], [0.45, 1318, 0.9], [0.45, 1975, 0.5]] },
@@ -7200,15 +7261,20 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     soft: { name: 'Тихий', notes: [[0, 660, 0.35], [0.3, 880, 0.45]], vol: 0.12 },
     none: { name: 'Без звука', notes: [] },
   };
+  const ALERT_LOUD = { norm: 1, loud: 2.2, max: 3.5 };
   function alertBeep(kind) {
-    const snd = ALERT_SOUNDS[kind || store.get('smc.alertSound', 'chime')] || ALERT_SOUNDS.chime;
+    const snd = ALERT_SOUNDS[kind || store.get('smc.alertSound', 'ring')] || ALERT_SOUNDS.ring;
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     if (!actx || !snd.notes.length) return;
-    const t0 = actx.currentTime, vol = snd.vol || 0.3;
-    for (const [dt, f, len, wave] of snd.notes) {
+    const t0 = actx.currentTime, vol = (snd.vol || 0.3) * (ALERT_LOUD[store.get('smc.alertLoud', 'loud')] || 1);
+    // everything goes through a compressor, so a louder setting gets louder without crackling
+    const comp = actx.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.knee.value = 6; comp.ratio.value = 8; comp.attack.value = 0.002; comp.release.value = 0.2;
+    comp.connect(actx.destination);
+    for (const [dt, f, len, wave, part] of snd.notes) {
       const o = actx.createOscillator(), g = actx.createGain();
-      o.type = wave || 'sine'; o.frequency.value = f; o.connect(g); g.connect(actx.destination);
-      const v = wave === 'square' || wave === 'sawtooth' ? vol * 0.4 : vol;
+      o.type = wave || 'sine'; o.frequency.value = f; o.connect(g); g.connect(comp);
+      const v = (wave === 'square' || wave === 'sawtooth' ? vol * 0.4 : vol) * (part || 1);
       g.gain.setValueAtTime(0.0001, t0 + dt); g.gain.exponentialRampToValueAtTime(v, t0 + dt + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + len);
       o.start(t0 + dt); o.stop(t0 + dt + len + 0.03);
     }
@@ -7470,7 +7536,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('alertClose').addEventListener('click', () => setAlertPop(false));
   $('alertPushOn').addEventListener('click', alertEnablePush);
   for (const [k, v] of Object.entries(ALERT_SOUNDS)) { const o = document.createElement('option'); o.value = k; o.textContent = v.name; $('alertSound').append(o); }
-  $('alertSound').value = store.get('smc.alertSound', 'chime');
+  $('alertSound').value = store.get('smc.alertSound', 'ring');
+  $('alertLoud').value = store.get('smc.alertLoud', 'loud');
+  $('alertLoud').addEventListener('change', e => { store.set('smc.alertLoud', e.target.value); alertBeep($('alertSound').value); });
   $('alertSound').addEventListener('change', e => { store.set('smc.alertSound', e.target.value); alertBeep(e.target.value); });
   $('alertSoundTry').addEventListener('click', () => alertBeep($('alertSound').value));
   $('alertTest').addEventListener('click', async () => {
