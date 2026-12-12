@@ -132,6 +132,10 @@ often in the «Серый» look, and also on a Windows laptop.
   switched on without hunting for the button; `alertResubscribe` re-registers this device with the server at start.
   Alerts that rang while the app was hidden, and server events pulled later, stay in `#alertMissedBar` («Пока вас не было»,
   `smc.alertMissed`) until «Понятно». Server `/pub` shows counts (subs, devices, alerts, last check) without the key.
+  A fired alert leaves the chart (`alertRetire`, from `alertTick`, `alertPull` and `alertSweep` at start): a level made only for
+  the alert (`d.alert.only`, set by the 🔔 tool, `#alertNew` and `#pxMenu`; a legacy `h` without a caption counts too) is deleted,
+  any other drawing keeps itself and loses `d.alert`. The alert goes to `smc.alertLog` (synced, last 50), shown in `#alertPop`
+  under «Сработавшие» (↗ open, ⟳ set again for levels, ✕, «Очистить»). `.backup` draw keys are skipped (`drawKeySym`). Test: test108.
   In-app sound: `ALERT_SOUNDS` (WebAudio notes; default «Звонкий» `ring` = bell partials, `bellHit`), choice in `#alertSound`
   (`smc.alertSound`, this device), loudness `#alertLoud` (`smc.alertLoud`, `ALERT_LOUD` ×1 / 2.2 / 3.5 through a compressor
   so it does not crackle). Push sound = phone settings.

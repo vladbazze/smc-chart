@@ -424,6 +424,8 @@ select.num { width: auto; }
 .alert-row:last-child { border-bottom: 0; }
 .alert-row small { color: #c88a12; }
 .alert-row.done { opacity: .6; }
+.alert-row.done small { color: var(--bull); }
+.alert-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 8px 4px 10px; font: 600 11px var(--font-num); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; border-top: 1px solid var(--line); }
 .alert-row.done small { color: var(--muted); }
 #swAlert[aria-pressed="true"], #calcAlert[aria-pressed="true"] { color: #c88a12; border-color: #f0b54a; }
 /* docked to the right of the chart (wide screens) */
@@ -860,7 +862,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       </div>
       <p class="lay-note" style="margin:0">Это звук в открытом приложении. Звук push-уведомления при закрытом — в настройках телефона: Настройки → Уведомления → Chrome (или SMC Chart).</p>
       <div class="alert-list" id="alertList"></div>
-      <p class="lay-note">Ещё способы: «+» у шкалы цены (на телефоне — нажатие на шкалу цены), двойное нажатие на уровень или луч → «🔔 Алёрт», инструмент 🔔 (Alt+A). Алёрт срабатывает один раз; на графике это уровень с колокольчиком — его можно перетащить.</p>
+      <p class="lay-note">Ещё способы: «+» у шкалы цены (на телефоне — нажатие на шкалу цены), двойное нажатие на уровень или луч → «🔔 Алёрт», инструмент 🔔 (Alt+A). Алёрт срабатывает один раз; на графике это уровень с колокольчиком — его можно перетащить. Сработавший алёрт уходит с графика в «Сработавшие» (свой уровень с подписью остаётся, только без колокольчика).</p>
     </div>
     <div class="settings sync-pop" id="syncPop" hidden role="dialog" aria-label="Аккаунт">
       <div class="set-head"><span>Аккаунт</span><button class="btn sm" id="syncClose" aria-label="Закрыть">✕</button></div>
@@ -4273,7 +4275,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       // a price alert is a level with a bell
       const d = { id, type: 'h', p1: pt, style: newStyle('h') };
       const [p, t] = lastPx();
-      armAlert(d, p, t);
+      armAlert(d, p, t); d.alert.only = true;
       state.drawings.push(d);
       finishDrawing(id);
       toast(`🔔 Алёрт: ${coinOf(state.symbol)} · ${alertLegs(d)[0].lab}`, 'up');
@@ -7376,8 +7378,50 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
           else if (!g.side) { const s = sideOf(L, p, bar.time); if (s) { g.side = s; changed = true; } }
         }
       }
-      if (changed) { src.save(); renderAlertBtn(); if (!$('alertPop').hidden) renderAlertPop(); }
+      if (changed) { alertRetire(sym, src.list); src.save(); renderAlertBtn(); if (!$('alertPop').hidden) renderAlertPop(); }
     }
+  }
+  // A fired alert leaves the chart: a level made only for the alert goes away, a drawing of one's own (a caption,
+  // a zone, a position) stays and just loses its bell. The alert itself moves to «Сработавшие» in the alert list
+  // (smc.alertLog, synced, last 50). Legacy levels without the `only` mark: a level with no caption counts as alert-only.
+  const alertOnlyLevel = d => d.type === 'h' && !!(d.alert && d.alert.only || !d.text);
+  const drawKeySym = key => { const m = /^smc\.draw\.([^@]+)(@.+)?$/.exec(key || ''); return m && !/\.backup/.test(m[1]) ? m[1] : null; };
+  function alertLogAdd(e) {
+    let log = store.get('smc.alertLog', []);
+    if (!Array.isArray(log)) log = [];
+    if (log.some(x => x.id === e.id)) return;
+    log.push(e);
+    store.set('smc.alertLog', log.slice(-50));
+  }
+  function alertRetire(sym, list) {
+    let changed = false;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const d = list[i], a = d.alert;
+      if (!a) continue;
+      const fired = Object.values(a.legs || {}).map(g => g.fired).filter(Boolean);
+      if (!fired.length || !alertDone(d)) continue;
+      const legs = alertLegs(d), lvl = d.type === 'h' || d.type === 'hray';
+      alertLogAdd({ id: d.id + '|' + a.at, sym, title: coinOf(sym), lab: legs.map(L => L.lab).join(' · '), note: d.text || '',
+        t: Math.max(...fired), p: lvl ? d.p1.p : null });
+      if (alertOnlyLevel(d)) {
+        list.splice(i, 1);
+        if (list === state.drawings && state.selected === d.id) { state.selected = null; state.editFor = null; }
+      } else delete d.alert;
+      changed = true;
+    }
+    return changed;
+  }
+  // fired alerts still on the charts (rang before this version, or on another device): clear them out the same way
+  function alertSweep() {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i) || '', sym = drawKeySym(key);
+      if (!sym) continue;
+      const cur = key === drawKey(state.symbol), list = cur ? state.drawings : store.get(key, []);
+      if (!Array.isArray(list) || !alertRetire(sym, list)) continue;
+      store.set(key, list);
+      if (cur) { hist.cur = JSON.stringify(list); updateSelUI(); }
+    }
+    renderAlertBtn(); if (!$('alertPop').hidden) renderAlertPop();
   }
   function fireAlert(sym, d, L, g, lineV) {
     const id = legId(d, L);
@@ -7461,7 +7505,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const out = [];
     for (let i = 0; i < localStorage.length; i++) {
       const m = /^smc\.draw\.([^@]+)/.exec(localStorage.key(i) || '');
-      if (!m || isDom(m[1])) continue;
+      if (!m || isDom(m[1]) || /\.backup/.test(m[1])) continue;
       for (const d of store.get(localStorage.key(i), []) || []) {
         if (!d.alert || !d.alert.on || alertDone(d)) continue;
         for (const L of alertLegs(d)) {
@@ -7508,7 +7552,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         if (!hits) continue;
         for (const [k, t] of hits) if (d.alert.legs[k] && !d.alert.legs[k].fired) { d.alert.legs[k].fired = t; changed = true; }
       }
-      if (changed) { store.set(key, list); if (cur) hist.cur = JSON.stringify(list); }
+      if (changed && drawKeySym(key)) alertRetire(drawKeySym(key), list);
+      if (changed) { store.set(key, list); if (cur) { hist.cur = JSON.stringify(list); updateSelUI(); } }
     }
     // the very first look at the server only catches up, it does not dig out old alerts as «missed»
     if (store.get('smc.alertSeen', 0)) for (const e of items) if (!String(e.id).startsWith('test-')) alertMissed({ id: e.id, sym: e.sym, title: e.title, body: e.body, t: e.t });
@@ -7577,7 +7622,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const names = sheetMeta();
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i) || '', m = /^smc\.draw\.([^@]+)(@.+)?$/.exec(key);
-      if (!m) continue;
+      if (!m || /\.backup/.test(m[1])) continue;
       const n = sheetOfSuffix(m[2]);
       const list = key === drawKey(state.symbol) ? state.drawings : store.get(key, []);
       for (const d of list) if (d.alert) out.push({ sym: m[1], n, key, d, tab: n > 1 || names.n > 1 ? sheetName(names, n) : '' });
@@ -7593,7 +7638,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     box.replaceChildren();
     if (!all.length) {
       const p = document.createElement('p'); p.className = 'lay-note';
-      p.textContent = 'Алёртов пока нет. Впишите цену выше и нажмите «🔔 Поставить».';
+      p.textContent = (store.get('smc.alertLog', []) || []).length ? 'Активных алёртов нет. Впишите цену выше и нажмите «🔔 Поставить».' : 'Алёртов пока нет. Впишите цену выше и нажмите «🔔 Поставить».';
       box.append(p);
     }
     for (const x of all) {
@@ -7616,6 +7661,43 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       }));
       const del = document.createElement('button'); del.className = 'btn sm'; del.textContent = '✕'; del.title = 'Убрать из списка (рисунок останется)';
       del.addEventListener('click', () => alertEdit(x, d => { delete d.alert; }));
+      row.append(main, go, re, del);
+      box.append(row);
+    }
+    // fired ones, newest first: open the chart, set the same alert again, or drop from the list
+    const log = (store.get('smc.alertLog', []) || []).slice().reverse();
+    if (log.length) {
+      const h = document.createElement('div'); h.className = 'alert-head';
+      const ht = document.createElement('span'); ht.textContent = `Сработавшие · ${log.length}`;
+      const clr = document.createElement('button'); clr.className = 'btn sm'; clr.textContent = 'Очистить'; clr.title = 'Убрать все сработавшие из списка';
+      clr.addEventListener('click', () => { store.set('smc.alertLog', []); renderAlertPop(); });
+      h.append(ht, clr); box.append(h);
+    }
+    for (const e of log) {
+      const row = document.createElement('div'); row.className = 'alert-row done';
+      const main = document.createElement('div');
+      const b = document.createElement('b'); b.textContent = e.title || coinOf(e.sym);
+      const sp = document.createElement('span'); sp.textContent = ' ' + e.lab + (e.note ? ' · ' + e.note : '');
+      const st = document.createElement('small');
+      st.textContent = '✓ сработал ' + new Date(e.t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      main.append(b, sp, document.createElement('br'), st);
+      const go = document.createElement('button'); go.className = 'btn sm'; go.textContent = '↗'; go.title = 'Открыть график';
+      go.addEventListener('click', () => { if (e.sym && e.sym !== state.symbol) setSymbol(e.sym); floatAlertClose(); });
+      const re = document.createElement('button'); re.className = 'btn sm'; re.textContent = '⟳';
+      re.title = e.p != null ? 'Поставить этот алёрт снова' : 'Только для уровней';
+      re.disabled = e.p == null;
+      re.addEventListener('click', () => {
+        if (e.p == null) return;
+        if (e.sym !== state.symbol) setSymbol(e.sym);
+        const last = state.bars[state.bars.length - 1], [lp, lt] = lastPx();
+        const d = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'h', p1: { t: last ? last.time : 0, p: e.p }, style: newStyle('h') };
+        armAlert(d, lp, lt); d.alert.only = true;
+        state.drawings.push(d); saveDrawings(true);
+        toast(`🔔 Алёрт снова: ${coinOf(state.symbol)} · уровень ${fmt(e.p, chartPrec(e.p))}`, 'up');
+        renderAlertBtn(); renderAlertPop();
+      });
+      const del = document.createElement('button'); del.className = 'btn sm'; del.textContent = '✕'; del.title = 'Убрать из списка';
+      del.addEventListener('click', () => { store.set('smc.alertLog', (store.get('smc.alertLog', []) || []).filter(x => x.id !== e.id)); renderAlertPop(); });
       row.append(main, go, re, del);
       box.append(row);
     }
@@ -7673,7 +7755,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (!(v > 0)) { $('alertNewPx').focus(); return; }
     const last = state.bars[state.bars.length - 1], [lp, lt] = lastPx();
     const d = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'h', p1: { t: last ? last.time : 0, p: v }, style: newStyle('h') };
-    armAlert(d, lp, lt);
+    armAlert(d, lp, lt); d.alert.only = true;
     state.drawings.push(d);
     saveDrawings(true);
     $('alertNewPx').blur();
@@ -7726,7 +7808,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const level = alert => {
       const last = state.bars[state.bars.length - 1];
       const d = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'h', p1: { t: last ? last.time : 0, p: v }, style: newStyle('h') };
-      if (alert) { const [lp, lt] = lastPx(); armAlert(d, lp, lt); }
+      if (alert) { const [lp, lt] = lastPx(); armAlert(d, lp, lt); d.alert.only = true; }
       state.drawings.push(d);
       finishDrawing(d.id);
       if (alert) { toast(`🔔 Алёрт: ${coinOf(state.symbol)} · уровень ${txt}`, 'up'); alertAskPushOnce(); renderAlertBtn(); }
@@ -8715,7 +8797,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // Synced: drawings of every symbol, indicator settings, drawing style, calculator, footprint steps.
   // Kept per device: symbol and timeframe on screen, panel layout, the Claude API key.
   const SYNC_FILE = 'smc-chart-sync.json';
-  const SYNC_KEYS = ['smc.fibTpl', 'smc.ind', 'smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.flags', 'smc.flagNames', 'smc.sheets', 'smc.alertKey', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc', 'smc.walls'];
+  const SYNC_KEYS = ['smc.alertLog', 'smc.fibTpl', 'smc.ind', 'smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.flags', 'smc.flagNames', 'smc.sheets', 'smc.alertKey', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc', 'smc.walls'];
   const isSyncKey = k => SYNC_KEYS.includes(k) || k.startsWith('smc.draw.') || k.startsWith('smc.fpq.');
   const sync = Object.assign({ token: '', login: '', gist: '', rev: 0, dirty: false, at: 0 }, store.get('smc.sync', {}));
   const saveSync = () => { try { localStorage.setItem('smc.sync', JSON.stringify(sync)); } catch {} };
@@ -8992,6 +9074,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   if (store.get('smc.coinDock', false) && dockable()) setCoinPop(true);
   renderAlertBtn();
   renderMissed();
+  setTimeout(() => { try { alertSweep(); } catch {} }, 1500);   // fired alerts left on charts go to «Сработавшие»
   if (MAIN && alertKey()) {
     alertClaim().then(() => { alertPush(true); alertPull(); alertResubscribe(); }).catch(() => {});
     setInterval(() => { if (!document.hidden) { alertPull(); alertPush(); } }, 60000);

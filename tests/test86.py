@@ -28,7 +28,7 @@ tick=lambda p: pg.evaluate(f"__apply({{...__s.bars[__s.bars.length-1], close:{p}
 tick(c); tick(lv*0.999); pg.wait_for_timeout(200)
 print('not yet', pg.evaluate("__s.drawings.find(d=>d.alert).alert.legs.l.fired"))
 tick(lv*1.0005); pg.wait_for_timeout(400)
-print('fired', bool(pg.evaluate("__s.drawings.find(d=>d.alert).alert.legs.l.fired")), '| toast', pg.evaluate("document.body.innerText.includes('🔔 BTC')"), '| badge', repr(pg.text_content('#alertBtnN')))
+print('fired: level gone from chart', not pg.evaluate("__s.drawings.some(d=>d.type==='h')"), '| in «Сработавшие»', pg.evaluate("(JSON.parse(localStorage.getItem('smc.alertLog'))||[]).map(e=>e.lab)"), '| toast', pg.evaluate("document.body.innerText.includes('🔔 BTC')"), '| badge', repr(pg.text_content('#alertBtnN')))
 # zone armed inside: waits to leave, then fires on re-entry from above
 pg.evaluate(f"(()=>{{const d={{id:'z1',type:'rect',p1:{{t:{t}-36000,p:{c}*0.995}},p2:{{t:{t},p:{c}*1.003}}}}; __s.drawings.push(d); __s.selected='z1'; __s.editFor='z1'; __ui(); }})()")
 tick(c); pg.wait_for_timeout(100)
