@@ -1,0 +1,41 @@
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, HERE)
+# 107: Fibonacci level colours (🎨), premium / discount (П / Д), ★ templates (apply, save, default for new ones)
+src=open('test82.py').read().split("    for name,(w,h,mob)")[0].replace("with sync_playwright() as pw:","pw=sync_playwright().start()\nif True:")
+exec(src)
+for name,(w,h,mob) in {'desk':(1360,860,False),'phone':(390,820,True)}.items():
+    ctx=b.new_context(viewport={'width':w,'height':h},is_mobile=mob,has_touch=mob,device_scale_factor=2 if mob else 1); ctx.route('**/*',route); pg=ctx.new_page(); pg.on('pageerror',lambda e:print('PAGEERR',e))
+    pg.goto('file://'+HERE+'/hook.html'); pg.evaluate("localStorage.clear(); localStorage.setItem('smc.tf', JSON.stringify('1h'))"); pg.reload(); pg.wait_for_timeout(1500)
+    bars=pg.evaluate("__s.bars"); lo=min(x['low'] for x in bars[-60:]); hi=max(x['high'] for x in bars[-60:])
+    pg.evaluate(f"__s.drawings.push({{id:'f',type:'fib',p1:{{t:{bars[-60]['time']},p:{lo}}},p2:{{t:{bars[-10]['time']},p:{hi}}}}}); __s.selected='f'; __s.editFor='f'; __ui()"); pg.wait_for_timeout(200)
+    click=(lambda sel: pg.locator(sel).first.tap()) if mob else (lambda sel: pg.locator(sel).first.click())
+    st=lambda: pg.evaluate("(d=>JSON.stringify({lv:(d.style||{}).levels&&d.style.levels.filter(o=>o.c).map(o=>o.v+':'+o.c), pd:(d.style||{}).pd, n:(d.style||{}).levels&&d.style.levels.filter(o=>o.on).map(o=>o.v)}))(__s.drawings.find(d=>d.id==='f'))")
+    click('#fibColBtn'); pg.wait_for_timeout(100)
+    click('#fibChips .fib-chip[data-v="0.618"]'); click('#fibPal .dot[data-c="#f23645"]'); pg.wait_for_timeout(100)
+    print(name, 'level colour:', st())
+    click('#fibPal [data-all]'); click('#fibPal .dot[data-c="#2962ff"]'); pg.wait_for_timeout(100)
+    print(' all blue: n coloured', pg.evaluate("__s.drawings.find(d=>d.id==='f').style.levels.filter(o=>o.c==='#2962ff').length"))
+    click('#fibPal button[data-c=""]'); pg.wait_for_timeout(100); print(' auto:', st())
+    click('#fibTplBtn'); pg.wait_for_timeout(100)
+    print(' templates', pg.evaluate("[...document.querySelectorAll('#fibTpl [data-use]')].map(b=>b.textContent)"))
+    click('#fibTpl [data-use="Премиум / Дискаунт"]'); pg.wait_for_timeout(150); print(' P/D template:', st())
+    pg.screenshot(path=f'fib_pd_{name}.png')
+    click('#fibTpl [data-use="OTE 0.618–0.705"]'); pg.wait_for_timeout(100)
+    # colour 0.705 green, save as «Мой ОТЕ», make it the default
+    click('#fibColBtn'); click('#fibChips .fib-chip[data-v="0.705"]'); click('#fibPal .dot[data-c="#089981"]'); click('#fibTplBtn')
+    click('#fibTpl [data-add]'); pg.wait_for_timeout(100); pg.fill('#fibTplName','Мой ОТЕ'); pg.press('#fibTplName','Enter'); pg.wait_for_timeout(100)
+    click('#fibTpl [data-def="Мой ОТЕ"]'); pg.wait_for_timeout(100)
+    print(' saved', pg.evaluate("JSON.parse(localStorage.getItem('smc.fibTpl')).def"), pg.evaluate("JSON.parse(localStorage.getItem('smc.fibTpl')).list.map(t=>t.name)"))
+    pg.screenshot(path=f'fib_tpl_{name}.png')
+    # a new Fibonacci starts from the ★ template
+    pg.evaluate("__s.drawings.find(d=>d.id==='f').style.levels=[{v:0,on:true},{v:1,on:true}]")  # the last one's look differs
+    pg.evaluate("__s.selected=null; __s.editFor=null; __ui()")
+    pg.evaluate("document.querySelector('[data-tool=\"fib\"]').click()"); pg.wait_for_timeout(100)
+    box=pg.locator('#chart').bounding_box()
+    for (fx,fy) in [(0.3,0.6),(0.6,0.3)]:
+        x,y=box['x']+box['width']*fx, box['y']+box['height']*fy
+        (pg.touchscreen.tap(x,y) if mob else pg.mouse.click(x,y)); pg.wait_for_timeout(250)
+    nf=pg.evaluate("(d=>d&&JSON.stringify({lv:d.style.levels.filter(o=>o.on).map(o=>o.v), c:d.style.levels.filter(o=>o.c).map(o=>o.v+':'+o.c)}))(__s.drawings.filter(d=>d.type==='fib').slice(-1)[0])")
+    print(' new fib:', nf, 'count', pg.evaluate("__s.drawings.filter(d=>d.type==='fib').length"))
+    ctx.close()
+b.close(); pw.stop()

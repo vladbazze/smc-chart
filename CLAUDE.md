@@ -70,6 +70,12 @@ often in the «Серый» look, and also on a Windows laptop.
   A level (h) or horizontal ray (hray) has a «цена» field there (`#swPrice`) to type its exact price. A caption's colour:
   «A» next to the caption (`#swTextCol`, `d.textColor`; «Авто» = line colour / black in the grey looks).
   Fibonacci: «← влево / вправо →» extend the levels; level captions left / right / hidden (`#fibLab`, style `fibLab`).
+  Fibonacci colours: a level may carry its own `c` (🎨 `#fibColBtn` → `#fibPal`: tap a level chip or «Все», then a colour;
+  «Авто» = standard `fibColor`; `fibLvColor`). «П / Д» (`pd`, colours `pdUp` / `pdDn`): the half above 0.5 red «Премиум», below
+  green «Дискаунт», whichever way the move went, instead of the level fills. ★ templates (`#fibTplBtn` → `#fibTpl`,
+  `smc.fibTpl` = {def, list:[{name, s}]}, synced; `FIB_TPL_KEYS`): tap = apply, «+ сохранить текущие» names one, ☆/★ makes it the
+  start of every new Fibonacci (`newStyle`); seeded with «OTE 0.618–0.705», «Премиум / Дискаунт», «Стандарт». New fib style keys
+  must be in `TYPE_OPTS.fib`, as `styleOf` passes only the keys listed there. Test: test107.
 - A selected zone (rect) or circle is dragged whole from anywhere inside (`findGrab` → 'body', 'move' cursor); a circle's centre handle
   moves the whole circle too. Another drawing's line inside the zone still wins, so it stays pickable.
 - Touch and big areas (`isArea`: position, zone, circle, volume profile): a finger inside a selected area pans / zooms the chart;

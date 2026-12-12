@@ -211,6 +211,15 @@ select.num { width: auto; }
 .sb-fib { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex-basis: 100%; }
 .fib-chip { font: 600 11px var(--font-num); padding: 3px 7px; border-radius: 12px; cursor: pointer; background: transparent; border: 1px solid var(--line); color: var(--muted); }
 .fib-chip[aria-pressed="true"] { color: #fff; border-color: transparent; }
+.fib-chip.target { outline: 2px solid var(--fg); outline-offset: 1px; }
+.fib-pal, .fib-tpl { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; flex-basis: 100%; padding: 4px 0 2px; }
+.fib-pal .dot { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); cursor: pointer; padding: 0; }
+.fib-pal .dot[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offset: 1px; }
+.fib-tpl .tpl { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.fib-tpl .tpl button { border: 0; background: none; color: var(--fg); font: inherit; font-size: 12px; padding: 5px 8px; cursor: pointer; }
+.fib-tpl .tpl button + button { border-left: 1px solid var(--line); color: var(--muted); padding: 5px 7px; }
+.fib-tpl .tpl.def { border-color: var(--accent); }
+.fib-tpl input { width: 140px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); font-size: 12px; }
 .sb-fib input { width: 64px; font: 500 12px var(--font-num); color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
 .sb-text { width: 160px; font: 500 12px var(--font-ui); color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
 .sb-extra input[type="range"] { width: 92px; accent-color: var(--accent); }
@@ -1029,8 +1038,13 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <div class="seg" id="fibLab" role="group" aria-label="Где подписи уровней" title="Где писать 0.618 и остальные: слева, справа (с «вправо →» — у шкалы цены) или нигде">
           <button data-l="left" title="Подписи слева">⇤ 0.618</button><button data-l="right" title="Подписи справа">0.618 ⇥</button><button data-l="none" title="Без подписей">скрыть</button>
         </div>
+        <button class="btn sm" id="fibPd" aria-pressed="false" title="Премиум (выше 0,5) и дискаунт (ниже 0,5) — две зоны своими цветами">П / Д</button>
+        <button class="btn sm" id="fibColBtn" aria-expanded="false" title="Цвета уровней: выберите уровень (или «Все») и цвет">🎨 цвет</button>
+        <button class="btn sm" id="fibTplBtn" aria-expanded="false" title="Шаблоны: сохранить набор уровней и цветов и ставить его одним нажатием">★ шаблоны</button>
         <button class="btn sm" id="fibFlip" title="Поменять начало и конец местами">⇅</button>
         <button class="btn sm" id="fibReset" title="Вернуть стандартный набор уровней">сброс</button>
+        <div class="fib-pal" id="fibPal" hidden role="group" aria-label="Цвет уровней"></div>
+        <div class="fib-tpl" id="fibTpl" hidden role="group" aria-label="Шаблоны Фибоначчи"></div>
       </div>
       <div class="sb-extra" id="sbExtra">
         <label class="check" id="sbFill" title="Насколько плотная заливка: 0 — без заливки">заливка <input type="range" id="swFill" min="0" max="60" step="2" aria-label="Прозрачность заливки"></label>
@@ -4655,7 +4669,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     rect: { fill: 0.14, fillColor: '', border: true, mid: false, extL: false, extR: false },
     circle: { fill: 0.12, fillColor: '', border: true },
     pattern: { fill: 0.12, fillColor: '' },   // only head and shoulders and the triangle have an area (patFill)
-    fib: { fill: 0.1, extL: false, extR: false, prices: true, levels: null, fibLab: 'left' },
+    fib: { fill: 0.1, extL: false, extR: false, prices: true, levels: null, fibLab: 'left', pd: false, pdUp: '', pdDn: '' },
   };
   // Fibonacci: level 0 sits at the second click (end of the move), 1 at the first; 0.5 is the middle (premium / discount)
   const FIB_DEFAULT = [
@@ -4667,6 +4681,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   const FIB_SPARE = ['#f06292', '#ffb300', '#7cb342', '#00897b', '#5c6bc0', '#8d6e63'];
   const fibColor = v => FIB_COLORS[String(v)] || FIB_SPARE[Math.abs(Math.round(v * 1000)) % FIB_SPARE.length];
   const fibLevels = d => (styleOf(d).levels || FIB_DEFAULT);
+  const fibLvColor = o => o.c || fibColor(o.v);   // a level's own colour (🎨), else the standard one
   const fibPrice = (d, v) => d.p2.p - (d.p2.p - d.p1.p) * v;
   function styleOf(d) {
     const st = d.style || {}, opts = { ...(TYPE_OPTS[d.type] || {}) };
@@ -4675,7 +4690,13 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   function newStyle(type) {
     const { color, width, dash } = styleCfg;
-    return { color, width, dash, ...(TYPE_OPTS[type] || {}), ...((styleCfg.byType || {})[type] || {}) };
+    const st = { color, width, dash, ...(TYPE_OPTS[type] || {}), ...((styleCfg.byType || {})[type] || {}) };
+    // a Fibonacci starts with the template marked ★, if there is one (else with the last one's look)
+    if (type === 'fib' && typeof fibTpl !== 'undefined' && fibTpl && fibTpl.def) {
+      const t = fibTpl.list.find(t => t.name === fibTpl.def);
+      if (t) Object.assign(st, { pd: false, pdUp: '', pdDn: '' }, JSON.parse(JSON.stringify(t.s)));
+    }
+    return st;
   }
   const paneWidth = () => chart.timeScale().width();
   // stretch a segment to the pane edge on the chosen sides
@@ -4809,17 +4830,31 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       let l = Math.min(x1, x2), r = Math.max(x1, x2);
       if (st.extL) l = Math.min(l, 0);
       if (st.extR) r = Math.max(r, W);
-      const lv = fibLevels(d).filter(o => o.on).map(o => ({ v: o.v, y: yOf(fibPrice(d, o.v)) })).filter(o => o.y != null).sort((a, b) => a.v - b.v);
+      const lv = fibLevels(d).filter(o => o.on).map(o => ({ v: o.v, c: fibLvColor(o), y: yOf(fibPrice(d, o.v)) })).filter(o => o.y != null).sort((a, b) => a.v - b.v);
+      // premium / discount: the half above 0.5 and the half below it, whichever way the move went
+      const f0 = yOf(fibPrice(d, 0)), f1 = yOf(fibPrice(d, 1)), ym = yOf(fibPrice(d, 0.5));
+      if (st.pd && f0 != null && f1 != null && ym != null) {
+        const top = Math.min(f0, f1), bot = Math.max(f0, f1), a = Math.max(st.fill, 0.08);
+        ctx.globalAlpha = a; ctx.fillStyle = st.pdUp || css('--bear');
+        underFill(() => ctx.fillRect(l, top, r - l, ym - top));
+        ctx.fillStyle = st.pdDn || css('--bull');
+        underFill(() => ctx.fillRect(l, ym, r - l, bot - ym));
+        ctx.globalAlpha = 1;
+        ctx.font = `600 11px ${css('--font-num')}`;
+        const lab = (t, y, col) => { const w = ctx.measureText(t).width, x = Math.min(r, W) - w - 6; ctx.lineWidth = 3; ctx.strokeStyle = css('--bg'); ctx.globalAlpha = 0.8; ctx.strokeText(t, x, y); ctx.globalAlpha = 1; ctx.fillStyle = css('--label-text') || col; ctx.fillText(t, x, y); };
+        lab('Премиум', top + 13, st.pdUp || css('--bear'));
+        lab('Дискаунт', bot - 5, st.pdDn || css('--bull'));
+      }
       // zones between neighbouring levels, coloured like the farther level
-      if (st.fill > 0) for (let j = 1; j < lv.length; j++) {
-        ctx.globalAlpha = st.fill; ctx.fillStyle = fibColor(lv[j].v);
+      if (st.fill > 0 && !st.pd) for (let j = 1; j < lv.length; j++) {
+        ctx.globalAlpha = st.fill; ctx.fillStyle = lv[j].c;
         underFill(() => ctx.fillRect(l, Math.min(lv[j - 1].y, lv[j].y), r - l, Math.abs(lv[j].y - lv[j - 1].y)));
       }
       ctx.globalAlpha = 1; ctx.setLineDash([]);
       const prec = chartPrec(Math.max(d.p1.p, d.p2.p));
       ctx.font = `600 10.5px ${css('--font-num')}`;
       for (const o of lv) {
-        const c = fibColor(o.v);
+        const c = o.c;
         ctx.strokeStyle = c; ctx.lineWidth = Math.max(1, lw * 0.75);
         ctx.beginPath(); ctx.moveTo(l, o.y); ctx.lineTo(r, o.y); ctx.stroke();
         // level captions: left end, right end (at the price scale when extended right), or none — they can hide the candles
@@ -6037,9 +6072,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         const b = document.createElement('button');
         b.className = 'fib-chip'; b.textContent = String(o.v); b.dataset.v = o.v;
         b.setAttribute('aria-pressed', o.on); b.title = o.on ? 'Скрыть уровень' : 'Показать уровень';
-        if (o.on) b.style.background = fibColor(o.v);
+        if (o.on) b.style.background = fibLvColor(o);
+        if (fibCol.open && fibCol.target === o.v) b.classList.add('target');
         box.append(b);
       }
+      $('fibPd').setAttribute('aria-pressed', !!st.pd);
+      renderFibPal(d); renderFibTpl(d);
       $('fibPrices').setAttribute('aria-pressed', !!st.prices);
       for (const b of $('fibLab').children) b.setAttribute('aria-pressed', b.dataset.l === (st.fibLab || 'left'));
     }
@@ -6122,10 +6160,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     for (const id of ['swPalette', 'swTextPal', 'swFillPal']) $(id).hidden = true;
     state.editFor = null; updateSelUI(); renderHint();
   });
-  const fibSet = levels => applyStyle({ levels: levels.map(o => ({ v: o.v, on: o.on })) });
+  const fibSet = levels => applyStyle({ levels: levels.map(o => ({ v: o.v, on: o.on, ...(o.c ? { c: o.c } : {}) })) });
   $('fibChips').addEventListener('click', e => {
     const b = e.target.closest('.fib-chip'), d = selectedDrawing();
     if (!b || !d || d.type !== 'fib') return;
+    if (fibCol.open) { fibCol.target = fibCol.target === +b.dataset.v ? 'all' : +b.dataset.v; renderStyleBar(); return; }
     fibSet(fibLevels(d).map(o => (o.v === +b.dataset.v ? { ...o, on: !o.on } : o)));
   });
   $('fibAdd').addEventListener('keydown', e => {
@@ -6138,7 +6177,119 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   });
   $('fibPrices').addEventListener('click', () => { const d = selectedDrawing(); if (d) applyStyle({ prices: !styleOf(d).prices }); });
   $('fibLab').addEventListener('click', e => { const b = e.target.closest('button'); if (b) applyStyle({ fibLab: b.dataset.l }); });
-  $('fibReset').addEventListener('click', () => fibSet(FIB_DEFAULT));
+  $('fibReset').addEventListener('click', () => { fibSet(FIB_DEFAULT); applyStyle({ pd: false }); });
+  $('fibPd').addEventListener('click', () => { const d = selectedDrawing(); if (d && d.type === 'fib') applyStyle({ pd: !styleOf(d).pd }); });
+
+  // 🎨 level colours: pick a level chip (or «Все») and a colour; «Авто» = the standard colours back
+  var fibCol = { open: false, target: 'all' };   // var: the style bar may render before this line runs
+  const FIB_PAL = ['#f23645', '#ff9800', '#f7c600', '#089981', '#22ab94', '#00bcd4', '#2962ff', '#3f51b5', '#9c27b0', '#e91e63', '#787b86', '#000000', '#ffffff'];
+  function renderFibPal(d) {
+    const box = $('fibPal');
+    box.hidden = !fibCol.open;
+    $('fibColBtn').setAttribute('aria-expanded', fibCol.open);
+    if (!fibCol.open) return;
+    const lv = fibLevels(d), cur = fibCol.target === 'all' ? null : lv.find(o => o.v === fibCol.target);
+    const out = [];
+    const all = document.createElement('button');
+    all.className = 'btn sm'; all.textContent = fibCol.target === 'all' ? 'Все уровни ✓' : 'Все уровни';
+    all.title = 'Цвет для всех уровней сразу; уровень — нажмите его кнопку выше';
+    all.dataset.all = '1'; out.push(all);
+    for (const c of FIB_PAL) {
+      const b = document.createElement('button');
+      b.className = 'dot'; b.style.background = c; b.dataset.c = c; b.title = c;
+      b.setAttribute('aria-label', 'Цвет ' + c);
+      b.setAttribute('aria-pressed', !!(cur && cur.c === c));
+      out.push(b);
+    }
+    const auto = document.createElement('button');
+    auto.className = 'btn sm'; auto.textContent = 'Авто'; auto.dataset.c = ''; auto.title = 'Стандартные цвета уровней';
+    out.push(auto);
+    const hint = document.createElement('span');
+    hint.className = 'label'; hint.textContent = fibCol.target === 'all' ? '→ все уровни' : '→ уровень ' + fibCol.target;
+    out.push(hint);
+    // premium / discount colours, when that mode is on
+    if (styleOf(d).pd) for (const [k, name] of [['pdUp', 'премиум'], ['pdDn', 'дискаунт']]) {
+      const b = document.createElement('button');
+      b.className = 'btn sm'; b.dataset.pd = k; b.textContent = (fibCol.target === k ? '✓ ' : '') + name;
+      b.title = 'Выберите, затем цвет: цвет зоны ' + name;
+      out.push(b);
+    }
+    box.replaceChildren(...out);
+  }
+  $('fibColBtn').addEventListener('click', () => { fibCol.open = !fibCol.open; fibCol.target = 'all'; $('fibTpl').hidden = true; tplOpen = false; renderStyleBar(); });
+  $('fibPal').addEventListener('click', e => {
+    const b = e.target.closest('button'), d = selectedDrawing();
+    if (!b || !d || d.type !== 'fib') return;
+    if (b.dataset.all) { fibCol.target = 'all'; renderStyleBar(); return; }
+    if (b.dataset.pd) { fibCol.target = fibCol.target === b.dataset.pd ? 'all' : b.dataset.pd; renderStyleBar(); return; }
+    if (b.dataset.c == null) return;
+    const c = b.dataset.c;
+    if (fibCol.target === 'pdUp' || fibCol.target === 'pdDn') { applyStyle({ [fibCol.target]: c }); return; }
+    fibSet(fibLevels(d).map(o => (fibCol.target === 'all' || o.v === fibCol.target ? { ...o, c } : o)));
+  });
+
+  // ★ templates: a named set of levels, colours and options; one can be the start of every new Fibonacci
+  const FIB_TPL_KEYS = ['levels', 'fill', 'prices', 'fibLab', 'extL', 'extR', 'pd', 'pdUp', 'pdDn'];
+  const tplLv = (list, cols = {}) => list.map(v => ({ v, on: true, ...(cols[v] ? { c: cols[v] } : {}) }));
+  var fibTpl = store.get('smc.fibTpl', null);
+  if (!fibTpl || !Array.isArray(fibTpl.list)) fibTpl = { def: null, list: [
+    { name: 'OTE 0.618–0.705', s: { levels: tplLv([0, 0.5, 0.618, 0.705, 0.786, 1]), fill: 0.1, pd: false } },
+    { name: 'Премиум / Дискаунт', s: { levels: tplLv([0, 0.5, 1]), fill: 0.12, pd: true } },
+    { name: 'Стандарт', s: { levels: FIB_DEFAULT.map(o => ({ ...o })), fill: 0.1, pd: false } },
+  ] };
+  var tplOpen = false, tplNaming = false;
+  const fibTplSave = () => store.set('smc.fibTpl', fibTpl);
+  function renderFibTpl(d) {
+    const box = $('fibTpl');
+    box.hidden = !tplOpen;
+    $('fibTplBtn').setAttribute('aria-expanded', tplOpen);
+    if (!tplOpen) return;
+    const out = [];
+    for (const t of fibTpl.list) {
+      const w = document.createElement('span');
+      w.className = 'tpl' + (fibTpl.def === t.name ? ' def' : '');
+      const a = document.createElement('button'); a.textContent = t.name; a.dataset.use = t.name; a.title = 'Применить к этой Фибоначчи';
+      const star = document.createElement('button'); star.textContent = fibTpl.def === t.name ? '★' : '☆'; star.dataset.def = t.name;
+      star.title = fibTpl.def === t.name ? 'Новые Фибоначчи начинаются с этого шаблона. Нажмите — отменить' : 'Новые Фибоначчи будут начинаться с этого шаблона';
+      const x = document.createElement('button'); x.textContent = '✕'; x.dataset.del = t.name; x.title = 'Удалить шаблон'; x.setAttribute('aria-label', 'Удалить шаблон ' + t.name);
+      w.append(a, star, x); out.push(w);
+    }
+    if (tplNaming) {
+      const inp = document.createElement('input');
+      inp.id = 'fibTplName'; inp.placeholder = 'Название, Enter — сохранить'; inp.maxLength = 30;
+      out.push(inp);
+      setTimeout(() => inp.focus(), 0);
+    } else {
+      const add = document.createElement('button');
+      add.className = 'btn sm'; add.dataset.add = '1'; add.textContent = '+ сохранить текущие';
+      add.title = 'Сохранить уровни, цвета и настройки этой Фибоначчи как шаблон';
+      out.push(add);
+    }
+    box.replaceChildren(...out);
+  }
+  $('fibTplBtn').addEventListener('click', () => { tplOpen = !tplOpen; tplNaming = false; fibCol.open = false; renderStyleBar(); });
+  $('fibTpl').addEventListener('click', e => {
+    const b = e.target.closest('button'), d = selectedDrawing();
+    if (!b || !d || d.type !== 'fib') return;
+    const ds = b.dataset;
+    if (ds.use) { const t = fibTpl.list.find(t => t.name === ds.use); if (t) applyStyle({ pd: false, pdUp: '', pdDn: '', ...JSON.parse(JSON.stringify(t.s)) }); return; }
+    if (ds.def) { fibTpl.def = fibTpl.def === ds.def ? null : ds.def; fibTplSave(); renderStyleBar(); return; }
+    if (ds.del) { fibTpl.list = fibTpl.list.filter(t => t.name !== ds.del); if (fibTpl.def === ds.del) fibTpl.def = null; fibTplSave(); renderStyleBar(); return; }
+    if (ds.add) { tplNaming = true; renderStyleBar(); }
+  });
+  $('fibTpl').addEventListener('keydown', e => {
+    if (e.target.id !== 'fibTplName') return;
+    if (e.key === 'Escape') { tplNaming = false; renderStyleBar(); return; }
+    if (e.key !== 'Enter') return;
+    const d = selectedDrawing(), name = e.target.value.trim().slice(0, 30);
+    if (!d || d.type !== 'fib' || !name) return;
+    const st = styleOf(d), s = {};
+    for (const k of FIB_TPL_KEYS) if (st[k] !== undefined) s[k] = JSON.parse(JSON.stringify(st[k]));
+    if (!s.levels) s.levels = FIB_DEFAULT.map(o => ({ ...o }));
+    fibTpl.list = [...fibTpl.list.filter(t => t.name !== name), { name, s }];
+    fibTplSave(); tplNaming = false; renderStyleBar();
+    flashHint(`Шаблон «${name}» сохранён · ☆ — ставить его для всех новых Фибоначчи`);
+  });
   $('fibFlip').addEventListener('click', () => {
     const d = selectedDrawing();
     if (!d || d.type !== 'fib') return;
@@ -8564,7 +8715,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // Synced: drawings of every symbol, indicator settings, drawing style, calculator, footprint steps.
   // Kept per device: symbol and timeframe on screen, panel layout, the Claude API key.
   const SYNC_FILE = 'smc-chart-sync.json';
-  const SYNC_KEYS = ['smc.ind', 'smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.flags', 'smc.flagNames', 'smc.sheets', 'smc.alertKey', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc', 'smc.walls'];
+  const SYNC_KEYS = ['smc.fibTpl', 'smc.ind', 'smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.flags', 'smc.flagNames', 'smc.sheets', 'smc.alertKey', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc', 'smc.walls'];
   const isSyncKey = k => SYNC_KEYS.includes(k) || k.startsWith('smc.draw.') || k.startsWith('smc.fpq.');
   const sync = Object.assign({ token: '', login: '', gist: '', rev: 0, dirty: false, at: 0 }, store.get('smc.sync', {}));
   const saveSync = () => { try { localStorage.setItem('smc.sync', JSON.stringify(sync)); } catch {} };
