@@ -26,13 +26,12 @@ often in the «Серый» look, and also on a Windows laptop.
 - Bottom panels (volume, delta, RSI, VZ oscillator) share the pane; heights in `bandH` (`smc.bandh`).
   The candles never run over them: `maskPrim`, a primitive on an empty series created right after the candles and before
   the panels' series, paints the chart background (`pageBg()` when the chart's own is transparent) over the panels' area.
-- Divergences are a checkbox in the RSI settings (`rdOn` → `rsiCfg.div`, plus «зона» `divZone`) and in
-  the volume settings (`vdOn` → `volCfg.vdiv`, «зона» `divZoneV` mirrors `divZone`); Vlad does not want a separate indicator.
-  `divCfg` = `smc.div` {zone}, synced. `computeDivs` on pivots (5 each side, 5–60 apart) — regular (reversal) RSI only (Vlad
-  dropped hidden / continuation ones), volume (weaker leg volume) — only near overbought / oversold: RSI at the two pivots reaches 70 − zone (bearish) or 30 + zone
-  (bullish); zone 0 / 5 (default) / 10 / 'all'. Drawn on the panels only, no captions, no BUY / SELL (both tried, dropped):
-  `drawDivs` lights the RSI OB / OS zone between the pivots and draws the line + dots on RSI / volume (RSI #16c784 / #ff3b5c,
-  volume #00b8d9 / #ff9f1a). Test: test110.
+- Divergences: a checkbox «дивергенции» in the RSI settings (`rdOn` → `rsiCfg.div`, «зона» `divZone`; `divCfg` = `smc.div`
+  {zone}, synced). Vlad wants only regular (reversal) RSI divergences — price makes a new high / low, RSI does not — on the RSI
+  panel; no separate indicator, no hidden / continuation ones, no volume divergences (`vdOn` hidden, `useVol` false), no
+  captions or BUY / SELL (all tried, dropped). `computeDivs` on price pivots (5 each side, 5–60 apart), only near overbought /
+  oversold: RSI at the two pivots reaches 70 − zone (bearish) or 30 + zone (bullish), zone 0 / 5 (default) / 10 / 'all'.
+  `drawDivs` lights the RSI OB / OS zone between the pivots and draws the line + dots (#16c784 / #ff3b5c). Test: test110.
 - Indicators like TradingView (`INDS`): ⚙ «Индикаторы» opens `#indPop`, a searchable list by group; a tap adds / removes
   (`indAdd` / `indRemove`, added list `smc.ind`, synced). Added ones are listed top left under the OHLC legend (`#indLeg`), a bottom
   panel's at its panel top (`#bandLegs`, `placeBandLegs`; RSI's live value goes there instead of the canvas label): eye hides,

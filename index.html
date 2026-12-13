@@ -914,8 +914,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       </div>
       <div class="group" data-ind="vol">
         <label class="check" hidden><input type="checkbox" id="volOn" checked> объём</label>
-        <label class="check" title="Цена обновляет хай или лой на меньшем объёме, чем прошлое движение. Линия на панели объёма"><input type="checkbox" id="vdOn" checked> дивергенции</label>
-        <label class="check" title="Только там, где цена перекуплена или перепродана по RSI: медвежья — RSI у 70 и выше, бычья — у 30 и ниже">зона <select id="divZoneV" aria-label="Где искать дивергенции"><option value="0">только за 70 / 30</option><option value="5">от 65 / 35</option><option value="10">от 60 / 40</option><option value="all">везде</option></select></label>
+        <label class="check" hidden><input type="checkbox" id="vdOn"> дивергенции</label>
       </div>
       <div class="group" data-ind="vp">
         <label class="check" hidden><input type="checkbox" id="vpOn"> профиль экрана</label>
@@ -2586,7 +2585,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function computeDivs() {
     divs = [];
     const b = state.bars, n = b.length - 1, P = 5;
-    const useRsi = rsiCfg.on && rsiCfg.div !== false, useVol = volCfg.vol && volCfg.vdiv !== false;
+    const useRsi = rsiCfg.on && rsiCfg.div !== false, useVol = false;   // volume divergences were dropped: plain volume only
     if (n < 2 * P + 2 || (!useRsi && !useVol)) return;
     // RSI even when its panel is off (the lines then go on the price only)
     const R = rsiVals.length === b.length ? rsiVals : rsiCalc(b, rsiCfg.len, rsiCfg.type);
@@ -7263,11 +7262,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('rdOn').addEventListener('change', e => { rsiCfg.div = e.target.checked; saveRsi(); computeDivs(); });
   const saveDiv = () => store.set('smc.div', divCfg);
   // one zone for both panels: the two selects mirror each other
-  for (const id of ['divZone', 'divZoneV']) {
+  for (const id of ['divZone']) {
     $(id).value = String(divCfg.zone);
     $(id).addEventListener('change', e => {
       divCfg.zone = e.target.value === 'all' ? 'all' : +e.target.value; saveDiv(); computeDivs();
-      $('divZone').value = $('divZoneV').value = String(divCfg.zone);
+      $('divZone').value = String(divCfg.zone);
     });
   }
   for (const [id, key] of []) {   // hidden (continuation) divergences were dropped: only reversal ones
@@ -7314,7 +7313,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   const INDS = [
     { id: 'fvg', cat: 'SMC', name: 'FVG — имбалансы', short: 'FVG', desc: 'Гэпы между свечами, открытые и закрытые', keys: 'fvg imbalance имбаланс гэп', chk: 'fvgOn', on: () => fvgCfg.on, par: () => (+fvgCfg.min ? fvgCfg.min + '%' : '') },
     { id: 'ms', cat: 'SMC', name: 'Структура BOS / CHoCH', short: 'BOS / CHoCH', desc: 'Сломы структуры по свингам', keys: 'bos choch mss структура слом swing', chk: 'msOn', on: () => msCfg.on, par: () => String(msCfg.len) },
-    { id: 'vol', cat: 'Объём и дельта', name: 'Объём', desc: 'Столбики объёма внизу и дивергенции объёма', keys: 'volume объем', chk: 'volOn', on: () => volCfg.vol, band: 'vol' },
+    { id: 'vol', cat: 'Объём и дельта', name: 'Объём', desc: 'Столбики объёма внизу', keys: 'volume объем', chk: 'volOn', on: () => volCfg.vol, band: 'vol' },
     { id: 'vp', cat: 'Объём и дельта', name: 'Профиль объёма экрана', short: 'Профиль объёма', desc: 'POC и зона стоимости 70% по видимой части графика', keys: 'volume profile poc vah val профиль', chk: 'vpOn', on: () => volCfg.vp },
     { id: 'fp', cat: 'Объём и дельта', name: 'Кластеры (footprint)', short: 'Кластеры', desc: 'Покупки и продажи по рынку на каждом уровне внутри свечи', keys: 'footprint cluster кластер', chk: 'fpOn', on: () => volCfg.fp, par: () => ({ vol: 'объём', bidask: 'продажи × покупки', delta: 'дельта' })[volCfg.fpMode] || '' },
     { id: 'dh', cat: 'Объём и дельта', name: 'Дельта — гистограмма', short: 'Дельта', desc: 'Покупки минус продажи по рынку, столбики внизу', keys: 'delta cvd дельта', chk: 'dhOn', on: () => volCfg.dh, band: 'delta' },
