@@ -51,3 +51,24 @@ for name,(w,h,mob) in {'desk':(1360,860,False),'phone':(390,820,True)}.items():
     pg.screenshot(path=f'fr_pinned_{name}.png')
     ctx.close()
 b.close(); pw.stop()
+# «Свой фрактал»: copy a range of candles by two clicks, it lands after the last candle and moves like a found one
+pw=sync_playwright().start(); b=pw.chromium.launch(executable_path=os.environ.get('CHROME') or None,args=['--no-sandbox'])
+for name,(w,h,mob) in {'desk':(1360,860,False),'phone':(390,820,True)}.items():
+    ctx=b.new_context(viewport={'width':w,'height':h},is_mobile=mob,has_touch=mob,device_scale_factor=2 if mob else 1); ctx.route('**/*',route); pg=ctx.new_page(); pg.on('pageerror',lambda e:print('PAGEERR',e))
+    pg.goto('file://'+HERE+'/hook.html'); pg.evaluate("localStorage.clear(); localStorage.setItem('smc.tf', JSON.stringify('1h'))"); pg.reload(); pg.wait_for_timeout(1500)
+    pg.evaluate("document.getElementById('frToggle').click()"); pg.wait_for_timeout(200)
+    pg.evaluate("document.getElementById('frOwn').click()"); pg.wait_for_timeout(200)
+    print(name, 'own: tool', pg.evaluate("__s.tool"), '· panel closed', not pg.is_visible('#frRun'))
+    box=pg.locator('#chart').bounding_box(); X,Y=box['x'],box['y']
+    n=pg.evaluate("__s.bars.length")
+    tx=lambda k: X+pg.evaluate(f"__c.timeScale().timeToCoordinate(__s.bars[{n}-{k}].time)")
+    y=Y+box['height']*0.3
+    for k in (30, 12):
+        (pg.touchscreen.tap(tx(k),y) if mob else pg.mouse.click(tx(k),y)); pg.wait_for_timeout(250)
+    d=pg.evaluate("__s.drawings.find(d=>d.type==='barpat')")
+    last=pg.evaluate("__s.bars[__s.bars.length-1]")
+    print(' copied', d and len(d['bars']), 'manual', d and d.get('manual'), 'starts after last candle', d and d['p1']['t']==last['time']+3600, 'at last close', d and abs(d['p1']['p']-last['close'])<1e-6, 'selected', pg.evaluate("__s.selected")==(d and d['id']), 'tool', pg.evaluate("__s.tool"))
+    pg.evaluate("(()=>{const L=__s.bars.length; __c.timeScale().setVisibleLogicalRange({from:L-50,to:L+30});})()"); pg.wait_for_timeout(300)
+    pg.screenshot(path=f'fr_own_{name}.png')
+    ctx.close()
+b.close(); pw.stop()

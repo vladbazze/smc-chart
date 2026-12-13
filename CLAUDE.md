@@ -118,7 +118,10 @@ often in the «Серый» look, and also on a Windows laptop.
   unless «подогнать» was picked, `scaleSet`). «Закрепить» makes it a drawing `type 'barpat'`: `bars` [[o,h,l,c]] as
   log(price / anchor close), anchor candle `a`, `p1` = anchor time + price, `step` = seconds per candle, `k` = move scale
   (< 0 mirrored). Handles (`barPatGeom`): `bpEnd` (last candle) stretches `step`, `bpAmp` (farthest extreme after the anchor)
-  scales `k`; body moves `p1`; an area for touch (`isArea`). Old `proj` line drawings still draw. Test: test109.
+  scales `k`; body moves `p1`; an area for touch (`isArea`). Old `proj` line drawings still draw.
+  «Свой фрактал» (tool `barcopy` in «Фибоначчи и фигуры», or `#frOwn` in the panel): two clicks pick candles, `copyBars` makes a
+  `barpat` with `manual: true` (`a` = 0, values from the first open, `p1` = next candle after the last at its close; no faded part).
+  Test: test109.
 - Placed points of a drawing in progress (path points, first corners) stay visible after a finger lifts (`drawPreview`).
 - «Разбор участка» copies a text summary of a chart range for Vlad to paste to Claude for analysis.
 

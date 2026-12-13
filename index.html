@@ -737,6 +737,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     <button data-tool="tri" title="Треугольник: 4 точки (A, B, C, D)" aria-label="Треугольник"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l18 7M3 19l18-7"/><path d="M5 6l3 11 5-9 3 6"/></svg></button>
     <button data-tool="ew" title="Волны Эллиотта: импульс 0–1–2–3–4–5" aria-label="Волны Эллиотта"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20l4-8 3 4 5-12 3 7 5-5"/></svg></button>
     <button data-tool="abc" title="Коррекция ABC: 0–A–B–C" aria-label="Коррекция ABC"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l6 10 5-5 7 10"/></svg></button>
+    <button data-tool="barcopy" title="Свой фрактал: выделите участок свечей (первая и последняя свеча) — копия встанет после последней свечи, её можно двигать, растягивать и менять размах" aria-label="Свой фрактал (копия участка свечей)"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6v9M3 8h2v5H3zM8 4v8M7 6h2v4H7z"/><path d="M15 10v9M14 12h2v5h-2zM19 8v8M18 10h2v4h-2z" stroke-dasharray="2 1.5"/><path d="M10 17h3l-1.5-1.5M13 17l-1.5 1.5"/></svg></button>
     <button data-tool="rect" title="Зона по двум углам (R)" aria-label="Зона"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="1.5"/></svg></button>
     <button data-tool="circle" title="Окружность: центр, затем точка на окружности (O)" aria-label="Окружность"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="1.8" class="tdot"/></svg></button>
     <button data-tool="vprof" title="Профиль объёма на выбранном участке (P)" aria-label="Профиль объёма"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3.5v17M4 6h9M4 10h15M4 14h7M4 18h4"/></svg></button>
@@ -1110,13 +1111,14 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <button class="btn primary" id="frRun">Найти</button>
         <button class="btn" id="frPin" disabled title="Оставить выбранный фрактал на графике свечами: двигать, растягивать, менять размах">Закрепить на графике</button>
         <button class="btn" id="frPick" title="Отметить на графике начало и конец участка, для которого искать похожие">Выбрать участок на графике</button>
+        <button class="btn" id="frOwn" title="Выделите любой участок свечей сами: копия встанет после последней свечи, её можно двигать, растягивать и менять размах">Свой фрактал</button>
         <div class="seg" id="frScale" role="group" aria-label="Масштаб проекции" title="Как переносить движения аналога на текущий график">
           <button data-s="fit" title="Размах подгоняется под текущий участок, сильнее всего по последним свечам">подогнать</button>
           <button data-s="pct" title="Движения в процентах такие же, как были тогда">в % как тогда</button>
         </div>
       </div>
       <div class="fr-note" id="frPickInfo" hidden><span id="frPickText"></span> <button class="btn sm" id="frPickClear">Сбросить</button></div>
-      <p class="fr-note" id="frNote">Берёт последние N свечей текущего таймфрейма и ищет в истории фьючерса участки с такой же формой движения. Уровень цены и размах не важны. Справа свечами показано, как пошла цена после выбранного совпадения (бледные — само совпадение). «Закрепить на графике» оставляет его как рисунок: его можно двигать, тянуть за последнюю свечу (растянуть по времени) и за крайний хай/лой (размах, дальше цены — зеркально).</p>
+      <p class="fr-note" id="frNote">Берёт последние N свечей текущего таймфрейма и ищет в истории фьючерса участки с такой же формой движения. Уровень цены и размах не важны. Справа свечами показано, как пошла цена после выбранного совпадения (бледные — само совпадение). «Свой фрактал» — выделите участок сами (первую и последнюю свечу), и его копия встанет после последней свечи. «Закрепить на графике» оставляет его как рисунок: его можно двигать, тянуть за последнюю свечу (растянуть по времени) и за крайний хай/лой (размах, дальше цены — зеркально).</p>
     </div>
     <div class="fr-pad fr-sum" id="frSum" hidden></div>
     <div class="fr-list" id="frList"></div>
@@ -3807,7 +3809,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const up = css('--bull'), dn = css('--bear'), lw = ctx.lineWidth;
     ctx.setLineDash([]); ctx.lineWidth = 1;
     for (const b of g.bars) {
-      const col = b.up ? up : dn, past = b.i <= d.a;
+      const col = b.up ? up : dn, past = !d.manual && b.i <= d.a;
       ctx.globalAlpha = past ? 0.28 : preview ? 0.6 : 0.75;
       ctx.strokeStyle = col; ctx.fillStyle = col;
       ctx.beginPath(); ctx.moveTo(Math.round(b.x) + 0.5, b.yt); ctx.lineTo(Math.round(b.x) + 0.5, b.yb); ctx.stroke();
@@ -3817,13 +3819,16 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     ctx.globalAlpha = 1;
     // where the analog's «now» is: a thin line, and a caption at the end with its score and dates
     ctx.strokeStyle = (d.style && d.style.color) || css('--accent'); ctx.setLineDash([3, 3]); ctx.globalAlpha = 0.6;
-    ctx.beginPath(); ctx.moveTo(g.xa, g.t - 6); ctx.lineTo(g.xa, g.b + 6); ctx.stroke();
+    if (!d.manual) { ctx.beginPath(); ctx.moveTo(g.xa, g.t - 6); ctx.lineTo(g.xa, g.b + 6); ctx.stroke(); }
     ctx.setLineDash([]); ctx.globalAlpha = 1;
     ctx.font = `600 10px ${css('--font-num')}`; ctx.fillStyle = css('--label-text') || (d.style && d.style.color) || css('--accent');
     const dd = t => new Date(t * 1000).toLocaleString('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'short', year: '2-digit' });
-    const lab = `фрактал ${d.score}% · ${dd(d.from)}–${dd(d.to)}${d.tf && d.tf !== state.tf ? ' · ' + d.tf : ''}${d.k < 0 ? ' · зеркально' : Math.abs(d.k - 1) > 0.02 ? ' · ×' + Math.abs(d.k).toFixed(2) : ''}`;
-    const tw = ctx.measureText(lab).width, lx = Math.min(g.r + 6, paneWidth() - tw - 4);
-    ctx.fillText(lab, lx, lx < g.r ? g.t - 6 : g.end[1] + 3.5);
+    const lab = `${d.manual ? 'свой фрактал' : 'фрактал ' + d.score + '%'} · ${dd(d.from)}–${dd(d.to)}${d.tf && d.tf !== state.tf ? ' · ' + d.tf : ''}${d.k < 0 ? ' · зеркально' : Math.abs(d.k - 1) > 0.02 ? ' · ×' + Math.abs(d.k).toFixed(2) : ''}`;
+    // right of the pattern if it fits, else above it from its first candle; a short caption on a narrow screen
+    const text = paneWidth() < 600 ? `${d.manual ? 'свой фрактал' : 'фрактал ' + d.score + '%'} · ${d.bars.length} св.` : lab;
+    const tw = ctx.measureText(text).width, fits = g.r + 6 + tw <= paneWidth() - 4;
+    const lx = fits ? g.r + 6 : Math.max(4, Math.min(g.l, paneWidth() - tw - 4));
+    ctx.fillText(text, lx, fits ? g.end[1] + 3.5 : g.t - 6);
     ctx.lineWidth = lw;
     return [g.end, ...(g.amp ? [g.amp] : [])];
   }
@@ -4282,6 +4287,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       else { const a = state.pending; setTool('cursor'); setFrPick(Math.min(a.t, pt.t), Math.max(a.t, pt.t)); }
       return;
     }
+    if (state.tool === 'barcopy') {
+      if (!state.pending) { state.pending = pt; setHint('Свой фрактал: кликните последнюю свечу участка · Esc — отмена'); }
+      else { const a = state.pending; copyBars(Math.min(a.t, pt.t), Math.max(a.t, pt.t)); }
+      return;
+    }
     if (state.tool === 'ai') {
       if (!state.pending) { state.pending = pt; setHint('Кликните конец участка · Esc — отмена'); }
       else { const a = state.pending; setTool('cursor'); openAi(a.t, pt.t); }
@@ -4425,6 +4435,23 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     abc: { name: 'Коррекция ABC', steps: ['0', 'A', 'B', 'C'], labels: ['0', '(A)', '(B)', '(C)'] },
   };
   const isPoly = d => d.type === 'path' || d.type === 'pattern';
+  // «Свой фрактал»: the chosen candles copied as a bars pattern, put right after the last candle at today's price;
+  // then it is moved, stretched and scaled like a found one
+  function copyBars(t1, t2) {
+    const B = state.bars, st = step();
+    const sel = B.filter(b => b.time >= t1 - st / 2 && b.time <= t2 + st / 2).slice(0, 500);
+    setTool('cursor');
+    if (sel.length < 2) { flashHint('Нужно хотя бы 2 свечи: кликните первую и последнюю свечу участка'); return; }
+    const last = B[B.length - 1], lb = Math.log(sel[0].open), q = v => +(Math.log(v) - lb).toFixed(5);
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    state.drawings.push({
+      id, type: 'barpat', manual: true, bars: sel.map(b => [q(b.open), q(b.high), q(b.low), q(b.close)]), a: 0,
+      p1: { t: last.time + st, p: last.close }, step: st, k: 1, tf: state.tf, from: sel[0].time, to: sel[sel.length - 1].time,
+      style: { color: css('--accent') },
+    });
+    finishDrawing(id);
+    flashHint(`Скопировано ${sel.length} свечей: тяните внутри — двигать, последнюю свечу — растянуть, крайний хай/лой — размах`);
+  }
   function finishPattern() {
     const pts = state.pathPts || [], kind = state.tool;
     state.pathPts = null;
@@ -5568,7 +5595,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // ---------- touch aiming: on a phone the point being placed sits above the finger, so the finger never covers it ----------
   // Press, slide to aim (crosshair and a dot show where the point goes), let go to place it.
   const AIM_OFF = 80;
-  const AIM_TOOLS = new Set(['h', 'hray', 'trend', 'ray', 'path', 'circle', 'channel', 'fib', 'rect', 'vprof', 'long', 'short', 'ruler', 'ai', 'frsel', 'rpick', 'hs', 'tri', 'ew', 'abc']);
+  const AIM_TOOLS = new Set(['h', 'hray', 'trend', 'ray', 'path', 'circle', 'channel', 'fib', 'rect', 'vprof', 'long', 'short', 'ruler', 'ai', 'frsel', 'rpick', 'hs', 'tri', 'ew', 'abc', 'barcopy']);
   const aim = { on: false, x: 0, y: 0 };
   function aimAt(cx, cy) {
     const r = chartEl.getBoundingClientRect();
@@ -5983,7 +6010,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       else strokeDrawing({ type: 'channel', p1: state.pending, p2: state.pending2, off: p2.p - lineP(state.pending, state.pending2, p2.t), style: newStyle('channel') }, null, false);
       ctx.globalAlpha = 1;
     }
-    if (state.pending && (state.tool === 'ai' || state.tool === 'frsel')) drawAiBand(null, { t1: state.pending.t, t2: p2.t });
+    if (state.pending && (state.tool === 'ai' || state.tool === 'frsel' || state.tool === 'barcopy')) drawAiBand(null, { t1: state.pending.t, t2: p2.t });
     if (state.pending && state.tool === 'vprof') strokeDrawing({ type: 'vprof', p1: state.pending, p2, style: newStyle('vprof') }, null, false);
     if (state.pending && (state.tool === 'trend' || state.tool === 'ray' || state.tool === 'rect' || state.tool === 'fib' || state.tool === 'circle')) {
       ctx.globalAlpha = 0.7;
@@ -6073,6 +6100,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       ruler: 'Кликните первую точку замера',
       ai: 'Кликните начало участка для разбора',
       frsel: 'Кликните начало участка, для которого искать похожие',
+      barcopy: 'Свой фрактал: кликните первую свечу участка · Esc — отмена',
       rpick: 'Кликните свечу, с которой начать повтор: всё правее скроется · Esc — отмена',
       ...Object.fromEntries(Object.entries(PATTERNS).map(([k, P]) => [k, `${P.name}: кликните «${P.steps[0]}» (1 из ${P.steps.length}) · Esc — отмена`])),
     }[tool] || '');
@@ -6548,7 +6576,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // ---------- tool groups, like TradingView: one button per group shows its last tool; tap it again for the list ----------
   const TOOL_GROUPS = [
     ['lines', 'Линии', ['trend', 'ray', 'h', 'hray', 'channel', 'path']],
-    ['fibpat', 'Фибоначчи и фигуры', ['fib', 'hs', 'tri', 'ew', 'abc']],
+    ['fibpat', 'Фибоначчи и фигуры', ['fib', 'hs', 'tri', 'ew', 'abc', 'barcopy']],
     ['shapes', 'Зоны и рисование', ['rect', 'circle', 'brush']],
     ['measure', 'Позиции и замеры', ['long', 'short', 'ruler', 'vprof']],
   ];
@@ -6666,6 +6694,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('frRun').addEventListener('click', runFractal);
   $('frPin').addEventListener('click', pinProjection);
   $('frPick').addEventListener('click', () => setTool('frsel'));
+  $('frOwn').addEventListener('click', () => { setPanel(false); setTool('barcopy'); });
   const markScale = () => { for (const b of $('frScale').children) b.setAttribute('aria-pressed', b.dataset.s === frCfg.scale); };
   markScale();
   $('frScale').addEventListener('click', e => {
