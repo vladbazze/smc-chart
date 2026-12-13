@@ -113,6 +113,12 @@ often in the «Серый» look, and also on a Windows laptop.
 - Fill of a zone, circle, channel and the hs / tri patterns: amount `fill` (slider `#swFill`) and its own colour `fillColor`
   (`#swFillCol` → `#swFillPal`, «Как линия» = '' = the stroke colour of the moment), drawn by `shapeFill`; remembered per tool
   in `styleCfg.byType`. `patFill(d)`: Elliott / ABC patterns have no area, so no fill controls. Test: test100.
+- Fractal search (⊞ «Фрактал», `findFractals`): the chosen analog is shown as its own candles (`fr.ghost`, drawn by
+  `strokeBarPat`, faded hollow over the matched stretch, filled after it), «в % как тогда» by default (`frCfg.scale` 'pct'
+  unless «подогнать» was picked, `scaleSet`). «Закрепить» makes it a drawing `type 'barpat'`: `bars` [[o,h,l,c]] as
+  log(price / anchor close), anchor candle `a`, `p1` = anchor time + price, `step` = seconds per candle, `k` = move scale
+  (< 0 mirrored). Handles (`barPatGeom`): `bpEnd` (last candle) stretches `step`, `bpAmp` (farthest extreme after the anchor)
+  scales `k`; body moves `p1`; an area for touch (`isArea`). Old `proj` line drawings still draw. Test: test109.
 - Placed points of a drawing in progress (path points, first corners) stay visible after a finger lifts (`drawPreview`).
 - «Разбор участка» copies a text summary of a chart range for Vlad to paste to Claude for analysis.
 

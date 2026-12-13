@@ -1108,7 +1108,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <label for="frN">Окно, свечей<input class="num" id="frN" type="number" min="20" max="600" step="1" value="120"></label>
         <label for="frH">Вперёд, свечей<input class="num" id="frH" type="number" min="5" max="600" step="1" value="60"></label>
         <button class="btn primary" id="frRun">Найти</button>
-        <button class="btn" id="frPin" disabled title="Оставить выбранную проекцию на графике как рисунок">Закрепить на графике</button>
+        <button class="btn" id="frPin" disabled title="Оставить выбранный фрактал на графике свечами: двигать, растягивать, менять размах">Закрепить на графике</button>
         <button class="btn" id="frPick" title="Отметить на графике начало и конец участка, для которого искать похожие">Выбрать участок на графике</button>
         <div class="seg" id="frScale" role="group" aria-label="Масштаб проекции" title="Как переносить движения аналога на текущий график">
           <button data-s="fit" title="Размах подгоняется под текущий участок, сильнее всего по последним свечам">подогнать</button>
@@ -1116,7 +1116,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         </div>
       </div>
       <div class="fr-note" id="frPickInfo" hidden><span id="frPickText"></span> <button class="btn sm" id="frPickClear">Сбросить</button></div>
-      <p class="fr-note" id="frNote">Берёт последние N свечей текущего таймфрейма и ищет в истории фьючерса участки с такой же формой движения. Уровень цены и размах не важны. Синий пунктир справа показывает, как пошла цена после выбранного совпадения.</p>
+      <p class="fr-note" id="frNote">Берёт последние N свечей текущего таймфрейма и ищет в истории фьючерса участки с такой же формой движения. Уровень цены и размах не важны. Справа свечами показано, как пошла цена после выбранного совпадения (бледные — само совпадение). «Закрепить на графике» оставляет его как рисунок: его можно двигать, тянуть за последнюю свечу (растянуть по времени) и за крайний хай/лой (размах, дальше цены — зеркально).</p>
     </div>
     <div class="fr-pad fr-sum" id="frSum" hidden></div>
     <div class="fr-list" id="frList"></div>
@@ -1385,7 +1385,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   const ON = !freshUser;
   const fvgCfg = Object.assign({ on: ON, filled: false, min: 0.05, vol: true, alpha: 1 }, store.get('smc.fvg', {}));
-  const frCfg = Object.assign({ N: 120, H: 60, scale: 'fit' }, store.get('smc.fr', {}));
+  const frCfg = Object.assign({ N: 120, H: 60, scale: 'pct' }, store.get('smc.fr', {}));
+  // the analog is shown as it was (moves in % as then) unless «подогнать» is chosen on purpose
+  if (!frCfg.scaleSet) frCfg.scale = 'pct';
   const msCfg = store.get('smc.ms', { on: ON, len: 10 });
   const fr = { results: [], sel: -1, cur: null, busy: false, runId: 0 };
 
@@ -3596,7 +3598,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       let hi = -Infinity, lo = Infinity;
       for (const b of fut) { hi = Math.max(hi, b.high); lo = Math.min(lo, b.low); }
       const { m, sd } = meanSd(L.slice(s, e + 1));
+      const lb = Math.log(base), q = v => +(Math.log(v) - lb).toFixed(5);
       return {
+        ohlc: bars.slice(s, e + 1 + H).map(b => [q(b.open), q(b.high), q(b.low), q(b.close)]),
         r, s, e, from: bars[s].time, to: bars[e].time,
         chg: (fut[fut.length - 1].close / base - 1) * 100,
         up: (hi / base - 1) * 100, dn: (lo / base - 1) * 100,
@@ -3730,17 +3734,13 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       bk = den > 1e-12 ? (sw * sxy - sx * sy) / den : c.sd / x.sd;
       bk = Math.max(0.25, Math.min(4, bk || 1));
     }
-    const ak = (sy - bk * sx) / sw;
-    const map = v => ak + bk * v;
-    const fit = [], proj = [];
-    for (let j = 0; j < c.N; j++) fit.push({ time: c.times[j], value: Math.exp(map(x.path[j])) });
-    const shift = c.lastL - map(x.path[c.N - 1]);
-    const lastT = c.times[c.N - 1], st = step();
-    proj.push({ time: lastT, value: Math.exp(c.lastL) });
-    for (let j = c.N; j < x.path.length; j++) proj.push({ time: lastT + (j - c.N + 1) * st, value: Math.exp(map(x.path[j]) + shift) });
-    fitSeries.setData(fit);
-    projSeries.setData(proj);
-    fr.fit = fit; fr.proj = proj;
+    // The analog is shown as its own candles (like TradingView's bars pattern), its last matched candle on the last candle
+    // of the stretch at today's price; after «Закрепить» it can be moved, stretched in time and scaled up / down.
+    const lastT = c.times[c.N - 1];
+    fr.ghost = {
+      type: 'barpat', bars: x.ohlc, a: c.N - 1, p1: { t: lastT, p: Math.exp(c.lastL) }, step: step(), k: +bk.toFixed(4),
+      score: Math.round(x.r * 100), tf: state.tf, from: x.from, to: x.to, style: { color: css('--accent') },
+    };
     $('frPin').disabled = false;
     const l0 = timeToLogical(c.times[0]), l1 = timeToLogical(c.times[c.N - 1]);
     if (l0 != null && l1 != null) chart.timeScale().setVisibleLogicalRange({ from: l0 - 10, to: l1 + c.H + 8 });
@@ -3761,29 +3761,81 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function clearProjection() {
     // keep the view where it is: removing the projection would otherwise pull the chart back by its length
     const ts = chart.timeScale(), r = ts.getVisibleLogicalRange();
-    fitSeries.setData([]); projSeries.setData([]); fr.fit = fr.proj = null;
+    fitSeries.setData([]); projSeries.setData([]); fr.fit = fr.proj = null; fr.ghost = null;
     if (r) ts.setVisibleLogicalRange(r);
     const b = $('frPin'); if (b) b.disabled = true;
   }
   // keep the chosen projection on the chart as a drawing: it stays after the panel is closed, a reload or a timeframe switch
   function pinProjection() {
     const x = fr.results[fr.sel];
-    if (!x || !fr.fit || !fr.proj) return;
-    const r = v => +v.toPrecision(8);
+    if (!x || !fr.ghost) return;
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    state.drawings.push({
-      id, type: 'proj',
-      fit: fr.fit.map(p => [p.time, r(p.value)]),
-      proj: fr.proj.map(p => [p.time, r(p.value)]),
-      score: Math.round(x.r * 100), tf: state.tf,
-      style: { color: css('--accent'), width: 2, dash: 'dash' }
-    });
+    state.drawings.push({ ...JSON.parse(JSON.stringify(fr.ghost)), id });
     clearProjection();
     state.selected = id;
     saveDrawings(); updateSelUI();
     const b = $('frPin');
     b.textContent = 'Закреплено ✓';
     setTimeout(() => { b.textContent = 'Закрепить на графике'; }, 1600);
+  }
+  // ---------- a bars pattern (a fractal's analog as candles) ----------
+  // d.bars = [[o, h, l, c]] as log(price / the analog's anchor close), d.a = the anchor candle, d.p1 = where the anchor sits
+  // (time, price), d.step = seconds between its candles (stretch), d.k = scale of its moves (1 = in % as then; < 0 = mirrored).
+  function barPatGeom(d) {
+    const n = d.bars.length, out = [];
+    const xa = xOfTime(d.p1.t), x1 = xOfTime(d.p1.t + d.step);
+    if (xa == null || x1 == null) return null;
+    const dx = x1 - xa, P = v => yOf(d.p1.p * Math.exp(d.k * v));
+    for (let i = 0; i < n; i++) {
+      const [o, h, l, c] = d.bars[i], x = xa + (i - d.a) * dx;
+      const yo = P(o), yh = P(h), yl = P(l), yc = P(c);
+      if ([yo, yh, yl, yc].some(v => v == null)) continue;
+      out.push({ i, x, yo, yc, yt: Math.min(yh, yl), yb: Math.max(yh, yl), up: (c >= o) === (d.k >= 0) });
+    }
+    if (!out.length) return null;
+    // handles: the end candle stretches in time, the most distant extreme after the anchor scales the moves
+    const last = out[out.length - 1];
+    let amp = null, best = 0;
+    for (let i = d.a + 1; i < n; i++) for (const v of [d.bars[i][1], d.bars[i][2]]) if (Math.abs(v) > best) { best = Math.abs(v); amp = { i, v }; }
+    const ampXY = amp ? [xa + (amp.i - d.a) * dx, P(amp.v)] : null;
+    return { bars: out, dx, xa, w: Math.max(1, Math.min(14, Math.abs(dx) * 0.62)), end: [last.x, last.yc], amp: ampXY, ampV: amp && amp.v,
+      l: Math.min(...out.map(b => b.x)), r: Math.max(...out.map(b => b.x)), t: Math.min(...out.map(b => b.yt)), b: Math.max(...out.map(b => b.yb)) };
+  }
+  function strokeBarPat(d, preview) {
+    const g = barPatGeom(d);
+    if (!g) return [];
+    const up = css('--bull'), dn = css('--bear'), lw = ctx.lineWidth;
+    ctx.setLineDash([]); ctx.lineWidth = 1;
+    for (const b of g.bars) {
+      const col = b.up ? up : dn, past = b.i <= d.a;
+      ctx.globalAlpha = past ? 0.28 : preview ? 0.6 : 0.75;
+      ctx.strokeStyle = col; ctx.fillStyle = col;
+      ctx.beginPath(); ctx.moveTo(Math.round(b.x) + 0.5, b.yt); ctx.lineTo(Math.round(b.x) + 0.5, b.yb); ctx.stroke();
+      const top = Math.min(b.yo, b.yc), hgt = Math.max(1, Math.abs(b.yc - b.yo));
+      if (past) ctx.strokeRect(b.x - g.w / 2, top, g.w, hgt); else ctx.fillRect(b.x - g.w / 2, top, g.w, hgt);
+    }
+    ctx.globalAlpha = 1;
+    // where the analog's «now» is: a thin line, and a caption at the end with its score and dates
+    ctx.strokeStyle = (d.style && d.style.color) || css('--accent'); ctx.setLineDash([3, 3]); ctx.globalAlpha = 0.6;
+    ctx.beginPath(); ctx.moveTo(g.xa, g.t - 6); ctx.lineTo(g.xa, g.b + 6); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    ctx.font = `600 10px ${css('--font-num')}`; ctx.fillStyle = css('--label-text') || (d.style && d.style.color) || css('--accent');
+    const dd = t => new Date(t * 1000).toLocaleString('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'short', year: '2-digit' });
+    const lab = `фрактал ${d.score}% · ${dd(d.from)}–${dd(d.to)}${d.tf && d.tf !== state.tf ? ' · ' + d.tf : ''}${d.k < 0 ? ' · зеркально' : Math.abs(d.k - 1) > 0.02 ? ' · ×' + Math.abs(d.k).toFixed(2) : ''}`;
+    const tw = ctx.measureText(lab).width, lx = Math.min(g.r + 6, paneWidth() - tw - 4);
+    ctx.fillText(lab, lx, lx < g.r ? g.t - 6 : g.end[1] + 3.5);
+    ctx.lineWidth = lw;
+    return [g.end, ...(g.amp ? [g.amp] : [])];
+  }
+  function barPatDist(d, x, y) {
+    const g = barPatGeom(d);
+    if (!g || x < g.l - g.w || x > g.r + g.w) return Infinity;
+    let best = Infinity;
+    for (const b of g.bars) {
+      if (Math.abs(b.x - x) > Math.max(g.w, 4)) continue;
+      best = Math.min(best, y < b.yt ? b.yt - y : y > b.yb ? y - b.yb : 0);
+    }
+    return best;
   }
   function projPolyline(pts) {
     const out = [];
@@ -4432,6 +4484,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       }
       else if (d.type === 'brush') dist = brushDist(d, x, y);
       else if (isPoly(d)) dist = pathDist(d, x, y);
+      else if (d.type === 'barpat') {
+        // its candles pick it; elsewhere in its box it is an area (picked only when no line is near)
+        dist = barPatDist(d, x, y);
+        const g = dist > 9 && barPatGeom(d);
+        if (g && !area && x >= g.l && x <= g.r && y >= g.t && y <= g.b) area = d.id;
+      }
       else if (d.type === 'proj') {
         for (const pts of [projPolyline(d.proj), projPolyline(d.fit)])
           for (let j = 1; j < pts.length; j++) dist = Math.min(dist, segDist(x, y, ...pts[j - 1], ...pts[j]));
@@ -4530,6 +4588,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       ctx.beginPath(); ctx.rect(0, 0, paneW, priceH); ctx.clip();
       if (fvgCfg.on) drawFvgLabels(); else fvgLabels = [];
       drawFractalBand(priceH);
+      if (fr.ghost) { ctx.save(); strokeBarPat(fr.ghost, true); ctx.restore(); }
       drawAiBand(priceH);
       if (vzCfg.chan) drawVZ(paneW, priceH);
       if (volCfg.vp) drawProfile(paneW, priceH);
@@ -4874,6 +4933,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       ctx.setLineDash([]); ctx.globalAlpha = 1; ctx.lineWidth = lw;
       return [[x1, y1], [x2, y2]];
     }
+    if (d.type === 'barpat') return strokeBarPat(d, false);
     if (d.type === 'proj') {
       const fit = projPolyline(d.fit), pr = projPolyline(d.proj);
       const lw = ctx.lineWidth, dash = ctx.getLineDash();
@@ -5294,6 +5354,15 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       if (other && other !== d.id) return null;
       return insidePos(d, x, y) ? 'body' : null;
     }
+    if (d.type === 'barpat') {
+      const g = barPatGeom(d);
+      if (!g) return null;
+      if (Math.hypot(g.end[0] - x, g.end[1] - y) < tol) return 'bpEnd';
+      if (g.amp && Math.hypot(g.amp[0] - x, g.amp[1] - y) < tol) return 'bpAmp';
+      const other = hitTest(x, y);
+      if (other && other !== d.id) return null;
+      return x >= g.l - g.w && x <= g.r + g.w && y >= g.t - 4 && y <= g.b + 4 ? 'body' : null;
+    }
     if (isPoly(d)) {
       const xy = pathXY(d);
       for (let i = xy.length - 1; i >= 0; i--) if (xy[i] && Math.hypot(xy[i][0] - x, xy[i][1] - y) < tol) return 'v' + i;
@@ -5373,7 +5442,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     }
     renderHint();
   }
-  const isArea = d => d && (isPos(d) || d.type === 'rect' || d.type === 'circle' || d.type === 'vprof');
+  const isArea = d => d && (isPos(d) || d.type === 'rect' || d.type === 'circle' || d.type === 'vprof' || d.type === 'barpat');
   let hold = null;
   function startHold(e, cx, cy, x, y, d) {
     if (hold && hold.timer) clearTimeout(hold.timer);
@@ -5444,9 +5513,21 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     else if (key === 'my1') d.p1 = { t: d.p1.t, p: pt.p };
     else if (key === 'my2') d.p2 = { t: d.p2.t, p: pt.p };
     else if (key === 'off') d.off = pt.p - lineP(d.p1, d.p2, pt.t);
+    else if (key === 'bpEnd') {
+      // the end candle: stretch or squeeze the pattern in time (its anchor stays)
+      const k = d.bars.length - 1 - d.a;
+      if (k > 0) d.step = Math.max(step() * 0.05, (pt.t - d.p1.t) / k);
+    }
+    else if (key === 'bpAmp') {
+      // the farthest extreme: scale its moves (drag past the anchor price to mirror the pattern)
+      const v = (s.bars.slice(s.a + 1).flatMap(b => [b[1], b[2]]).reduce((m, x) => Math.abs(x) > Math.abs(m) ? x : m, 0));
+      if (Math.abs(v) > 1e-6 && pt.p > 0) { const k = Math.log(pt.p / d.p1.p) / v; d.k = Math.sign(k || 1) * Math.min(10, Math.max(0.1, Math.abs(k))); }
+    }
     else if (key === 'body' && drag.startPt) {
       const dt = pt.t - drag.startPt.t, dp = mods.shift ? 0 : pt.p - drag.startPt.p;
-      if (isPos(d)) {
+      if (d.type === 'barpat') {
+        d.p1 = { t: s.p1.t + dt, p: s.p1.p + dp };
+      } else if (isPos(d)) {
         d.t1 = s.t1 + dt; d.t2 = s.t2 + dt;
         d.entry = roundTick(s.entry + dp); d.stop = roundTick(s.stop + dp); d.target = roundTick(s.target + dp);
       } else if (d.type === 'brush') {
@@ -5547,6 +5628,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const add = (t, p) => { const x = t == null ? null : xOfTime(t), y = p == null ? null : yOf(p); if (x != null) xs.push(x); if (y != null) ys.push(y); };
     if (d.type === 'h') { const y = yOf(d.p1.p); return y == null ? null : { l: 0, r: W, t: y, b: y }; }
     if (d.type === 'hray') { const x = xOfTime(d.p1.t), y = yOf(d.p1.p); return x == null || y == null ? null : { l: x, r: W, t: y, b: y }; }
+    if (d.type === 'barpat') { const g = barPatGeom(d); return g ? { l: g.l, r: g.r, t: g.t, b: g.b } : null; }
     if (isPos(d)) { add(d.t1, d.entry); add(d.t2, d.stop); add(null, d.target); }
     if (d.p1) add(d.p1.t, d.p1.p);
     if (d.p2) add(d.p2.t, d.p2.p);
@@ -5768,11 +5850,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (!isPos(d) || state.calcFor !== d.id) {
       card.hidden = true;
       if (isPos(d) && !drag.on && d.locked) setHint('Позиция заблокирована 🔒 · двойное нажатие — калькулятор, там её можно разблокировать');
+      else if (d && d.type === 'barpat' && !drag.on && !d.locked) setHint(matchMedia('(pointer: coarse)').matches ? 'Фрактал: удержите палец внутри — двигать · последняя свеча — растянуть · крайний хай/лой — размах' : 'Фрактал: тяните внутри — двигать · последнюю свечу — растянуть по времени · крайний хай/лой — размах (за цену — зеркально)');
       else if (isPos(d) && !drag.on) setHint(matchMedia('(pointer: coarse)').matches ? 'Позиция: тяните уголки · удержите палец внутри — переместить целиком · двойное нажатие — калькулятор' : 'Тяните позицию за рамку и уголки · двойное нажатие — калькулятор и цвета');
-      else if (state.baseHint && /^(Тяните позицию|Позиция: тяните|Позиция заблокирована)/.test(state.baseHint)) setHint('');
+      else if (state.baseHint && /^(Тяните позицию|Позиция: тяните|Позиция заблокирована|Фрактал: )/.test(state.baseHint)) setHint('');
       return;
     }
-    if (state.baseHint && /^(Тяните позицию|Позиция: тяните|Позиция заблокирована)/.test(state.baseHint)) setHint('');
+    if (state.baseHint && /^(Тяните позицию|Позиция: тяните|Позиция заблокирована|Фрактал: )/.test(state.baseHint)) setHint('');
     card.hidden = false;
     $('calcAlert').setAttribute('aria-pressed', !!(d.alert && !alertDone(d)));
     $('calcAlert').hidden = !(d.alert && !alertDone(d));   // only to switch off an alert set before
@@ -6588,7 +6671,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('frScale').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    frCfg.scale = b.dataset.s; store.set('smc.fr', frCfg); markScale();
+    frCfg.scale = b.dataset.s; frCfg.scaleSet = true; store.set('smc.fr', frCfg); markScale();
     if (fr.sel >= 0) selectResult(fr.sel);
   });
   $('frPickClear').addEventListener('click', () => { fr.pick = null; $('frPickInfo').hidden = true; $('frN').disabled = false; });
