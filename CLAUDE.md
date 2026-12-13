@@ -57,6 +57,10 @@ often in the «Серый» look, and also on a Windows laptop.
   logos from Binance's CDN (`coinIcon`, letter fallback). On screens ≥760px the list docks right of the chart (`.dock`, moved into
   `.stage`, remembered in `smc.coinDock`): stays open on pick, ↑/↓ step through the rows (`markCoinRows`), prices refresh every 30 s;
   narrow screens keep the floating popup that closes on pick. Second tab: Binance TradFi perpetuals (metals, oil, stocks, index funds) found in `/exchangeInfo`, names in `TRADFI_NAMES`.
+- BOS / CHoCH (`computeStructure`, `drawStructure`): besides the breaks, `state.msNext` = where the next one is confirmed —
+  a close beyond the last unbroken swing high / low (BOS with the trend, CHoCH against it); if that swing is already broken,
+  the extreme since the last break stands in (≈). Faint dotted line from the swing to the scale, caption right of the last
+  candle, also in the legend text (`#msTrend`).
 - Price tags on the scale (levels, orders, selected position) are collected in `axisTags` and stacked by `drawAxisTags`
   so they never cover the current price + countdown (`drawCountdown`) or each other; the crosshair price (`drawCrossLabel`) goes over all;
   on a phone it shows only while a finger is down (`fingersDown`), so a lifted finger leaves no stray price tag (test105).
@@ -153,8 +157,9 @@ often in the «Серый» look, and also on a Windows laptop.
   (contracts × `ctVal` from `/public/instruments`), Coinbase spot full book (60 s, megabytes) and Hyperliquid `l2Book`
   (nSigFigs 3). All answer a page directly (CORS), no keys. Names per exchange in `wallNames` (1000PEPE → PEPE spot ×1000,
   `kPEPE` on HL). `wallBuild`: per exchange, a level ≥ k × that exchange's average level in ±range % is a wall; walls are
-  bucketed by ~0.1 % of the price (`wallStep`), ranked by the biggest single order (a sum would always favour the thick
-  books near the price), top n per side. `walls.track` ages them (dashed = new, solid after 10 min); a wall that drops
+  bucketed by ~0.1 % of the price (`wallStep`); a bucket counts only if its $ across all exchanges ≥ `wallMinUsd()`
+  (`#wallMin`: 'auto' = 0.05 % of the 24h futures turnover, `wallTurnover`, ≥ $100K; or a fixed $) and it has stood
+  `hold` minutes (`#wallHold`, default 2, against spoofing); ranked by that sum, top n per side; ≥ 3× the floor = bold line. `walls.track` ages them (dashed = new, solid after 10 min); a wall that drops
   below half its size is «снята» (price never came within 0.1 %, `wallWatch` tracks closes) or «исполнена», shown faded
   3 min. `drawWalls` on the overlay: a thin light line, size bar at the right edge, a short caption (size; exchanges too on screens ≥700px)
   right of the last candle; walls closer than 15px share one caption (the biggest), gone walls are a faded stub without text;

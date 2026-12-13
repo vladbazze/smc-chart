@@ -3537,10 +3537,25 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       }
     }
     state.ms = out;
+    // where the next break would be confirmed: a close beyond the last unbroken swing. If that swing is already broken
+    // and no new one is confirmed yet, the extreme since the last break stands in for it (marked ≈).
+    const next = [], lastUp = [...out].reverse().find(m => m.dir === 1), lastDn = [...out].reverse().find(m => m.dir === -1);
+    const typeOf = dir => trend === 0 || trend === dir ? 'BOS' : 'CHoCH';
+    const extreme = (from, dir) => {
+      let best = null;
+      for (let k = Math.max(0, from); k < n; k++) { const v = dir === 1 ? b[k].high : b[k].low; if (!best || (dir === 1 ? v > best.p : v < best.p)) best = { idx: k, p: v }; }
+      return best;
+    };
+    if (sh && !sh.broken) next.push({ dir: 1, type: typeOf(1), p: sh.p, from: sh.idx });
+    else if (lastUp && trend === 1) { const e = extreme(lastUp.to, 1); if (e) next.push({ dir: 1, type: 'BOS', p: e.p, from: e.idx, rough: true }); }
+    if (sl && !sl.broken) next.push({ dir: -1, type: typeOf(-1), p: sl.p, from: sl.idx });
+    else if (lastDn && trend === -1) { const e = extreme(lastDn.to, -1); if (e) next.push({ dir: -1, type: 'BOS', p: e.p, from: e.idx, rough: true }); }
+    state.msNext = next;
     const t = $('msTrend');
     if (!msCfg.on || !trend) { t.textContent = ''; return; }
-    const last = out[out.length - 1];
-    t.textContent = (trend === 1 ? '▲ бычья' : '▼ медвежья') + (last ? ` · ${last.type}` : '');
+    const last = out[out.length - 1], pr = chartPrec(b[n] ? b[n].close : 1);
+    t.textContent = (trend === 1 ? '▲ бычья' : '▼ медвежья') + (last ? ` · ${last.type}` : '') +
+      next.map(q => ` · ${q.type} ${q.dir === 1 ? 'выше' : 'ниже'} ${q.rough ? '≈' : ''}${fmt(q.p, pr)}`).join('');
     t.className = 'trend ' + (trend === 1 ? 'up' : 'down');
   }
 
@@ -3562,6 +3577,25 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       const tw = ctx.measureText(m.type).width;
       ctx.fillStyle = c;
       ctx.fillText(m.type, (x1 + x2) / 2 - tw / 2, m.dir === 1 ? y - 4 : y + 11);
+    }
+    // the levels a close must cross for the next BOS / CHoCH: a faint dotted line from the swing to the scale,
+    // the caption right of the last candle so it never sits on candles
+    const W = ts.width(), lastX = ts.logicalToCoordinate(state.bars.length - 1);
+    for (const q of state.msNext || []) {
+      const x1 = ts.logicalToCoordinate(q.from), y = yOf(q.p);
+      if (x1 == null || y == null) continue;
+      const c = q.dir === 1 ? bull : bear;
+      ctx.strokeStyle = c; ctx.globalAlpha = 0.55; ctx.setLineDash([2, 3]);
+      ctx.beginPath(); ctx.moveTo(Math.max(0, x1), y); ctx.lineTo(W, y); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+      const px = `${q.rough ? '≈' : ''}${fmt(q.p, chartPrec(q.p))}`, room = W - 6 - (lastX != null ? lastX + 10 : 0);
+      let lab = `${q.type} ${q.dir === 1 ? '↑ закрытие выше' : '↓ закрытие ниже'} ${px}`;
+      if (ctx.measureText(lab).width > room) lab = `${q.type} ${q.dir === 1 ? '↑' : '↓'} ${px}`;
+      const tw = ctx.measureText(lab).width, lx = Math.max(4, W - tw - 6);
+      ctx.lineWidth = 3; ctx.strokeStyle = css('--bg'); ctx.globalAlpha = 0.85;
+      ctx.strokeText(lab, lx, q.dir === 1 ? y - 4 : y + 11);
+      ctx.globalAlpha = 1; ctx.lineWidth = 1; ctx.fillStyle = c;
+      ctx.fillText(lab, lx, q.dir === 1 ? y - 4 : y + 11);
     }
   }
 
