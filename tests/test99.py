@@ -69,7 +69,7 @@ with sync_playwright() as pw:
         calls.clear(); PULL[0] = False
         ctx = b.new_context(viewport={'width': w, 'height': h}, is_mobile=mob, has_touch=mob, device_scale_factor=2 if mob else 1)
         ctx.route('**/*', route); pg = ctx.new_page(); pg.on('pageerror', lambda e: print('PAGEERR', e))
-        pg.goto('file://' + HERE + '/hook.html'); pg.evaluate("localStorage.clear(); localStorage.setItem('smc.tf', JSON.stringify('1h'))"); pg.reload(); pg.wait_for_timeout(1500)
+        pg.goto('file://' + HERE + '/hook.html'); pg.evaluate("localStorage.clear(); localStorage.setItem('smc.tf', JSON.stringify('1h')); localStorage.setItem('smc.walls', JSON.stringify({min: 50000, hold: 0}))"); pg.reload(); pg.wait_for_timeout(1500)   # the mock books are small: no $ floor, no hold
         PX[0] = pg.evaluate("__s.bars[__s.bars.length-1].close")
         print(name, 'price', round(PX[0], 1), 'walls off by default', pg.evaluate("__walls.list.length"), 'no calls', len(calls) == 0)
         tap = (lambda s: pg.locator(s).first.tap()) if mob else (lambda s: pg.locator(s).first.click())
@@ -102,6 +102,11 @@ with sync_playwright() as pw:
         pg.screenshot(path=f'walls_{name}_grey.png')
         # settings survive a reload; another coin starts clean
         pg.reload(); pg.wait_for_timeout(1800)
+        # a $ floor and a hold time: small or brand-new walls stay hidden
+        pg.evaluate("(()=>{ const s=document.getElementById('wallMin'); s.value='50000000'; s.dispatchEvent(new Event('change')); })()"); pg.wait_for_timeout(200)
+        print(' floor $50M:', pg.evaluate("__walls.list.map(w=>Math.round(w.usd/1e6)+'M')"), '·', pg.text_content('#wallStatus')[:60])
+        pg.evaluate("(()=>{ const s=document.getElementById('wallMin'); s.value='250000'; s.dispatchEvent(new Event('change')); const h=document.getElementById('wallHold'); h.value='5'; h.dispatchEvent(new Event('change')); })()"); pg.wait_for_timeout(200)
+        print(' hold 5 min: shown', len(pg.evaluate("__walls.list")))
         print(' after reload on', pg.evaluate("JSON.parse(localStorage.getItem('smc.walls')).on"), 'symbol', pg.evaluate("__walls.sym"))
         ctx.close()
     b.close()

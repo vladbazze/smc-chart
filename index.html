@@ -935,6 +935,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <label class="check" title="Во сколько раз заявка должна быть больше обычного уровня стакана той же биржи">порог × <input class="num" id="wallK" type="number" min="2" max="50" step="0.5" value="5"></label>
         <label class="check" title="Насколько далеко от цены искать, в %">диапазон % <input class="num" id="wallRange" type="number" min="0.5" max="10" step="0.5" value="3"></label>
         <label class="check" title="Сколько стен показывать над ценой и под ценой">сколько <input class="num" id="wallN" type="number" min="1" max="15" step="1" value="5"></label>
+        <label class="check" title="Стена — это столько долларов на одной цене, всех бирж вместе. «Авто» — 0,05% оборота монеты за сутки (для BTC около $10M)">от <select id="wallMin" aria-label="Минимальный размер стены"><option value="auto">авто</option><option value="250000">$250K</option><option value="1000000">$1M</option><option value="3000000">$3M</option><option value="5000000">$5M</option><option value="10000000">$10M</option><option value="25000000">$25M</option><option value="50000000">$50M</option></select></label>
+        <label class="check" title="Показывать стену, только если она простояла столько минут: заявки, которые ставят и сразу снимают (спуфинг), не попадут">стоит ≥ <select id="wallHold" aria-label="Сколько минут стена должна простоять"><option value="0">сразу</option><option value="1">1 мин</option><option value="2">2 мин</option><option value="5">5 мин</option><option value="10">10 мин</option></select></label>
         <span class="count" id="wallStatus"></span>
         <span class="wall-src" id="wallSrc"></span>
         <div class="wall-list" id="wallList" hidden></div>
@@ -2774,9 +2776,22 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // how often each book is read: Binance futures shares its weight budget with the bots, a Coinbase book is megabytes
   const WALL_EVERY = { binf: 10e3, bins: 30e3, bybit: 10e3, okx: 10e3, cb: 60e3, hl: 10e3 };
   const WALL_OLD = 10 * 60e3, WALL_GONE_SHOW = 3 * 60e3;
-  const wallCfg = Object.assign({ on: false, k: 5, range: 3, n: 5 }, store.get('smc.walls', {}));
+  // min: smallest wall in $ ('auto' = a share of the coin's 24h turnover), hold: minutes a wall must stand before it is shown
+  const wallCfg = Object.assign({ on: false, k: 5, range: 3, n: 5, min: 'auto', hold: 2 }, store.get('smc.walls', {}));
   wallCfg.src = Object.assign(Object.fromEntries(WALL_SRCS.map(s => [s, true])), wallCfg.src || {});
-  const walls = { sym: null, books: {}, next: {}, err: {}, busy: {}, okxCt: {}, list: [], track: new Map(), gone: [], px: 0 };
+  const walls = { sym: null, books: {}, next: {}, err: {}, busy: {}, okxCt: {}, list: [], track: new Map(), gone: [], px: 0, turn: 0, turnAt: 0 };
+  // «real» walls only: at least this many dollars at one price across all exchanges. Auto = 0.05 % of the 24h futures
+  // turnover (BTC ≈ $10M, ETH ≈ $5M, a mid alt ≈ $100–300K), never under $100K.
+  const WALL_AUTO_SHARE = 0.0005;
+  function wallMinUsd() {
+    if (wallCfg.min !== 'auto') return +wallCfg.min || 1e6;
+    return walls.turn ? Math.max(1e5, walls.turn * WALL_AUTO_SHARE) : 1e6;
+  }
+  function wallTurnover(sym) {
+    if (Date.now() - walls.turnAt < 300e3 && walls.turnSym === sym) return;
+    walls.turnAt = Date.now(); walls.turnSym = sym;
+    getJson(`${REST}/ticker/24hr?symbol=${sym}`).then(t => { if (walls.sym === sym) { walls.turn = +t.quoteVolume || 0; wallBuild(); } }, () => {});
+  }
 
   // names of the chart's coin on each exchange; 1000PEPEUSDT is priced per 1000 coins, PEPEUSDT on spot per one
   function wallNames(sym) {
@@ -2835,6 +2850,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   function wallReset() {
     walls.sym = state.symbol; walls.books = {}; walls.next = {}; walls.err = {}; walls.list = []; walls.track = new Map(); walls.gone = [];
+    walls.turn = 0; walls.turnAt = 0;
     wallShow();
   }
   function wallTick() {
@@ -2844,6 +2860,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const n = wallNames(state.symbol);
     if (!n) return;
     const now = Date.now(), sym = state.symbol;
+    if (wallCfg.min === 'auto') wallTurnover(sym);
     for (const s of WALL_SRCS) {
       if (!wallCfg.src[s] || walls.busy[s] || now < (walls.next[s] || 0)) continue;
       walls.busy[s] = true;
@@ -2895,16 +2912,21 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         }
       }
     }
-    // rank by the biggest single order, not by the sum: near the price every book is thick, a sum would always win there
-    const list = [];
+    // A wall = an outlier order (≥ k × its exchange's average level) whose bucket holds at least the minimum in $ across
+    // all exchanges, and that has stood for `hold` minutes (spoof orders that blink in and out never show).
+    // Ranked by the dollars standing at that price, all exchanges together.
+    const list = [], minUsd = walls.min = wallMinUsd(), holdMs = (+wallCfg.hold || 0) * 60e3;
     for (const side of ['bid', 'ask']) {
-      const top = [...sides[side].entries()].sort((a, b) => b[1].big - a[1].big).slice(0, wallCfg.n);
-      for (const [key, w] of top) {
+      const cand = [...sides[side].entries()].filter(([, w]) => w.usd >= minUsd).sort((a, b) => b[1].usd - a[1].usd);
+      let shown = 0;
+      for (const [key, w] of cand) {
         const id = side + ':' + key;
         let t = walls.track.get(id);
         if (!t) walls.track.set(id, t = { first: now, max: 0, lo: last.close, hi: last.close });
         t.last = now; t.max = Math.max(t.max, w.usd); t.p = w.p; t.side = side;
-        list.push(Object.assign(w, { side, id, first: t.first }));
+        if (now - t.first < holdMs || shown >= wallCfg.n) continue;
+        shown++;
+        list.push(Object.assign(w, { side, id, first: t.first, x: w.usd / minUsd }));
       }
     }
     // a wall that left the list: still there (just outranked) → keep watching; mostly gone → pulled or filled
@@ -2913,7 +2935,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       const w = sides[t.side].get(+id.split(':')[1]);
       if (w && w.usd >= t.max * 0.5) { t.last = now; continue; }
       walls.track.delete(id);
-      if (now - t.first < 60e3) continue;   // a blink of a minute is not worth a mark
+      if (now - t.first < Math.max(60e3, holdMs)) continue;   // never shown (or a blink) — not worth a mark
       const reached = t.side === 'bid' ? Math.min(t.lo, last.close) <= t.p * 1.001 : Math.max(t.hi, last.close) >= t.p * 0.999;
       walls.gone.push({ p: t.p, side: t.side, usd: t.max, at: now, filled: reached });
     }
@@ -2951,7 +2973,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       st.textContent = !wallCfg.on || !wallCfg.src[s] ? '' : err ? '— ' + err : ok ? '✓' : '…';
     }
     const dom = isDom(state.symbol) || !wallNames(state.symbol);
-    $('wallStatus').textContent = !wallCfg.on ? '' : dom ? 'только для монет' : walls.list.length ? `${walls.list.length} стен` : 'ищу…';
+    const thr = wallCfg.on && !dom ? ` · от ${wallUsd(walls.min || wallMinUsd())}${wallCfg.min === 'auto' ? (walls.turn ? ' (авто: 0,05% оборота за 24ч)' : ' (авто)') : ''}${+wallCfg.hold ? ` · стоят ≥ ${wallCfg.hold} мин` : ''}` : '';
+    $('wallStatus').textContent = (!wallCfg.on ? '' : dom ? 'только для монет' : walls.list.length ? `${walls.list.length} стен` : 'крупных стен сейчас нет') + thr;
     const lb = $('wallList');
     lb.hidden = !wallCfg.on || dom || !walls.list.length;
     if (lb.hidden) return;
@@ -2983,8 +3006,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       const y = yOf(w.p);
       if (y == null || y < 0 || y > paneH) continue;
       const col = w.side === 'bid' ? bull : bear, old = now - w.first >= WALL_OLD, rel = w.usd / max;
-      // a thin, light line across the chart so candles stay readable; new walls dashed
-      ctx.strokeStyle = col; ctx.globalAlpha = old ? 0.35 : 0.22; ctx.lineWidth = 1;
+      // a light line across the chart so candles stay readable; new walls dashed; the bigger against the minimum, the bolder
+      const strong = (w.x || 1) >= 3;
+      ctx.strokeStyle = col; ctx.globalAlpha = (old ? 0.35 : 0.22) + (strong ? 0.25 : 0); ctx.lineWidth = strong ? 2 : 1;
       ctx.setLineDash(old ? [] : [4, 4]);
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(paneW, y); ctx.stroke();
       ctx.setLineDash([]); ctx.globalAlpha = 0.8; ctx.fillStyle = col;
@@ -7158,6 +7182,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // walls (big limit orders)
   const saveWall = () => store.set('smc.walls', wallCfg);
   $('wallOn').checked = wallCfg.on; $('wallK').value = wallCfg.k; $('wallRange').value = wallCfg.range; $('wallN').value = wallCfg.n;
+  $('wallMin').value = String(wallCfg.min); $('wallHold').value = String(wallCfg.hold);
+  $('wallMin').addEventListener('change', e => { wallCfg.min = e.target.value === 'auto' ? 'auto' : +e.target.value; saveWall(); if (wallCfg.min === 'auto') walls.turnAt = 0, wallTick(); wallBuild(); });
+  $('wallHold').addEventListener('change', e => { wallCfg.hold = +e.target.value; saveWall(); wallBuild(); });
   $('wallOn').addEventListener('change', e => {
     wallCfg.on = e.target.checked; saveWall();
     if (wallCfg.on) { walls.next = {}; wallTick(); } else { walls.list = []; walls.gone = []; walls.track = new Map(); }
