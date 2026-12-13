@@ -966,7 +966,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <label class="check" title="Цена обновляет хай, а RSI нет (медвежья), или лой при более высоком лое RSI (бычья)"><input type="checkbox" id="divRsi" checked> по RSI</label>
         <label class="check" title="Цена обновляет хай или лой на меньшем объёме, чем прошлое движение"><input type="checkbox" id="divVol" checked> по объёму</label>
         <label class="check" title="Скрытые: цена делает более высокий лой (или низкий хай), а индикатор — наоборот. Говорят о продолжении тренда"><input type="checkbox" id="divHid"> скрытые</label>
-        <label class="check" title="BUY / SELL на свече, где дивергенция подтвердилась (через 5 свечей после её вершины или дна). Это подсказка, не готовый вход"><input type="checkbox" id="divSig" checked> сигналы BUY / SELL</label>
+        <label class="check" title="Только там, где цена перекуплена или перепродана по RSI: медвежья — RSI у 70 и выше, бычья — у 30 и ниже">зона <select id="divZone" aria-label="Где искать дивергенции"><option value="0">только за 70 / 30</option><option value="5">от 65 / 35</option><option value="10">от 60 / 40</option><option value="all">везде</option></select></label>
       </div>
       <div class="group" data-ind="vz">
         <label class="check" hidden><input type="checkbox" id="vzChan" checked> показать</label>
@@ -1488,7 +1488,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   const deltaSeries = chart.addHistogramSeries({ priceScaleId: 'delta', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
   const rsiCfg = Object.assign({ on: ON, len: 14, type: 'wilder', div: true }, store.get('smc.rsi', {}));
   // divergences are their own indicator now; those who had them on RSI or volume keep them
-  const divCfg = Object.assign({ on: (rsiCfg.on && rsiCfg.div !== false) || (volCfg.vol && volCfg.vdiv !== false), rsi: true, vol: true, hidden: false, sig: true },
+  // zone: how near RSI 70 / 30 a divergence must happen (0 = inside the zone, 5 = from 65 / 35, 'all' = anywhere)
+  const divCfg = Object.assign({ on: (rsiCfg.on && rsiCfg.div !== false) || (volCfg.vol && volCfg.vdiv !== false), rsi: true, vol: true, hidden: false, zone: 5 },
     store.get('smc.div', {}));
   if (!store.get('smc.div', null)) store.set('smc.div', divCfg);
   const rsiSeries = chart.addLineSeries({
@@ -2584,9 +2585,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // Swings: a high/low that stands out over 5 candles on each side (closed candles only).
   // RSI: price makes a higher high but RSI a lower high (bearish), or a lower low with a higher RSI low (bullish).
   // Volume: price makes a higher high on less average volume in the move up than the previous one (and the same for lows).
-  let divs = [], divSigs = [];
+  let divs = [];
   function computeDivs() {
-    divs = []; divSigs = [];
+    divs = [];
     const b = state.bars, n = b.length - 1, P = 5;
     const useRsi = divCfg.on && divCfg.rsi, useVol = divCfg.on && divCfg.vol;
     if (n < 2 * P + 2 || (!useRsi && !useVol)) return;
@@ -2611,12 +2612,20 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       for (let k = Math.max(0, from + 1); k <= i; k++) { sum += b[k].v; cnt++; }
       return cnt ? sum / cnt : 0;
     };
+    // only near overbought / oversold (by RSI at the two pivots): a divergence in the middle is no reason to enter
+    const tol = divCfg.zone === 'all' ? null : +divCfg.zone || 0;
+    const inZone = (dir, i1, i2) => {
+      if (tol == null) return true;
+      const a = R[i1], c = R[i2];
+      if (a == null || c == null) return false;
+      return dir < 0 ? Math.max(a, c) >= 70 - tol : Math.min(a, c) <= 30 + tol;
+    };
     // like TradingView's divergence indicator: neighbouring pivots 5–60 candles apart.
     // dir −1 = bearish (on highs), +1 = bullish (on lows); hidden = the price does not extend but RSI does (trend goes on)
     const scan = (pts, dir, opposite) => {
       for (let j = 1; j < pts.length; j++) {
         const i1 = pts[j - 1], i2 = pts[j];
-        if (i2 - i1 < 5 || i2 - i1 > 60) continue;
+        if (i2 - i1 < 5 || i2 - i1 > 60 || !inZone(dir, i1, i2)) continue;
         const p1 = dir < 0 ? b[i1].high : b[i1].low, p2 = dir < 0 ? b[i2].high : b[i2].low;
         const priceExtends = dir < 0 ? p2 > p1 : p2 < p1;
         if (useRsi && R[i1] != null && R[i2] != null) {
@@ -2632,81 +2641,40 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     };
     scan(highs, -1, lows);
     scan(lows, 1, highs);
-    // BUY / SELL: on the candle where the pivot got confirmed (P candles after it); both RSI and volume = stronger
-    if (divCfg.sig) {
-      const by = new Map();
-      for (const d of divs) {
-        if (d.hidden) continue;
-        const at = d.i2 + P, key = d.dir + ':' + d.i2;
-        if (at > n) continue;
-        const s = by.get(key) || { dir: d.dir, at, i2: d.i2, kinds: [] };
-        if (!s.kinds.includes(d.kind)) s.kinds.push(d.kind);
-        by.set(key, s);
-      }
-      divSigs = [...by.values()];
-    }
   }
-  // bright like TradingView's: RSI green / red, volume cyan / amber; hidden ones dashed; a tag at the second pivot
+  // bright like TradingView's: RSI green / red, volume cyan / amber; hidden ones dashed
   const DIV_COL = { rsi: { 1: '#16c784', '-1': '#ff3b5c' }, vol: { 1: '#00b8d9', '-1': '#ff9f1a' } };
-  function divTag(x, y, text, col, below, maxY) {
-    ctx.font = `700 10px ${css('--font-num')}`;
-    // kept inside the price area (under the legend at the top, above the panels at the bottom)
-    const w = ctx.measureText(text).width + 8, h = 15, ty = Math.max(44, Math.min(maxY - h - 2, below ? y + 6 : y - 6 - h));
-    ctx.fillStyle = col;
-    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, ty, w, h, 3) : ctx.rect(x - w / 2, ty, w, h); ctx.fill();
-    ctx.beginPath();   // the tag points at the pivot
-    if (below) { ctx.moveTo(x - 4, ty); ctx.lineTo(x, ty - 4); ctx.lineTo(x + 4, ty); } else { ctx.moveTo(x - 4, ty + h); ctx.lineTo(x, ty + h + 4); ctx.lineTo(x + 4, ty + h); }
-    ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillText(text, x - w / 2 + 4, ty + 11);
-    return h + 6;
-  }
-  function drawDivs(priceH) {
-    if (!divs.length && !divSigs.length) return;
+  // Only on the indicator panels, no captions: on RSI the stretch between the two pivots is lit up inside the overbought
+  // (70–100) or oversold (0–30) zone, with the divergence line and its dots; on volume just the line and dots.
+  function drawDivs() {
+    if (!divs.length || !state.bands) return;
     const ts = chart.timeScale(), r = ts.getVisibleLogicalRange();
     if (!r) return;
-    const stack = new Map();   // tags at the same pivot stack outwards
+    const y100 = rsiCfg.on ? rsiSeries.priceToCoordinate(100) : null, y70 = rsiCfg.on ? rsiSeries.priceToCoordinate(70) : null;
+    const y30 = rsiCfg.on ? rsiSeries.priceToCoordinate(30) : null, y0 = rsiCfg.on ? rsiSeries.priceToCoordinate(0) : null;
     for (const d of divs) {
       if (d.i2 < r.from || d.i1 > r.to) continue;
+      const onRsi = d.kind === 'rsi';
+      if (onRsi ? !rsiCfg.on || !state.bands.rsi : !volCfg.vol || !state.bands.vol) continue;
+      const s = onRsi ? rsiSeries : volSeries;
       const x1 = ts.logicalToCoordinate(d.i1), x2 = ts.logicalToCoordinate(d.i2);
-      if (x1 == null || x2 == null) continue;
+      const a = s.priceToCoordinate(d.v1), c = s.priceToCoordinate(d.v2);
+      if (x1 == null || x2 == null || a == null || c == null) continue;
       const col = DIV_COL[d.kind][d.dir];
-      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.globalAlpha = d.hidden ? 0.75 : 0.95;
+      if (onRsi && y100 != null && y70 != null && y30 != null && y0 != null) {
+        const zt = d.dir < 0 ? y100 : y30, zb = d.dir < 0 ? y70 : y0;
+        ctx.globalAlpha = d.hidden ? 0.14 : 0.24; ctx.fillStyle = col;
+        ctx.fillRect(Math.min(x1, x2), Math.min(zt, zb), Math.abs(x2 - x1), Math.abs(zb - zt));
+      }
+      ctx.globalAlpha = d.hidden ? 0.8 : 1; ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2;
       ctx.setLineDash(d.hidden ? [5, 4] : []);
-      // on the price: through the two highs (or lows), nudged off the wicks
-      const off = d.dir < 0 ? -7 : 7, y1 = yOf(d.p1), y2 = yOf(d.p2);
-      if (y1 != null && y2 != null && y2 < priceH) {
-        ctx.beginPath(); ctx.moveTo(x1, y1 + off); ctx.lineTo(x2, y2 + off); ctx.stroke();
-        ctx.setLineDash([]); ctx.globalAlpha = 1;
-        const k = d.dir + ':' + d.i2, used = stack.get(k) || 0;
-        const name = (d.hidden ? 'H ' : '') + (d.dir > 0 ? 'Bull' : 'Bear') + (d.kind === 'vol' ? ' V' : '');
-        stack.set(k, used + divTag(x2, y2 + off + (d.dir > 0 ? used : -used), name, col, d.dir > 0, priceH));
-      }
-      // and on its panel
-      const s = d.kind === 'rsi' ? (rsiCfg.on ? rsiSeries : null) : (volCfg.vol ? volSeries : null);
-      if (s) {
-        const a = s.priceToCoordinate(d.v1), c = s.priceToCoordinate(d.v2);
-        ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash(d.hidden ? [5, 4] : []);
-        if (a != null && c != null) { ctx.beginPath(); ctx.moveTo(x1, a); ctx.lineTo(x2, c); ctx.stroke(); }
-        ctx.fillStyle = col;
-        for (const [x, y] of [[x1, a], [x2, c]]) if (y != null) { ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 7); ctx.fill(); }
-      }
-      ctx.setLineDash([]); ctx.globalAlpha = 1;
-    }
-    // BUY / SELL under / over the candle where the divergence was confirmed
-    for (const g of divSigs) {
-      if (g.at < r.from || g.at > r.to) continue;
-      const bar = state.bars[g.at], x = ts.logicalToCoordinate(g.at);
-      if (!bar || x == null) continue;
-      const y = yOf(g.dir > 0 ? bar.low : bar.high);
-      if (y == null || y > priceH) continue;
-      const col = g.dir > 0 ? '#16c784' : '#ff3b5c', text = (g.dir > 0 ? '▲ BUY' : '▼ SELL') + (g.kinds.length > 1 ? ' ×2' : '');
-      ctx.font = `800 11px ${css('--font-num')}`;
-      const w = ctx.measureText(text).width + 10, h = 17, ty = g.dir > 0 ? Math.min(priceH - h - 2, y + 8) : Math.max(44, y - 8 - h);
-      ctx.globalAlpha = 0.95; ctx.fillStyle = col;
-      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, ty, w, h, 4) : ctx.rect(x - w / 2, ty, w, h); ctx.fill();
-      ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.fillText(text, x - w / 2 + 5, ty + 12.5);
+      ctx.beginPath(); ctx.moveTo(x1, a); ctx.lineTo(x2, c); ctx.stroke();
+      ctx.setLineDash([]);
+      for (const [x, y] of [[x1, a], [x2, c]]) { ctx.beginPath(); ctx.arc(x, y, 2.8, 0, 7); ctx.fill(); }
+      ctx.globalAlpha = 1;
     }
   }
+
   function drawBandLabels(paneW, paneH) {
     if (!state.bands) return;
     const names = { vol: 'Объём', delta: 'Дельта', rsi: `RSI ${rsiCfg.len}`, vzo: 'VZ осциллятор' };
@@ -4788,7 +4756,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       ctx.beginPath(); ctx.rect(0, 0, paneW, paneH); ctx.clip();
       drawRsiZones(paneW);
       if (vzCfg.osc) drawVZO(paneW);
-      drawDivs(priceH);
+      drawDivs();
       drawBandLabels(paneW, paneH);
       drawBandGrips(paneW, paneH);
       if (PANE) drawRemoteCross(paneW, paneH, priceH);
@@ -7298,7 +7266,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('rsiType').addEventListener('change', e => { rsiCfg.type = e.target.value; saveRsi(); refreshRsi(); });
   $('rdOn').addEventListener('change', e => { rsiCfg.div = e.target.checked; saveRsi(); computeDivs(); });
   const saveDiv = () => store.set('smc.div', divCfg);
-  for (const [id, key] of [['divOn', 'on'], ['divRsi', 'rsi'], ['divVol', 'vol'], ['divHid', 'hidden'], ['divSig', 'sig']]) {
+  $('divZone').value = String(divCfg.zone);
+  $('divZone').addEventListener('change', e => { divCfg.zone = e.target.value === 'all' ? 'all' : +e.target.value; saveDiv(); computeDivs(); });
+  for (const [id, key] of [['divOn', 'on'], ['divRsi', 'rsi'], ['divVol', 'vol'], ['divHid', 'hidden']]) {
     $(id).checked = !!divCfg[key];
     $(id).addEventListener('change', e => { divCfg[key] = e.target.checked; saveDiv(); computeDivs(); });
   }
@@ -7348,7 +7318,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     { id: 'dh', cat: 'Объём и дельта', name: 'Дельта — гистограмма', short: 'Дельта', desc: 'Покупки минус продажи по рынку, столбики внизу', keys: 'delta cvd дельта', chk: 'dhOn', on: () => volCfg.dh, band: 'delta' },
     { id: 'delta', cat: 'Объём и дельта', name: 'Дельта над свечами', desc: 'Число дельты над каждой свечой', keys: 'delta дельта', chk: 'deltaOn', on: () => volCfg.delta },
     { id: 'sp', cat: 'Объём и дельта', name: 'Всплески дельты', desc: 'Свечи с дельтой в разы больше обычной и их уровни', keys: 'delta spike absorption поглощение всплеск', chk: 'spOn', on: () => volCfg.sp, par: () => '× ' + volCfg.spK },
-    { id: 'div', cat: 'Осцилляторы', name: 'Дивергенции + BUY / SELL', short: 'Дивергенции', desc: 'RSI и объём: цена обновляет хай или лой, а индикатор нет. Сигнал на свече подтверждения', keys: 'divergence дивергенция buy sell сигнал rsi объём', chk: 'divOn', on: () => divCfg.on, par: () => [divCfg.rsi && 'RSI', divCfg.vol && 'объём', divCfg.hidden && 'скрытые'].filter(Boolean).join(' · ') },
+    { id: 'div', cat: 'Осцилляторы', name: 'Дивергенции', desc: 'RSI и объём, только у перекупленности / перепроданности: цена обновляет хай или лой, а индикатор нет', keys: 'divergence дивергенция rsi объём перекупленность', chk: 'divOn', on: () => divCfg.on, par: () => [divCfg.rsi && 'RSI', divCfg.vol && 'объём', divCfg.hidden && 'скрытые'].filter(Boolean).join(' · ') },
     { id: 'rsi', cat: 'Осцилляторы', name: 'RSI', desc: 'Индекс относительной силы', keys: 'rsi relative strength осциллятор', chk: 'rsiOn', on: () => rsiCfg.on, band: 'rsi', par: () => String(rsiCfg.len) },
     { id: 'vzo', cat: 'Осцилляторы', name: 'VZ осциллятор', desc: 'Стохастик RSI с сигналами у полос канала', keys: 'vz stoch стохастик осциллятор', chk: 'vzOsc', on: () => vzCfg.osc, band: 'vzo', par: () => { const o = vzO(); return `${o.rsi} ${o.st} ${o.k} ${o.d}`; } },
     { id: 'walls', cat: 'Стакан', name: 'Стены — крупные лимитки', short: 'Стены', desc: 'Крупные лимитные заявки в стаканах Binance, Bybit, OKX, Coinbase и Hyperliquid', keys: 'walls orderbook стакан лимитки стены заявки ликвидность', chk: 'wallOn', on: () => wallCfg.on, par: () => `× ${wallCfg.k} ±${wallCfg.range}%` },

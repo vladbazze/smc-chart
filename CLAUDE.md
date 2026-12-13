@@ -26,11 +26,12 @@ often in the «Серый» look, and also on a Windows laptop.
 - Bottom panels (volume, delta, RSI, VZ oscillator) share the pane; heights in `bandH` (`smc.bandh`).
   The candles never run over them: `maskPrim`, a primitive on an empty series created right after the candles and before
   the panels' series, paints the chart background (`pageBg()` when the chart's own is transparent) over the panels' area.
-- «Дивергенции + BUY / SELL» (indicator `div`, `divCfg` = `smc.div` {on, rsi, vol, hidden, sig}, synced; the old RSI / volume
-  checkboxes `rdOn` / `vdOn` are hidden, their state seeded `divCfg.on`): `computeDivs` on pivots (5 each side, 5–60 apart):
-  regular RSI, hidden RSI (on request), volume (weaker leg volume); `divSigs` = BUY / SELL on the confirming candle (pivot + 5),
-  «×2» when RSI and volume agree. `drawDivs`: bright lines on the price and on the RSI / volume panels (RSI #16c784 / #ff3b5c,
-  volume #00b8d9 / #ff9f1a, hidden dashed), tags «Bull» / «Bear» («V» = volume, «H» = hidden). Test: test110.
+- «Дивергенции» (indicator `div`, `divCfg` = `smc.div` {on, rsi, vol, hidden, zone}, synced; the old RSI / volume checkboxes
+  `rdOn` / `vdOn` are hidden, their state seeded `divCfg.on`): `computeDivs` on pivots (5 each side, 5–60 apart) — regular RSI,
+  hidden RSI (on request), volume (weaker leg volume) — only near overbought / oversold: RSI at the two pivots reaches
+  70 − zone (bearish) or 30 + zone (bullish); `#divZone` 0 / 5 (default) / 10 / 'all'. Vlad wants them on the indicator panels
+  only, with no captions and no BUY / SELL (tried, dropped): `drawDivs` lights the RSI OB / OS zone between the pivots and
+  draws the line + dots on RSI / volume (RSI #16c784 / #ff3b5c, volume #00b8d9 / #ff9f1a, hidden dashed). Test: test110.
 - Indicators like TradingView (`INDS`): ⚙ «Индикаторы» opens `#indPop`, a searchable list by group; a tap adds / removes
   (`indAdd` / `indRemove`, added list `smc.ind`, synced). Added ones are listed top left under the OHLC legend (`#indLeg`), a bottom
   panel's at its panel top (`#bandLegs`, `placeBandLegs`; RSI's live value goes there instead of the canvas label): eye hides,

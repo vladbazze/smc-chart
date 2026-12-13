@@ -1,6 +1,6 @@
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, HERE)
-# 110: «Дивергенции + BUY / SELL» (RSI and volume, hidden on request, signals on the confirming candle);
+# 110: «Дивергенции» only on the indicator panels, only near RSI 70 / 30 (zone setting), no captions or signals;
 # the candles never run over the bottom panels when the price scale is dragged
 src=open('test82.py').read().split("    for name,(w,h,mob)")[0].replace("with sync_playwright() as pw:","pw=sync_playwright().start()\nif True:")
 exec(src)
@@ -11,23 +11,19 @@ for name,(w,h,mob,theme) in {'desk':(1360,860,False,'std'),'phone':(390,820,True
     pg.reload(); pg.wait_for_timeout(1500)
     print(name, 'fresh user: div off', pg.evaluate("JSON.parse(localStorage.getItem('smc.div')).on") is False)
     pg.evaluate("document.getElementById('setToggle').click()"); pg.wait_for_timeout(200)
-    pg.fill('#indFind','дивер'); print(' search дивер ->', pg.evaluate("[...document.querySelectorAll('.ind-item')].map(b=>b.dataset.ind)"))
-    pg.fill('#indFind','')
     for i in ['vol','rsi','div']: pg.evaluate(f"document.querySelector('.ind-item[data-ind=\"{i}\"]').click()")
     pg.evaluate("document.getElementById('indClose').click()"); pg.wait_for_timeout(600)
     pg.evaluate("(() => { window.__lab = []; const o = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { if (/BUY|SELL|Bull|Bear/.test(t)) window.__lab.push(t); return o.call(this, t, ...a); }; })()")
     pg.evaluate("__c.timeScale().fitContent()"); pg.wait_for_timeout(400)
-    labs=pg.evaluate("window.__lab")
-    print(' drawn:', sorted(set(labs)))
+    print(' no captions / signals', not pg.evaluate("window.__lab.length"))
     pg.evaluate("__ind('div')"); pg.wait_for_timeout(200)
-    print(' settings groups', pg.evaluate("[...document.querySelectorAll('#settings .group[data-ind]')].filter(g=>!g.hidden).map(g=>g.dataset.ind)"), 'title', pg.inner_text('#setTitle'))
-    pg.evaluate("document.getElementById('divHid').click()"); pg.wait_for_timeout(100)
-    pg.evaluate("window.__lab=[]"); pg.wait_for_timeout(300)
-    print(' hidden on: has H tags', any(t.startswith('H ') for t in pg.evaluate("window.__lab")), '· saved', pg.evaluate("JSON.parse(localStorage.getItem('smc.div')).hidden"))
-    pg.evaluate("document.getElementById('divSig').click()"); pg.evaluate("window.__lab=[]"); pg.wait_for_timeout(300)
-    print(' signals off: no BUY/SELL', not any('BUY' in t or 'SELL' in t for t in pg.evaluate("window.__lab")))
+    print(' settings', pg.evaluate("[...document.querySelectorAll('#settings .group[data-ind=\"div\"] label:not([hidden])')].map(l=>l.innerText.trim().split('\\n')[0])"), '· zone', pg.evaluate("document.getElementById('divZone').value"))
+    cnt=lambda: pg.evaluate("window.__divN = 0, (() => { const o = CanvasRenderingContext2D.prototype.arc; let n = 0; return 0; })()")
+    for z in ['0','5','all']:
+        pg.evaluate(f"(()=>{{const s=document.getElementById('divZone'); s.value='{z}'; s.dispatchEvent(new Event('change'));}})()"); pg.wait_for_timeout(100)
+        print('  zone', z, '->', pg.evaluate("JSON.parse(localStorage.getItem('smc.div')).zone"))
+    pg.evaluate("(()=>{const s=document.getElementById('divZone'); s.value='5'; s.dispatchEvent(new Event('change'));})()")
     pg.evaluate("document.getElementById('setClose').click()")
-    # drag the price scale: the panels stay clean (the mask paints over the candles there)
     pg.evaluate("__ser.priceScale().applyOptions({autoScale:false, scaleMargins:{top:0.05,bottom:0.0}})"); pg.wait_for_timeout(400)
     pg.screenshot(path=f'div_{name}.png')
     ctx.close()
