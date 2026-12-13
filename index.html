@@ -961,7 +961,6 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
           <option value="sma">SMA</option>
         </select>
         <label class="check" title="Цена обновляет хай, а RSI нет (медвежья), или лой при более высоком лое RSI (бычья). Подсвечивается зона перекупленности / перепроданности"><input type="checkbox" id="rdOn" checked> дивергенции</label>
-        <label class="check" title="Скрытые: цена делает более высокий лой (или низкий хай), а RSI — наоборот. Говорят о продолжении тренда"><input type="checkbox" id="divHid"> скрытые</label>
         <label class="check" title="Только там, где цена перекуплена или перепродана по RSI: медвежья — RSI у 70 и выше, бычья — у 30 и ниже">зона <select id="divZone" aria-label="Где искать дивергенции"><option value="0">только за 70 / 30</option><option value="5">от 65 / 35</option><option value="10">от 60 / 40</option><option value="all">везде</option></select></label>
       </div>
       <div class="group" data-ind="vz">
@@ -1485,8 +1484,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   const rsiCfg = Object.assign({ on: ON, len: 14, type: 'wilder', div: true }, store.get('smc.rsi', {}));
   // divergences are their own indicator now; those who had them on RSI or volume keep them
   // zone: how near RSI 70 / 30 a divergence must happen (0 = inside the zone, 5 = from 65 / 35, 'all' = anywhere)
-  // divergences are switched in the RSI and volume settings (rsiCfg.div, volCfg.vdiv); here only hidden ones and the zone
-  const divCfg = Object.assign({ hidden: false, zone: 5 }, store.get('smc.div', {}));
+  // divergences are switched in the RSI and volume settings (rsiCfg.div, volCfg.vdiv); here only the zone.
+  // Only regular (reversal) ones: the price makes a new high / low and RSI does not; hidden ones were dropped on purpose.
+  const divCfg = Object.assign({ zone: 5 }, store.get('smc.div', {}));
+  delete divCfg.hidden;
   if (!store.get('smc.div', null)) store.set('smc.div', divCfg);
   const rsiSeries = chart.addLineSeries({
     priceScaleId: 'rsi', lineWidth: 1.5, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false,
@@ -2627,7 +2628,6 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         if (useRsi && R[i1] != null && R[i2] != null) {
           const rsiExtends = dir < 0 ? R[i2] > R[i1] : R[i2] < R[i1];
           if (priceExtends && !rsiExtends) divs.push({ kind: 'rsi', dir, i1, i2, p1, p2, v1: R[i1], v2: R[i2] });
-          else if (divCfg.hidden && !priceExtends && rsiExtends) divs.push({ kind: 'rsi', dir, hidden: true, i1, i2, p1, p2, v1: R[i1], v2: R[i2] });
         }
         if (useVol && priceExtends) {
           const v1 = legVol(i1, opposite), v2 = legVol(i2, opposite);
@@ -2638,7 +2638,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     scan(highs, -1, lows);
     scan(lows, 1, highs);
   }
-  // bright like TradingView's: RSI green / red, volume cyan / amber; hidden ones dashed
+  // bright like TradingView's: RSI green / red, volume cyan / amber
   const DIV_COL = { rsi: { 1: '#16c784', '-1': '#ff3b5c' }, vol: { 1: '#00b8d9', '-1': '#ff9f1a' } };
   // Only on the indicator panels, no captions: on RSI the stretch between the two pivots is lit up inside the overbought
   // (70–100) or oversold (0–30) zone, with the divergence line and its dots; on volume just the line and dots.
@@ -2659,11 +2659,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       const col = DIV_COL[d.kind][d.dir];
       if (onRsi && y100 != null && y70 != null && y30 != null && y0 != null) {
         const zt = d.dir < 0 ? y100 : y30, zb = d.dir < 0 ? y70 : y0;
-        ctx.globalAlpha = d.hidden ? 0.14 : 0.24; ctx.fillStyle = col;
+        ctx.globalAlpha = 0.24; ctx.fillStyle = col;
         ctx.fillRect(Math.min(x1, x2), Math.min(zt, zb), Math.abs(x2 - x1), Math.abs(zb - zt));
       }
-      ctx.globalAlpha = d.hidden ? 0.8 : 1; ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2;
-      ctx.setLineDash(d.hidden ? [5, 4] : []);
+      ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2;
+      ctx.setLineDash([]);
       ctx.beginPath(); ctx.moveTo(x1, a); ctx.lineTo(x2, c); ctx.stroke();
       ctx.setLineDash([]);
       for (const [x, y] of [[x1, a], [x2, c]]) { ctx.beginPath(); ctx.arc(x, y, 2.8, 0, 7); ctx.fill(); }
@@ -7270,7 +7270,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       $('divZone').value = $('divZoneV').value = String(divCfg.zone);
     });
   }
-  for (const [id, key] of [['divHid', 'hidden']]) {
+  for (const [id, key] of []) {   // hidden (continuation) divergences were dropped: only reversal ones
     $(id).checked = !!divCfg[key];
     $(id).addEventListener('change', e => { divCfg[key] = e.target.checked; saveDiv(); computeDivs(); });
   }

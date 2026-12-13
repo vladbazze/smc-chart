@@ -16,6 +16,7 @@ for name,(w,h,mob,theme) in {'desk':(1360,860,False,'std'),'phone':(390,820,True
     pg.evaluate("(() => { window.__lab = []; const o = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { if (/BUY|SELL|Bull|Bear/.test(t)) window.__lab.push(t); return o.call(this, t, ...a); }; })()")
     pg.wait_for_timeout(300); print(' no captions', not pg.evaluate("window.__lab.length"))
     pg.evaluate("__ind('rsi')"); pg.wait_for_timeout(200)
+    print(' no hidden switch', pg.evaluate("!document.getElementById('divHid')"))
     print(' RSI settings', pg.evaluate("[...document.querySelectorAll('#settings .group[data-ind=\"rsi\"] label:not([hidden])')].map(l=>l.innerText.trim().split('\\n')[0])"))
     pg.evaluate("__ind('vol')"); pg.wait_for_timeout(200)
     print(' volume settings', pg.evaluate("[...document.querySelectorAll('#settings .group[data-ind=\"vol\"] label:not([hidden])')].map(l=>l.innerText.trim().split('\\n')[0])"))
