@@ -1,28 +1,30 @@
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, HERE)
-# 110: «Дивергенции» only on the indicator panels, only near RSI 70 / 30 (zone setting), no captions or signals;
-# the candles never run over the bottom panels when the price scale is dragged
+# 110: divergences are a checkbox in the RSI and volume settings (no separate indicator), only near RSI 70 / 30 (zone),
+# drawn on the panels only, no captions; the candles never run over the bottom panels when the price scale is dragged
 src=open('test82.py').read().split("    for name,(w,h,mob)")[0].replace("with sync_playwright() as pw:","pw=sync_playwright().start()\nif True:")
 exec(src)
 for name,(w,h,mob,theme) in {'desk':(1360,860,False,'std'),'phone':(390,820,True,'grey')}.items():
     ctx=b.new_context(viewport={'width':w,'height':h},is_mobile=mob,has_touch=mob,device_scale_factor=2 if mob else 1); ctx.route('**/*',route); pg=ctx.new_page(); pg.on('pageerror',lambda e:print('PAGEERR',e))
     pg.goto('file://'+HERE+'/hook.html')
-    pg.evaluate("t => { localStorage.clear(); localStorage.setItem('smc.fresh','true'); localStorage.setItem('smc.theme', JSON.stringify(t)); localStorage.setItem('smc.tf', JSON.stringify('1h')); }", theme)
+    pg.evaluate("t => { localStorage.clear(); localStorage.setItem('smc.fresh','true'); localStorage.setItem('smc.theme', JSON.stringify(t)); localStorage.setItem('smc.tf', JSON.stringify('1h')); localStorage.setItem('smc.ind', JSON.stringify(['div'])); }", theme)
     pg.reload(); pg.wait_for_timeout(1500)
-    print(name, 'fresh user: div off', pg.evaluate("JSON.parse(localStorage.getItem('smc.div')).on") is False)
     pg.evaluate("document.getElementById('setToggle').click()"); pg.wait_for_timeout(200)
-    for i in ['vol','rsi','div']: pg.evaluate(f"document.querySelector('.ind-item[data-ind=\"{i}\"]').click()")
+    print(name, 'no separate indicator:', pg.evaluate("!document.querySelector('.ind-item[data-ind=\"div\"]')"), '· old list entry dropped', pg.evaluate("!JSON.parse(localStorage.getItem('smc.ind')||'[]').includes('div')"))
+    for i in ['vol','rsi']: pg.evaluate(f"document.querySelector('.ind-item[data-ind=\"{i}\"]').click()")
     pg.evaluate("document.getElementById('indClose').click()"); pg.wait_for_timeout(600)
     pg.evaluate("(() => { window.__lab = []; const o = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { if (/BUY|SELL|Bull|Bear/.test(t)) window.__lab.push(t); return o.call(this, t, ...a); }; })()")
-    pg.evaluate("__c.timeScale().fitContent()"); pg.wait_for_timeout(400)
-    print(' no captions / signals', not pg.evaluate("window.__lab.length"))
-    pg.evaluate("__ind('div')"); pg.wait_for_timeout(200)
-    print(' settings', pg.evaluate("[...document.querySelectorAll('#settings .group[data-ind=\"div\"] label:not([hidden])')].map(l=>l.innerText.trim().split('\\n')[0])"), '· zone', pg.evaluate("document.getElementById('divZone').value"))
-    cnt=lambda: pg.evaluate("window.__divN = 0, (() => { const o = CanvasRenderingContext2D.prototype.arc; let n = 0; return 0; })()")
-    for z in ['0','5','all']:
-        pg.evaluate(f"(()=>{{const s=document.getElementById('divZone'); s.value='{z}'; s.dispatchEvent(new Event('change'));}})()"); pg.wait_for_timeout(100)
-        print('  zone', z, '->', pg.evaluate("JSON.parse(localStorage.getItem('smc.div')).zone"))
+    pg.wait_for_timeout(300); print(' no captions', not pg.evaluate("window.__lab.length"))
+    pg.evaluate("__ind('rsi')"); pg.wait_for_timeout(200)
+    print(' RSI settings', pg.evaluate("[...document.querySelectorAll('#settings .group[data-ind=\"rsi\"] label:not([hidden])')].map(l=>l.innerText.trim().split('\\n')[0])"))
+    pg.evaluate("__ind('vol')"); pg.wait_for_timeout(200)
+    print(' volume settings', pg.evaluate("[...document.querySelectorAll('#settings .group[data-ind=\"vol\"] label:not([hidden])')].map(l=>l.innerText.trim().split('\\n')[0])"))
+    pg.evaluate("(()=>{const s=document.getElementById('divZoneV'); s.value='0'; s.dispatchEvent(new Event('change'));})()"); pg.wait_for_timeout(100)
+    print(' zone mirrored', pg.evaluate("document.getElementById('divZone').value"), pg.evaluate("JSON.parse(localStorage.getItem('smc.div')).zone"))
+    pg.evaluate("document.getElementById('vdOn').click()"); pg.wait_for_timeout(100)
+    print(' volume divergences off ->', pg.evaluate("JSON.parse(localStorage.getItem('smc.vol')).vdiv"))
     pg.evaluate("(()=>{const s=document.getElementById('divZone'); s.value='5'; s.dispatchEvent(new Event('change'));})()")
+    pg.evaluate("document.getElementById('vdOn').click()")
     pg.evaluate("document.getElementById('setClose').click()")
     pg.evaluate("__ser.priceScale().applyOptions({autoScale:false, scaleMargins:{top:0.05,bottom:0.0}})"); pg.wait_for_timeout(400)
     pg.screenshot(path=f'div_{name}.png')

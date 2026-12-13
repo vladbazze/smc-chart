@@ -914,7 +914,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       </div>
       <div class="group" data-ind="vol">
         <label class="check" hidden><input type="checkbox" id="volOn" checked> объём</label>
-        <label class="check" hidden><input type="checkbox" id="vdOn" checked> дивергенции объёма</label>
+        <label class="check" title="Цена обновляет хай или лой на меньшем объёме, чем прошлое движение. Линия на панели объёма"><input type="checkbox" id="vdOn" checked> дивергенции</label>
+        <label class="check" title="Только там, где цена перекуплена или перепродана по RSI: медвежья — RSI у 70 и выше, бычья — у 30 и ниже">зона <select id="divZoneV" aria-label="Где искать дивергенции"><option value="0">только за 70 / 30</option><option value="5">от 65 / 35</option><option value="10">от 60 / 40</option><option value="all">везде</option></select></label>
       </div>
       <div class="group" data-ind="vp">
         <label class="check" hidden><input type="checkbox" id="vpOn"> профиль экрана</label>
@@ -959,13 +960,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
           <option value="ema">EMA</option>
           <option value="sma">SMA</option>
         </select>
-        <label class="check" hidden><input type="checkbox" id="rdOn" checked> дивергенции</label>
-      </div>
-      <div class="group" data-ind="div">
-        <label class="check" hidden><input type="checkbox" id="divOn"> дивергенции</label>
-        <label class="check" title="Цена обновляет хай, а RSI нет (медвежья), или лой при более высоком лое RSI (бычья)"><input type="checkbox" id="divRsi" checked> по RSI</label>
-        <label class="check" title="Цена обновляет хай или лой на меньшем объёме, чем прошлое движение"><input type="checkbox" id="divVol" checked> по объёму</label>
-        <label class="check" title="Скрытые: цена делает более высокий лой (или низкий хай), а индикатор — наоборот. Говорят о продолжении тренда"><input type="checkbox" id="divHid"> скрытые</label>
+        <label class="check" title="Цена обновляет хай, а RSI нет (медвежья), или лой при более высоком лое RSI (бычья). Подсвечивается зона перекупленности / перепроданности"><input type="checkbox" id="rdOn" checked> дивергенции</label>
+        <label class="check" title="Скрытые: цена делает более высокий лой (или низкий хай), а RSI — наоборот. Говорят о продолжении тренда"><input type="checkbox" id="divHid"> скрытые</label>
         <label class="check" title="Только там, где цена перекуплена или перепродана по RSI: медвежья — RSI у 70 и выше, бычья — у 30 и ниже">зона <select id="divZone" aria-label="Где искать дивергенции"><option value="0">только за 70 / 30</option><option value="5">от 65 / 35</option><option value="10">от 60 / 40</option><option value="all">везде</option></select></label>
       </div>
       <div class="group" data-ind="vz">
@@ -1489,8 +1485,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   const rsiCfg = Object.assign({ on: ON, len: 14, type: 'wilder', div: true }, store.get('smc.rsi', {}));
   // divergences are their own indicator now; those who had them on RSI or volume keep them
   // zone: how near RSI 70 / 30 a divergence must happen (0 = inside the zone, 5 = from 65 / 35, 'all' = anywhere)
-  const divCfg = Object.assign({ on: (rsiCfg.on && rsiCfg.div !== false) || (volCfg.vol && volCfg.vdiv !== false), rsi: true, vol: true, hidden: false, zone: 5 },
-    store.get('smc.div', {}));
+  // divergences are switched in the RSI and volume settings (rsiCfg.div, volCfg.vdiv); here only hidden ones and the zone
+  const divCfg = Object.assign({ hidden: false, zone: 5 }, store.get('smc.div', {}));
   if (!store.get('smc.div', null)) store.set('smc.div', divCfg);
   const rsiSeries = chart.addLineSeries({
     priceScaleId: 'rsi', lineWidth: 1.5, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false,
@@ -2589,7 +2585,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function computeDivs() {
     divs = [];
     const b = state.bars, n = b.length - 1, P = 5;
-    const useRsi = divCfg.on && divCfg.rsi, useVol = divCfg.on && divCfg.vol;
+    const useRsi = rsiCfg.on && rsiCfg.div !== false, useVol = volCfg.vol && volCfg.vdiv !== false;
     if (n < 2 * P + 2 || (!useRsi && !useVol)) return;
     // RSI even when its panel is off (the lines then go on the price only)
     const R = rsiVals.length === b.length ? rsiVals : rsiCalc(b, rsiCfg.len, rsiCfg.type);
@@ -7266,9 +7262,15 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('rsiType').addEventListener('change', e => { rsiCfg.type = e.target.value; saveRsi(); refreshRsi(); });
   $('rdOn').addEventListener('change', e => { rsiCfg.div = e.target.checked; saveRsi(); computeDivs(); });
   const saveDiv = () => store.set('smc.div', divCfg);
-  $('divZone').value = String(divCfg.zone);
-  $('divZone').addEventListener('change', e => { divCfg.zone = e.target.value === 'all' ? 'all' : +e.target.value; saveDiv(); computeDivs(); });
-  for (const [id, key] of [['divOn', 'on'], ['divRsi', 'rsi'], ['divVol', 'vol'], ['divHid', 'hidden']]) {
+  // one zone for both panels: the two selects mirror each other
+  for (const id of ['divZone', 'divZoneV']) {
+    $(id).value = String(divCfg.zone);
+    $(id).addEventListener('change', e => {
+      divCfg.zone = e.target.value === 'all' ? 'all' : +e.target.value; saveDiv(); computeDivs();
+      $('divZone').value = $('divZoneV').value = String(divCfg.zone);
+    });
+  }
+  for (const [id, key] of [['divHid', 'hidden']]) {
     $(id).checked = !!divCfg[key];
     $(id).addEventListener('change', e => { divCfg[key] = e.target.checked; saveDiv(); computeDivs(); });
   }
@@ -7312,14 +7314,13 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   const INDS = [
     { id: 'fvg', cat: 'SMC', name: 'FVG — имбалансы', short: 'FVG', desc: 'Гэпы между свечами, открытые и закрытые', keys: 'fvg imbalance имбаланс гэп', chk: 'fvgOn', on: () => fvgCfg.on, par: () => (+fvgCfg.min ? fvgCfg.min + '%' : '') },
     { id: 'ms', cat: 'SMC', name: 'Структура BOS / CHoCH', short: 'BOS / CHoCH', desc: 'Сломы структуры по свингам', keys: 'bos choch mss структура слом swing', chk: 'msOn', on: () => msCfg.on, par: () => String(msCfg.len) },
-    { id: 'vol', cat: 'Объём и дельта', name: 'Объём', desc: 'Столбики объёма внизу', keys: 'volume объем', chk: 'volOn', on: () => volCfg.vol, band: 'vol' },
+    { id: 'vol', cat: 'Объём и дельта', name: 'Объём', desc: 'Столбики объёма внизу и дивергенции объёма', keys: 'volume объем', chk: 'volOn', on: () => volCfg.vol, band: 'vol' },
     { id: 'vp', cat: 'Объём и дельта', name: 'Профиль объёма экрана', short: 'Профиль объёма', desc: 'POC и зона стоимости 70% по видимой части графика', keys: 'volume profile poc vah val профиль', chk: 'vpOn', on: () => volCfg.vp },
     { id: 'fp', cat: 'Объём и дельта', name: 'Кластеры (footprint)', short: 'Кластеры', desc: 'Покупки и продажи по рынку на каждом уровне внутри свечи', keys: 'footprint cluster кластер', chk: 'fpOn', on: () => volCfg.fp, par: () => ({ vol: 'объём', bidask: 'продажи × покупки', delta: 'дельта' })[volCfg.fpMode] || '' },
     { id: 'dh', cat: 'Объём и дельта', name: 'Дельта — гистограмма', short: 'Дельта', desc: 'Покупки минус продажи по рынку, столбики внизу', keys: 'delta cvd дельта', chk: 'dhOn', on: () => volCfg.dh, band: 'delta' },
     { id: 'delta', cat: 'Объём и дельта', name: 'Дельта над свечами', desc: 'Число дельты над каждой свечой', keys: 'delta дельта', chk: 'deltaOn', on: () => volCfg.delta },
     { id: 'sp', cat: 'Объём и дельта', name: 'Всплески дельты', desc: 'Свечи с дельтой в разы больше обычной и их уровни', keys: 'delta spike absorption поглощение всплеск', chk: 'spOn', on: () => volCfg.sp, par: () => '× ' + volCfg.spK },
-    { id: 'div', cat: 'Осцилляторы', name: 'Дивергенции', desc: 'RSI и объём, только у перекупленности / перепроданности: цена обновляет хай или лой, а индикатор нет', keys: 'divergence дивергенция rsi объём перекупленность', chk: 'divOn', on: () => divCfg.on, par: () => [divCfg.rsi && 'RSI', divCfg.vol && 'объём', divCfg.hidden && 'скрытые'].filter(Boolean).join(' · ') },
-    { id: 'rsi', cat: 'Осцилляторы', name: 'RSI', desc: 'Индекс относительной силы', keys: 'rsi relative strength осциллятор', chk: 'rsiOn', on: () => rsiCfg.on, band: 'rsi', par: () => String(rsiCfg.len) },
+    { id: 'rsi', cat: 'Осцилляторы', name: 'RSI', desc: 'Индекс относительной силы, дивергенции у перекупленности / перепроданности', keys: 'rsi relative strength осциллятор', chk: 'rsiOn', on: () => rsiCfg.on, band: 'rsi', par: () => String(rsiCfg.len) },
     { id: 'vzo', cat: 'Осцилляторы', name: 'VZ осциллятор', desc: 'Стохастик RSI с сигналами у полос канала', keys: 'vz stoch стохастик осциллятор', chk: 'vzOsc', on: () => vzCfg.osc, band: 'vzo', par: () => { const o = vzO(); return `${o.rsi} ${o.st} ${o.k} ${o.d}`; } },
     { id: 'walls', cat: 'Стакан', name: 'Стены — крупные лимитки', short: 'Стены', desc: 'Крупные лимитные заявки в стаканах Binance, Bybit, OKX, Coinbase и Hyperliquid', keys: 'walls orderbook стакан лимитки стены заявки ликвидность', chk: 'wallOn', on: () => wallCfg.on, par: () => `× ${wallCfg.k} ±${wallCfg.range}%` },
     { id: 'vz', cat: 'Каналы', name: 'VZ канал', desc: 'Канал волатильности: средняя ± ATR', keys: 'vz channel atr канал', chk: 'vzChan', on: () => vzCfg.chan, par: () => { const p = vzP(); return `${p.base} ${p.atr}`; } },
@@ -7327,7 +7328,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   const indById = Object.fromEntries(INDS.map(x => [x.id, x]));
   let indAdded = store.get('smc.ind', null);
   if (!Array.isArray(indAdded)) { indAdded = INDS.filter(x => x.on()).map(x => x.id); store.set('smc.ind', indAdded); }
-  indAdded = indAdded.filter(id => indById[id]);
+  { const n0 = indAdded.length; indAdded = indAdded.filter(id => indById[id]); if (indAdded.length !== n0) store.set('smc.ind', indAdded); }   // indicators that no longer exist (the short-lived «Дивергенции»)
   // something switched on another way (settings synced from an older version) is in the list too
   for (const x of INDS) if (x.on() && !indAdded.includes(x.id)) indAdded.push(x.id);
   const indSave = () => store.set('smc.ind', indAdded);
