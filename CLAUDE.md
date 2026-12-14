@@ -105,7 +105,15 @@ often in the «Серый» look, and also on a Windows laptop.
 - Picking: areas (position, volume profile) are picked only when no line is near (`hitTest` → `area`), and a selected position
   lets a tap on another drawing's line go through (`findGrab`), so lines drawn over a position stay selectable.
 - Path tool (`path`, key W): polyline with an arrow; `pts`, handles `v0…vN`; finished by a click on the last point,
-  double click, Enter/Esc or tapping the tool again (`finishPath`).
+  double click, Enter/Esc or tapping the tool again (`finishPath`, or a right click.
+- Right click on the chart never opens the browser menu (`contextmenu` handler): it finishes a path (≥ 2 points), else drops
+  what is half-placed and goes back to the cursor. Only the left button drags drawings (`tryStartDrag`). Bottom-panel grips
+  (`bandHit`) and trainer handles (`simHit`) take a press only on `#chart` itself, so a card lying over a panel edge keeps its taps.
+- Style templates for every drawing (TradingView «Шаблон»): «★ шаблон» in the style bar (`#swTplBtn` → `#swTpl`; Fibonacci keeps
+  its own `#fibTplBtn` / `smc.fibTpl`). `smc.drawTpl` = {type: {def, list: [{name, s, x}]}} (synced; patterns share 'pattern'):
+  `s` = style keys (`tplKeys`), `x` = caption / its colour / place (`TPL_X`, put on in `finishDrawing`). Saved templates show
+  under their tool in the tool lists (`renderFlyTpls`, `.tg-tpl`, `data-ttool`): a tap takes the tool with that look for the next
+  drawing (`state.useTpl`, one shot, cleared by `setTool`); ☆ makes one the start of every new drawing of that kind (`startTpl`). Test: test111.
 - Ctrl+click or Ctrl+drag a box (`boxSel`, `drawingBox`) picks several drawings (`state.multi`); Delete / «Удалить» removes them in one undo step.
 - Drawing tabs «График 1…N» + «+» (`#sheetSeg`, `sheet` = number, `smc.sheets` {n, names}, synced): `keyOfSheet()` →
   `smc.draw.SYM` (1), `@intra` (2, the former intraday tab), `@g3`, `@g4`…; tapping the open tab opens `#sheetPop` (rename,

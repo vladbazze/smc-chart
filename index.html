@@ -386,6 +386,9 @@ select.num { width: auto; }
 .seg.tools .tg-fly button { display: flex; flex-direction: row; align-items: center; gap: 10px; width: 100%; height: auto; justify-content: flex-start; padding: 7px 10px; border-radius: 6px; }
 .seg.tools .tg-fly button svg { flex: none; width: 18px; height: 18px; }
 .tg-fly .tg-lab { font: 13px var(--font-ui); color: var(--fg); white-space: nowrap; }
+.seg.tools .tg-fly button.tg-tpl { padding: 4px 10px 4px 38px; gap: 6px; }
+.tg-fly .tg-tpl .tg-lab { font-size: 12px; color: var(--muted); }
+.tg-fly .tg-tpl.on .tg-lab { color: var(--accent); }
 .sw-tcol { font: 800 14px var(--font-ui); width: 30px; height: 28px; border-radius: 6px; border: 1px solid var(--line); background: var(--raise); color: var(--fg); cursor: pointer; box-shadow: inset 0 -4px 0 var(--tc, var(--fg)); }
 .tcol-pal { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; flex-basis: 100%; }
 .tcol-pal[hidden] { display: none; }
@@ -1061,10 +1064,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <button class="btn sm" id="swExtL" title="Продлить влево до края графика">← влево</button>
         <button class="btn sm" id="swExtR" title="Продлить вправо до края графика">вправо →</button>
       </div>
+      <button class="btn sm" id="swTplBtn" aria-expanded="false" title="Шаблоны: сохранить этот вид (цвет, толщину, заливку, подпись) и ставить его одним нажатием">★ шаблон</button>
       <button class="btn sm" id="swAlert" aria-pressed="false" title="Звук и уведомление, когда цена дойдёт до этого рисунка">🔔 Алёрт</button>
       <button class="btn sm sw-lock" id="swLock" aria-pressed="false" title="Заблокировать: рисунок нельзя сдвинуть случайно">🔓</button>
       <button class="btn sm" id="swDel">Удалить</button>
       <button class="btn sm sw-close" id="swClose" title="Закрыть настройки (рисунок останется выбранным)" aria-label="Закрыть настройки рисунка">✕</button>
+      <div class="fib-tpl" id="swTpl" hidden role="group" aria-label="Шаблоны рисунка"></div>
     </div>
     <div class="calc" id="calc" hidden>
       <div class="calc-head">
@@ -4315,7 +4320,14 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   for (const ev of ['keydown', 'keyup']) window.addEventListener(ev, setMods, true);
   for (const ev of ['pointerdown', 'pointermove']) window.addEventListener(ev, setMods, true);
   window.addEventListener('blur', () => setMods({}));
-  document.getElementById('chart').addEventListener('contextmenu', e => { if (mods.ctrl && state.tool !== 'cursor') e.preventDefault(); });
+  // Right click on the chart: no browser menu; it ends what is being drawn, like Enter / Esc —
+  // a path with two points or more is kept, anything half-placed is dropped and the tool goes back to the cursor.
+  document.getElementById('chart').addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (drag.on) return;
+    if (state.tool === 'path' && state.pathPts && state.pathPts.length >= 2) { finishPath(); return; }
+    if (state.tool !== 'cursor' || state.ruler) { setTool('cursor'); state.ruler = null; renderHint(); }
+  });
   const tick = () => 1 / 10 ** chartPrec(state.bars.length ? state.bars[state.bars.length - 1].close : 1);
   const roundTick = p => Math.round(p / tick()) * tick();
 
@@ -4592,6 +4604,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     return m;
   }
   function finishDrawing(id) {
+    const nd = state.drawings.find(d => d.id === id), t = nd && startTpl(nd.type);
+    if (t && t.x && !nd.alert) Object.assign(nd, JSON.parse(JSON.stringify(t.x)));   // the template's caption, its colour and place
     state.pending = null;
     state.selected = id;
     saveDrawings();
@@ -4895,11 +4909,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function newStyle(type) {
     const { color, width, dash } = styleCfg;
     const st = { color, width, dash, ...(TYPE_OPTS[type] || {}), ...((styleCfg.byType || {})[type] || {}) };
-    // a Fibonacci starts with the template marked ★, if there is one (else with the last one's look)
-    if (type === 'fib' && typeof fibTpl !== 'undefined' && fibTpl && fibTpl.def) {
-      const t = fibTpl.list.find(t => t.name === fibTpl.def);
-      if (t) Object.assign(st, { pd: false, pdUp: '', pdDn: '' }, JSON.parse(JSON.stringify(t.s)));
-    }
+    // a template picked in the tool list, else the one marked ★ for this kind, else the last one's look
+    const t = typeof startTpl === 'function' ? startTpl(type) : null;
+    if (t) Object.assign(st, type === 'fib' ? { pd: false, pdUp: '', pdDn: '' } : {}, JSON.parse(JSON.stringify(t.s)));
     return st;
   }
   const paneWidth = () => chart.timeScale().width();
@@ -5562,6 +5574,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (touch && ((e.touches && e.touches.length > 1) || (e.type === 'pointerdown' && e.isPrimary === false))) { cancelDrag(); return; }
     if (drag.on) { block(); return; }
     if (state.tool !== 'cursor') return;
+    if (!touch && e.button > 0) return;   // only the left button drags; the right one is for ending a drawing
     if (e.ctrlKey || e.metaKey) return;   // Ctrl+click picks drawings into a group instead of dragging
     const r = chartEl.getBoundingClientRect();
     const x = cx - r.left, y = cy - r.top;
@@ -6197,7 +6210,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
 
   function setTool(tool) {
-    state.tool = tool; state.pending = null; state.pending2 = null; state.pathPts = null;
+    state.tool = tool; state.pending = null; state.pending2 = null; state.pathPts = null; state.useTpl = null;
+    if (typeof renderFlyTpls === 'function') renderFlyTpls();
     for (const b of $('tools').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.tool === tool);
     setHint({
       h: 'Кликните на графике, чтобы поставить уровень',
@@ -6294,6 +6308,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     $('swFillCol').style.setProperty('--fc2', st.fillColor || st.color);
     for (const b of $('swFillPal').children) b.setAttribute('aria-pressed', (b.dataset.color || '') === (st.fillColor || ''));
     $('sbFib').hidden = d.type !== 'fib';
+    $('swTplBtn').hidden = d.type === 'fib';
+    if (d.type !== 'fib') renderFibTpl(d);
     if (d.type === 'fib') {
       const box = $('fibChips');
       box.replaceChildren();
@@ -6445,7 +6461,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     }
     box.replaceChildren(...out);
   }
-  $('fibColBtn').addEventListener('click', () => { fibCol.open = !fibCol.open; fibCol.target = 'all'; $('fibTpl').hidden = true; tplOpen = false; renderStyleBar(); });
+  $('fibColBtn').addEventListener('click', () => { fibCol.open = !fibCol.open; fibCol.target = 'all'; tplOpen = false; renderStyleBar(); });
   $('fibPal').addEventListener('click', e => {
     const b = e.target.closest('button'), d = selectedDrawing();
     if (!b || !d || d.type !== 'fib') return;
@@ -6466,59 +6482,98 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     { name: 'Премиум / Дискаунт', s: { levels: tplLv([0, 0.5, 1]), fill: 0.12, pd: true } },
     { name: 'Стандарт', s: { levels: FIB_DEFAULT.map(o => ({ ...o })), fill: 0.1, pd: false } },
   ] };
+  // Any other drawing has templates too (TradingView's «Шаблон»): smc.drawTpl = {type: {def, list: [{name, s, x}]}},
+  // s = style keys, x = caption, its colour and place. Patterns share one list ('pattern').
+  var drawTpl = store.get('smc.drawTpl', {});
+  if (!drawTpl || typeof drawTpl !== 'object') drawTpl = {};
+  const TPL_TEXT = ['h', 'hray', 'trend', 'ray', 'rect', 'channel', 'circle'];
+  const TPL_X = ['text', 'textColor', 'labelV', 'labelH'];
+  const tplOf = type => (type === 'fib' ? fibTpl : (drawTpl[type] = drawTpl[type] || { def: null, list: [] }));
+  const tplKeys = type => (type === 'fib' ? FIB_TPL_KEYS : ['color', 'width', 'dash', ...Object.keys(TYPE_OPTS[type] || {})]);
+  const tplSave = type => (type === 'fib' ? store.set('smc.fibTpl', fibTpl) : store.set('smc.drawTpl', drawTpl));
+  // a tool's drawing type: the four patterns are one type
+  const toolType = tool => (PATTERNS[tool] ? 'pattern' : tool);
+  // the template a new drawing of this type starts with: the one picked in the tool list, else ★
+  function startTpl(type) {
+    const T = type === 'fib' ? fibTpl : drawTpl[type];
+    if (!T) return null;
+    const u = state.useTpl;
+    const name = u && toolType(u.tool) === type ? u.name : T.def;
+    return name ? T.list.find(t => t.name === name) || null : null;
+  }
   var tplOpen = false, tplNaming = false;
-  const fibTplSave = () => store.set('smc.fibTpl', fibTpl);
+  const tplBox = d => (d.type === 'fib' ? ['fibTpl', 'fibTplBtn'] : ['swTpl', 'swTplBtn']);
   function renderFibTpl(d) {
-    const box = $('fibTpl');
+    const [boxId, btnId] = tplBox(d), other = boxId === 'fibTpl' ? 'swTpl' : 'fibTpl';
+    $(other).hidden = true;
+    const box = $(boxId), T = tplOf(d.type), what = d.type === 'fib' ? 'Фибоначчи' : 'рисунки этого вида';
     box.hidden = !tplOpen;
-    $('fibTplBtn').setAttribute('aria-expanded', tplOpen);
+    $(btnId).setAttribute('aria-expanded', tplOpen);
     if (!tplOpen) return;
     const out = [];
-    for (const t of fibTpl.list) {
+    if (!T.list.length && !tplNaming) {
+      const p = document.createElement('span'); p.className = 'label';
+      p.textContent = 'Шаблонов пока нет: настройте вид и сохраните.';
+      out.push(p);
+    }
+    for (const t of T.list) {
       const w = document.createElement('span');
-      w.className = 'tpl' + (fibTpl.def === t.name ? ' def' : '');
-      const a = document.createElement('button'); a.textContent = t.name; a.dataset.use = t.name; a.title = 'Применить к этой Фибоначчи';
-      const star = document.createElement('button'); star.textContent = fibTpl.def === t.name ? '★' : '☆'; star.dataset.def = t.name;
-      star.title = fibTpl.def === t.name ? 'Новые Фибоначчи начинаются с этого шаблона. Нажмите — отменить' : 'Новые Фибоначчи будут начинаться с этого шаблона';
+      w.className = 'tpl' + (T.def === t.name ? ' def' : '');
+      const a = document.createElement('button'); a.textContent = t.name; a.dataset.use = t.name; a.title = 'Применить к этому рисунку';
+      const star = document.createElement('button'); star.textContent = T.def === t.name ? '★' : '☆'; star.dataset.def = t.name;
+      star.title = T.def === t.name ? `Новые ${what} начинаются с этого шаблона. Нажмите — отменить` : `Новые ${what} будут начинаться с этого шаблона`;
       const x = document.createElement('button'); x.textContent = '✕'; x.dataset.del = t.name; x.title = 'Удалить шаблон'; x.setAttribute('aria-label', 'Удалить шаблон ' + t.name);
       w.append(a, star, x); out.push(w);
     }
     if (tplNaming) {
       const inp = document.createElement('input');
-      inp.id = 'fibTplName'; inp.placeholder = 'Название, Enter — сохранить'; inp.maxLength = 30;
+      inp.className = 'tpl-name'; inp.id = d.type === 'fib' ? 'fibTplName' : 'swTplName';
+      inp.placeholder = 'Название, Enter — сохранить'; inp.maxLength = 30;
+      if (d.text && d.type !== 'fib') inp.value = d.text.slice(0, 30);
       out.push(inp);
       setTimeout(() => inp.focus(), 0);
     } else {
       const add = document.createElement('button');
-      add.className = 'btn sm'; add.dataset.add = '1'; add.textContent = '+ сохранить текущие';
-      add.title = 'Сохранить уровни, цвета и настройки этой Фибоначчи как шаблон';
+      add.className = 'btn sm'; add.dataset.add = '1'; add.textContent = '+ сохранить текущий';
+      add.title = 'Сохранить вид этого рисунка как шаблон';
       out.push(add);
     }
     box.replaceChildren(...out);
   }
   $('fibTplBtn').addEventListener('click', () => { tplOpen = !tplOpen; tplNaming = false; fibCol.open = false; renderStyleBar(); });
-  $('fibTpl').addEventListener('click', e => {
+  $('swTplBtn').addEventListener('click', () => { tplOpen = !tplOpen; tplNaming = false; renderStyleBar(); });
+  function useTplOn(d, t) {
+    if (d.type === 'fib') { applyStyle({ pd: false, pdUp: '', pdDn: '', ...JSON.parse(JSON.stringify(t.s)) }); return; }
+    if (t.x) { for (const k of TPL_X) delete d[k]; Object.assign(d, JSON.parse(JSON.stringify(t.x))); }
+    applyStyle(JSON.parse(JSON.stringify(t.s)));
+  }
+  function tplClick(e) {
     const b = e.target.closest('button'), d = selectedDrawing();
-    if (!b || !d || d.type !== 'fib') return;
-    const ds = b.dataset;
-    if (ds.use) { const t = fibTpl.list.find(t => t.name === ds.use); if (t) applyStyle({ pd: false, pdUp: '', pdDn: '', ...JSON.parse(JSON.stringify(t.s)) }); return; }
-    if (ds.def) { fibTpl.def = fibTpl.def === ds.def ? null : ds.def; fibTplSave(); renderStyleBar(); return; }
-    if (ds.del) { fibTpl.list = fibTpl.list.filter(t => t.name !== ds.del); if (fibTpl.def === ds.del) fibTpl.def = null; fibTplSave(); renderStyleBar(); return; }
+    if (!b || !d || isPos(d)) return;
+    const ds = b.dataset, T = tplOf(d.type);
+    if (ds.use) { const t = T.list.find(t => t.name === ds.use); if (t) useTplOn(d, t); return; }
+    if (ds.def) { T.def = T.def === ds.def ? null : ds.def; tplSave(d.type); renderStyleBar(); renderFlyTpls(); return; }
+    if (ds.del) { T.list = T.list.filter(t => t.name !== ds.del); if (T.def === ds.del) T.def = null; tplSave(d.type); renderStyleBar(); renderFlyTpls(); return; }
     if (ds.add) { tplNaming = true; renderStyleBar(); }
-  });
-  $('fibTpl').addEventListener('keydown', e => {
-    if (e.target.id !== 'fibTplName') return;
+  }
+  function tplKey(e) {
+    if (!e.target.classList.contains('tpl-name')) return;
     if (e.key === 'Escape') { tplNaming = false; renderStyleBar(); return; }
     if (e.key !== 'Enter') return;
     const d = selectedDrawing(), name = e.target.value.trim().slice(0, 30);
-    if (!d || d.type !== 'fib' || !name) return;
+    if (!d || isPos(d) || !name) return;
     const st = styleOf(d), s = {};
-    for (const k of FIB_TPL_KEYS) if (st[k] !== undefined) s[k] = JSON.parse(JSON.stringify(st[k]));
-    if (!s.levels) s.levels = FIB_DEFAULT.map(o => ({ ...o }));
-    fibTpl.list = [...fibTpl.list.filter(t => t.name !== name), { name, s }];
-    fibTplSave(); tplNaming = false; renderStyleBar();
-    flashHint(`Шаблон «${name}» сохранён · ☆ — ставить его для всех новых Фибоначчи`);
-  });
+    for (const k of tplKeys(d.type)) if (st[k] !== undefined) s[k] = JSON.parse(JSON.stringify(st[k]));
+    if (d.type === 'fib' && !s.levels) s.levels = FIB_DEFAULT.map(o => ({ ...o }));
+    const t = { name, s };
+    if (d.type !== 'fib' && TPL_TEXT.includes(d.type)) { t.x = {}; for (const k of TPL_X) if (d[k]) t.x[k] = d[k]; }
+    const T = tplOf(d.type);
+    T.list = [...T.list.filter(o => o.name !== name), t];
+    tplSave(d.type); tplNaming = false; renderStyleBar(); renderFlyTpls();
+    flashHint(d.type === 'fib' ? `Шаблон «${name}» сохранён · ☆ — ставить его для всех новых Фибоначчи`
+      : `Шаблон «${name}» сохранён · он есть в списке инструментов, ☆ — для всех новых`);
+  }
+  for (const id of ['fibTpl', 'swTpl']) { $(id).addEventListener('click', tplClick); $(id).addEventListener('keydown', tplKey); }
   $('fibFlip').addEventListener('click', () => {
     const d = selectedDrawing();
     if (!d || d.type !== 'fib') return;
@@ -6713,6 +6768,27 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       fly.append(b);
     }
   }
+  // saved templates under their tool in the list: a tap takes the tool with that look for the next drawing
+  var renderFlyTpls = function () {
+    for (const r of $('tools').querySelectorAll('.tg-tpl')) r.remove();
+    for (const [, , tools] of TOOL_GROUPS) for (const tool of tools) {
+      const type = toolType(tool), T = type === 'fib' ? fibTpl : drawTpl[type];
+      if (!T || !T.list.length || !['h', 'hray', 'trend', 'ray', 'channel', 'path', 'rect', 'circle', 'brush', 'fib', 'hs', 'tri', 'ew', 'abc', 'vprof'].includes(tool)) continue;
+      let after = $('tools').querySelector(`.tg-fly button[data-tool="${tool}"]`);
+      if (!after) continue;
+      for (const t of T.list) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'tg-tpl'; b.dataset.ttool = tool; b.dataset.tpl = t.name;
+        const on = state.useTpl && state.useTpl.tool === tool && state.useTpl.name === t.name;
+        b.classList.toggle('on', !!on);
+        b.title = `${after.getAttribute('aria-label')} с шаблоном «${t.name}»`;
+        const lab = document.createElement('span'); lab.className = 'tg-lab'; lab.textContent = (T.def === t.name ? '★ ' : '· ') + t.name;
+        b.append(lab);
+        after.after(b); after = b;
+      }
+    }
+  };
+  renderFlyTpls();
   var toolGroupsReady = true;   // var: setTool may run before this block, then there is nothing to sync yet
   function toolGroupsSync(tool) {
     if (!toolGroupsReady) return;
@@ -6752,6 +6828,15 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     }
   });
   $('tools').addEventListener('click', e => {
+    const tb = e.target.closest('button.tg-tpl');
+    if (tb) {
+      const tool = tb.dataset.ttool;
+      setTool(tool);
+      state.useTpl = { tool, name: tb.dataset.tpl };
+      renderFlyTpls();
+      setHint(`Шаблон «${tb.dataset.tpl}» · ` + state.baseHint);
+      return;
+    }
     const b = e.target.closest('button');
     if (!b || !b.dataset.tool) return;
     // tapping «Путь» again while drawing one finishes it (handy on a phone)
@@ -8159,7 +8244,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   window.addEventListener('pointerdown', e => {
     if (e.button > 0 || state.tool !== 'cursor' || brush.on || simDrag) return;
-    if (e.target.closest && e.target.closest('.ind-row')) return;
+    // only a press on the chart itself: a card or menu lying over a panel's edge keeps its taps
+    if (!e.target.closest || !e.target.closest('#chart')) return;
     const h = bandHit(e.clientX, e.clientY, e.pointerType !== 'mouse');
     if (!h) return;
     bandDrag = h;
@@ -8644,6 +8730,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   window.addEventListener('pointerdown', e => {
     if (e.button > 0 || state.tool !== 'cursor' || brush.on) return;
+    if (!e.target.closest || !e.target.closest('#chart')) return;
     const h = simHit(e.clientX, e.clientY);
     if (!h) return;
     simDrag = h;
@@ -9041,7 +9128,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // Synced: drawings of every symbol, indicator settings, drawing style, calculator, footprint steps.
   // Kept per device: symbol and timeframe on screen, panel layout, the Claude API key.
   const SYNC_FILE = 'smc-chart-sync.json';
-  const SYNC_KEYS = ['smc.div', 'smc.alertLog', 'smc.fibTpl', 'smc.ind', 'smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.flags', 'smc.flagNames', 'smc.sheets', 'smc.alertKey', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc', 'smc.walls'];
+  const SYNC_KEYS = ['smc.drawTpl', 'smc.div', 'smc.alertLog', 'smc.fibTpl', 'smc.ind', 'smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.flags', 'smc.flagNames', 'smc.sheets', 'smc.alertKey', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc', 'smc.walls'];
   const isSyncKey = k => SYNC_KEYS.includes(k) || k.startsWith('smc.draw.') || k.startsWith('smc.fpq.');
   const sync = Object.assign({ token: '', login: '', gist: '', rev: 0, dirty: false, at: 0 }, store.get('smc.sync', {}));
   const saveSync = () => { try { localStorage.setItem('smc.sync', JSON.stringify(sync)); } catch {} };
@@ -9286,7 +9373,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       else if (m.smc === 'maxed') $('layMax').textContent = m.i === PANE.i ? 'Вернуть все графики' : 'Развернуть этот график';
     });
     // changes made on another chart: drawings of the same coin and the look apply in place, indicator settings reload the chart
-    const RELOAD_KEYS = ['smc.div', 'smc.ind', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.style', 'smc.bg', 'smc.walls'];
+    const RELOAD_KEYS = ['smc.drawTpl', 'smc.fibTpl', 'smc.div', 'smc.ind', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.style', 'smc.bg', 'smc.walls'];
     let reloadTimer = null;
     const takeDrawings = () => {
       if (drag.on || brush.on || state.pending) { setTimeout(takeDrawings, 600); return; }
