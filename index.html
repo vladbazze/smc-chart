@@ -663,7 +663,16 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
 .settings .group { gap: 8px 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .settings .group:last-child { border-bottom: 0; padding-bottom: 0; }
 .settings .group > .label { flex-basis: 100%; }
-.wall-src { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.settings { overflow-x: hidden; }
+/* «Стены»: settings as a tidy 3-column (phone: 2) grid of «name … value», exchanges in two columns */
+.settings .group[data-ind="walls"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; }
+.group[data-ind="walls"] > label.check { justify-content: space-between; min-width: 0; }
+.group[data-ind="walls"] > label.check .num { width: 54px; }
+.group[data-ind="walls"] > .count, .group[data-ind="walls"] > .wall-src, .group[data-ind="walls"] > .wall-list { grid-column: 1 / -1; }
+#wallStatus { white-space: normal; line-height: 1.35; }
+@media (max-width: 480px) { .settings .group[data-ind="walls"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.wall-src { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+.wall-src .check { min-width: 0; overflow: hidden; }
 .wall-src .err { color: var(--bear); }
 .wall-list { flex-basis: 100%; font: 12px var(--font-num); display: grid; grid-template-columns: auto auto auto 1fr auto; gap: 2px 10px; }
 .wall-list .up { color: var(--bear); } .wall-list .dn { color: var(--bull); }
@@ -938,8 +947,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <label class="check" title="Во сколько раз заявка должна быть больше обычного уровня стакана той же биржи">порог × <input class="num" id="wallK" type="number" min="2" max="50" step="0.5" value="5"></label>
         <label class="check" title="Насколько далеко от цены искать, в %">диапазон % <input class="num" id="wallRange" type="number" min="0.5" max="10" step="0.5" value="3"></label>
         <label class="check" title="Сколько стен показывать над ценой и под ценой">сколько <input class="num" id="wallN" type="number" min="1" max="15" step="1" value="5"></label>
-        <label class="check" title="Стена — это столько долларов на одной цене, всех бирж вместе. «Авто» — 0,05% оборота монеты за сутки (для BTC около $10M)">от <select id="wallMin" aria-label="Минимальный размер стены"><option value="auto">авто</option><option value="250000">$250K</option><option value="1000000">$1M</option><option value="3000000">$3M</option><option value="5000000">$5M</option><option value="10000000">$10M</option><option value="25000000">$25M</option><option value="50000000">$50M</option></select></label>
-        <label class="check" title="Показывать стену, только если она простояла столько минут: заявки, которые ставят и сразу снимают (спуфинг), не попадут">стоит ≥ <select id="wallHold" aria-label="Сколько минут стена должна простоять"><option value="0">сразу</option><option value="1">1 мин</option><option value="2">2 мин</option><option value="5">5 мин</option><option value="10">10 мин</option></select></label>
+        <label class="check" title="Стена — это столько долларов на одной цене, всех бирж вместе, и хотя бы одна заявка не меньше половины этого. «Авто» — 0,05% оборота монеты за сутки (для BTC около $10M)">от $ <select id="wallMin" aria-label="Минимальный размер стены"><option value="auto">авто</option><option value="250000">250K</option><option value="1000000">1M</option><option value="3000000">3M</option><option value="5000000">5M</option><option value="10000000">10M</option><option value="25000000">25M</option><option value="50000000">50M</option></select></label>
+        <label class="check" title="Показывать стену, только если она простояла столько минут: заявки, которые ставят и сразу снимают (спуфинг), не попадут">стоит, мин <select id="wallHold" aria-label="Сколько минут стена должна простоять"><option value="0">сразу</option><option value="1">1</option><option value="2">2</option><option value="5">5</option><option value="10">10</option></select></label>
         <span class="count" id="wallStatus"></span>
         <span class="wall-src" id="wallSrc"></span>
         <div class="wall-list" id="wallList" hidden></div>
@@ -2846,6 +2855,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // «real» walls only: at least this many dollars at one price across all exchanges. Auto = 0.05 % of the 24h futures
   // turnover (BTC ≈ $10M, ETH ≈ $5M, a mid alt ≈ $100–300K), never under $100K.
   const WALL_AUTO_SHARE = 0.0005;
+  const WALL_SINGLE = 0.5, WALL_GRACE = 90e3;
   function wallMinUsd() {
     if (wallCfg.min !== 'auto') return +wallCfg.min || 1e6;
     return walls.turn ? Math.max(1e5, walls.turn * WALL_AUTO_SHARE) : 1e6;
@@ -2913,7 +2923,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   function wallReset() {
     walls.sym = state.symbol; walls.books = {}; walls.next = {}; walls.err = {}; walls.list = []; walls.track = new Map(); walls.gone = [];
-    walls.turn = 0; walls.turnAt = 0;
+    walls.turn = 0; walls.turnAt = 0; walls.built = 0;
     wallShow();
   }
   function wallTick() {
@@ -2971,16 +2981,22 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
           let w = sides[side].get(key);
           if (!w) sides[side].set(key, w = { p, big: 0, usd: 0, by: {} });
           w.usd += usd; w.by[s] = (w.by[s] || 0) + usd;
-          if (usd > w.big) { w.big = usd; w.p = p; }   // the line goes at the biggest single order of the bucket
+          // Hyperliquid's levels are grouped (3 significant figures), so they add to the sum but never count as one big order
+          if (s !== 'hl' && usd > w.big) { w.big = usd; w.p = p; }   // the line goes at the biggest single order of the bucket
         }
       }
     }
     // A wall = an outlier order (≥ k × its exchange's average level) whose bucket holds at least the minimum in $ across
     // all exchanges, and that has stood for `hold` minutes (spoof orders that blink in and out never show).
     // Ranked by the dollars standing at that price, all exchanges together.
+    // A bucket needs one really big order (≥ half the minimum on one exchange): many ordinary levels near the price,
+    // summed over several books, are just the order book, not a wall.
     const list = [], minUsd = walls.min = wallMinUsd(), holdMs = (+wallCfg.hold || 0) * 60e3;
+    // back from the background (or a long pause): walls tracked before keep their age instead of starting over
+    if (walls.built && now - walls.built > 60e3) for (const t of walls.track.values()) t.last = now;
+    walls.built = now;
     for (const side of ['bid', 'ask']) {
-      const cand = [...sides[side].entries()].filter(([, w]) => w.usd >= minUsd).sort((a, b) => b[1].usd - a[1].usd);
+      const cand = [...sides[side].entries()].filter(([, w]) => w.usd >= minUsd && w.big >= minUsd * WALL_SINGLE).sort((a, b) => b[1].usd - a[1].usd);
       let shown = 0;
       for (const [key, w] of cand) {
         const id = side + ':' + key;
@@ -2997,6 +3013,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       if (t.last === now) continue;
       const w = sides[t.side].get(+id.split(':')[1]);
       if (w && w.usd >= t.max * 0.5) { t.last = now; continue; }
+      // missing from one snapshot (a book not refreshed yet, a slow exchange): keep its age for a while
+      if (now - t.last < WALL_GRACE) continue;
       walls.track.delete(id);
       if (now - t.first < Math.max(60e3, holdMs)) continue;   // never shown (or a blink) — not worth a mark
       const reached = t.side === 'bid' ? Math.min(t.lo, last.close) <= t.p * 1.001 : Math.max(t.hi, last.close) >= t.p * 0.999;
@@ -3036,8 +3054,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       st.textContent = !wallCfg.on || !wallCfg.src[s] ? '' : err ? '— ' + err : ok ? '✓' : '…';
     }
     const dom = isDom(state.symbol) || !wallNames(state.symbol);
-    const thr = wallCfg.on && !dom ? ` · от ${wallUsd(walls.min || wallMinUsd())}${wallCfg.min === 'auto' ? (walls.turn ? ' (авто: 0,05% оборота за 24ч)' : ' (авто)') : ''}${+wallCfg.hold ? ` · стоят ≥ ${wallCfg.hold} мин` : ''}` : '';
-    $('wallStatus').textContent = (!wallCfg.on ? '' : dom ? 'только для монет' : walls.list.length ? `${walls.list.length} стен` : 'крупных стен сейчас нет') + thr;
+    const thr = wallCfg.on && !dom ? ` · порог ${wallUsd(walls.min || wallMinUsd())}${wallCfg.min === 'auto' ? ' (авто)' : ''}${+wallCfg.hold ? ` · ≥ ${wallCfg.hold} мин` : ''}` : '';
+    $('wallStatus').textContent = (!wallCfg.on ? '' : dom ? 'только для монет' : walls.list.length ? `стен: ${walls.list.length}` : 'крупных стен сейчас нет') + thr;
     const lb = $('wallList');
     lb.hidden = !wallCfg.on || dom || !walls.list.length;
     if (lb.hidden) return;

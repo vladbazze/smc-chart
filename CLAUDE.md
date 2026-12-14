@@ -105,7 +105,7 @@ often in the «Серый» look, and also on a Windows laptop.
 - Picking: areas (position, volume profile) are picked only when no line is near (`hitTest` → `area`), and a selected position
   lets a tap on another drawing's line go through (`findGrab`), so lines drawn over a position stay selectable.
 - Path tool (`path`, key W): polyline with an arrow; `pts`, handles `v0…vN`; finished by a click on the last point,
-  double click, Enter/Esc or tapping the tool again (`finishPath`, or a right click.
+  double click, Enter/Esc, tapping the tool again or a right click (`finishPath`).
 - Right click on the chart never opens the browser menu (`contextmenu` handler): it finishes a path (≥ 2 points), else drops
   what is half-placed and goes back to the cursor. Only the left button drags drawings (`tryStartDrag`). Bottom-panel grips
   (`bandHit`) and trainer handles (`simHit`) take a press only on `#chart` itself, so a card lying over a panel edge keeps its taps.
@@ -175,7 +175,10 @@ often in the «Серый» look, and also on a Windows laptop.
   `kPEPE` on HL). `wallBuild`: per exchange, a level ≥ k × that exchange's average level in ±range % is a wall; walls are
   bucketed by ~0.1 % of the price (`wallStep`); a bucket counts only if its $ across all exchanges ≥ `wallMinUsd()`
   (`#wallMin`: 'auto' = 0.05 % of the 24h futures turnover, `wallTurnover`, ≥ $100K; or a fixed $) and it has stood
-  `hold` minutes (`#wallHold`, default 2, against spoofing); ranked by that sum, top n per side; ≥ 3× the floor = bold line. `walls.track` ages them (dashed = new, solid after 10 min); a wall that drops
+  `hold` minutes (`#wallHold`, default 2, against spoofing); ranked by that sum, top n per side; ≥ 3× the floor = bold line.
+  A bucket also needs one big single order ≥ `WALL_SINGLE` (½) × the floor (HL's grouped levels never count as one), so summed
+  near-price levels of the shallow Binance-futures / Bybit books (they reach only ±0.15 %) are not walls. Age survives a missing
+  snapshot for `WALL_GRACE` = 90 s and a stay in the background (`walls.built`). Settings card: a 3-column grid (2 on phones). `walls.track` ages them (dashed = new, solid after 10 min); a wall that drops
   below half its size is «снята» (price never came within 0.1 %, `wallWatch` tracks closes) or «исполнена», shown faded
   3 min. `drawWalls` on the overlay: a thin light line, size bar at the right edge, a short caption (size; exchanges too on screens ≥700px)
   right of the last candle; walls closer than 15px share one caption (the biggest), gone walls are a faded stub without text;
