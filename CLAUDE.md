@@ -26,12 +26,14 @@ often in the «Серый» look, and also on a Windows laptop.
 - Bottom panels (volume, delta, RSI, VZ oscillator) share the pane; heights in `bandH` (`smc.bandh`).
   The candles never run over them: `maskPrim`, a primitive on an empty series created right after the candles and before
   the panels' series, paints the chart background (`pageBg()` when the chart's own is transparent) over the panels' area.
-- Divergences: a checkbox «дивергенции» in the RSI settings (`rdOn` → `rsiCfg.div`, «зона» `divZone`; `divCfg` = `smc.div`
-  {zone}, synced). Vlad wants only regular (reversal) RSI divergences — price makes a new high / low, RSI does not — on the RSI
-  panel; no separate indicator, no hidden / continuation ones, no volume divergences (`vdOn` hidden, `useVol` false), no
-  captions or BUY / SELL (all tried, dropped). `computeDivs` on price pivots (5 each side, 5–60 apart), only near overbought /
-  oversold: RSI at the two pivots reaches 70 − zone (bearish) or 30 + zone (bullish), zone 0 / 5 (default) / 10 / 'all'.
-  `drawDivs` lights the RSI OB / OS zone between the pivots and draws the line + dots (#16c784 / #ff3b5c). Test: test110.
+- Divergences: a checkbox «дивергенции» in the RSI settings (`rdOn` → `rsiCfg.div`, «зона» `divZone`, «свинг» `divLb`; `divCfg` =
+  `smc.div` {zone, lb}, synced). Vlad wants only regular (reversal) RSI divergences, like TradingView's built-in «RSI divergence
+  indicator» (he sent its Pine code): `computeDivs` finds pivots on the RSI itself (`lb` candles each side, 2 by default so lows
+  3–4 candles apart count — his BTC 4H 5 Dec example; 5 = TV), neighbouring RSI pivots lb–60 apart; bullish = RSI higher low
+  while the candle low at the second pivot is lower, bearish the mirror. The line joins the RSI pivots (not RSI at a price
+  swing: that looked random). Only near overbought / oversold (zone 0 / 5 default / 10 / 'all'). No hidden ones, no volume
+  divergences, no captions or BUY / SELL (all tried, dropped). `drawDivs` lights the RSI OB / OS zone between the pivots and
+  draws the line + dots (#16c784 / #ff3b5c). Test: test110.
 - Indicators like TradingView (`INDS`): ⚙ «Индикаторы» opens `#indPop`, a searchable list by group; a tap adds / removes
   (`indAdd` / `indRemove`, added list `smc.ind`, synced). Added ones are listed top left under the OHLC legend (`#indLeg`), a bottom
   panel's at its panel top (`#bandLegs`, `placeBandLegs`; RSI's live value goes there instead of the canvas label): eye hides,
@@ -183,6 +185,14 @@ often in the «Серый» look, and also on a Windows laptop.
   3 min. `drawWalls` on the overlay: a thin light line, size bar at the right edge, a short caption (size; exchanges too on screens ≥700px)
   right of the last candle; walls closer than 15px share one caption (the biggest), gone walls are a faded stub without text;
   the ladder of walls and each exchange's state (✓ / нет пары / лимит) in the settings card (`wallShow`). Test: test99.
+- Drawing on the bottom panels: a drawing whose first click lands on a panel gets `d.band` ('vol' / 'delta' / 'rsi' / 'vzo') and
+  keeps that panel's values instead of prices (`BAND_TOOLS`: trend, ray, h, hray, channel, path, rect, circle, brush; other tools
+  say «Этот инструмент ставится только на график цены»). `coordBand` + `withBand(b, fn)` point `yOf` / `pointFromXY` (`coordSer`)
+  at that panel's series; `bandOfY`, `toolBand`; creation runs in `onToolClick` inside `withBand(state.drawBand)`; `hitTest` /
+  `findGrab` / `moveDrag` / `drawingBox` switch per drawing and pick a drawing only in its own area. `drawUserBands` draws them
+  clipped to their panel (hidden with it); no magnet, no scale tags, no alerts on them. Test: test112.
+- VZ: the signal dots (candle beyond the inner band, closed back inside) are drawn on the oscillator's K line (`drawVZO`),
+  not on the price; their «точки» checkbox is in the oscillator's settings.
 - «Магнит» checkbox is off by default and remembered per device (`smc.magnet`); Ctrl still snaps once.
 
 ## Conventions

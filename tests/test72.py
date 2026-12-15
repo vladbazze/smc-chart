@@ -22,7 +22,7 @@ with sync_playwright() as pw:
             return r.fulfill(body=json.dumps(DATA[iv][-int(q['limit'][0]):]),content_type='application/json',headers={'access-control-allow-origin':'*'})
         return r.fulfill(body='{"openPrice":"60000","serverTime":%d}'%int(time.time()*1000),content_type='application/json',headers={'access-control-allow-origin':'*'})
     pg.route('**/*',route)
-    pg.goto('file://'+HERE+'/hook.html'); pg.evaluate("localStorage.clear(); localStorage.setItem('smc.theme', JSON.stringify('grey'))"); pg.reload(); pg.wait_for_timeout(1500)
+    pg.goto('file://'+HERE+'/hook.html'); pg.evaluate("localStorage.clear(); localStorage.setItem('smc.theme', JSON.stringify('grey')); localStorage.setItem('smc.fresh', 'true')"); pg.reload(); pg.wait_for_timeout(1500)
     box=pg.locator('#chart').bounding_box(); X,Y=box['x'],box['y']
     if not pg.is_visible('#tools button[data-tool="path"]'): pg.click('#toolsToggle')
     pg.click('#tools button[data-tool="path"]'); pg.wait_for_timeout(100)

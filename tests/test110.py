@@ -22,6 +22,18 @@ for name,(w,h,mob,theme) in {'desk':(1360,860,False,'std'),'phone':(390,820,True
     print(' volume settings', pg.evaluate("[...document.querySelectorAll('#settings .group[data-ind=\"vol\"] label:not([hidden])')].map(l=>l.innerText.trim().split('\\n')[0])"))
     print(' volume panel: no divergence', pg.evaluate("!document.getElementById('divZoneV')"), pg.evaluate("document.getElementById('vdOn').closest('label').hidden"))
     pg.evaluate("document.getElementById('setClose').click()")
+    # Vlad's case (BTC 4H, 4–5 Dec): a crash low, a bounce, a lower low 4 candles later with RSI's trough a bit higher
+    got=pg.evaluate('''(() => {
+      const saved = __s.bars, bars = []; let t = 1e9, c = 100;
+      const add = (cl, lo) => { const o = c; c = cl; bars.push({ time: t += 14400, open: o, high: Math.max(o, cl) + 0.3, low: lo != null ? lo : Math.min(o, cl) - 0.3, close: cl, v: 1 }); };
+      for (let i = 0; i < 40; i++) add(c + (i % 2 ? 0.3 : -0.8));   // a slide with small bounces: RSI ~30
+      add(c - 9, c - 12);                                    // crash candle, low A
+      add(c - 1.5); add(c + 2); add(c - 1.0);                // RSI trough one candle after A, small bounce
+      add(c - 1.5, c - 4.5);                                 // lower low B, RSI a little higher than its trough
+      for (let i = 0; i < 6; i++) add(c + 1.2);
+      __s.bars = bars; const d = __divs().map(x => ({ dir: x.dir, i1: x.i1, i2: x.i2, v1: +x.v1.toFixed(1), v2: +x.v2.toFixed(1) }));
+      __s.bars = saved; __divs(); return d; })()''')
+    print(' close lows 4 candles apart:', got)
     pg.evaluate("__ser.priceScale().applyOptions({autoScale:false, scaleMargins:{top:0.05,bottom:0.0}})"); pg.wait_for_timeout(400)
     pg.screenshot(path=f'div_{name}.png')
     ctx.close()

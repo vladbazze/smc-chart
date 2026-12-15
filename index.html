@@ -973,10 +973,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         </select>
         <label class="check" title="Цена обновляет хай, а RSI нет (медвежья), или лой при более высоком лое RSI (бычья). Подсвечивается зона перекупленности / перепроданности"><input type="checkbox" id="rdOn" checked> дивергенции</label>
         <label class="check" title="Только там, где цена перекуплена или перепродана по RSI: медвежья — RSI у 70 и выше, бычья — у 30 и ниже">зона <select id="divZone" aria-label="Где искать дивергенции"><option value="0">только за 70 / 30</option><option value="5">от 65 / 35</option><option value="10">от 60 / 40</option><option value="all">везде</option></select></label>
+        <label class="check" title="Сколько свечей слева и справа от впадины / пика RSI он должен быть ниже / выше. В TradingView — 5. Меньше — ловит лои и хаи, стоящие близко друг к другу (видно на 2 свечи позже)">свинг <select id="divLb" aria-label="Ширина свинга RSI"><option value="2">2</option><option value="3">3</option><option value="5">5 (как TV)</option></select></label>
       </div>
       <div class="group" data-ind="vz">
         <label class="check" hidden><input type="checkbox" id="vzChan" checked> показать</label>
-        <label class="check" title="Точки, когда свеча вышла за внутреннюю полосу и закрылась обратно"><input type="checkbox" id="vzDots" checked> точки</label>
         <label class="check"><input type="checkbox" id="vzLines"> средняя и EMA 21/100</label>
         <label class="check"><input type="checkbox" id="vzNeutral"> нейтральная заливка</label>
       </div>
@@ -990,6 +990,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       </div>
       <div class="group" data-ind="vzo">
         <label class="check" hidden><input type="checkbox" id="vzOsc" checked> показать</label>
+        <label class="check" title="Точки на линии осциллятора: свеча вышла за внутреннюю полосу VZ-канала и закрылась обратно"><input type="checkbox" id="vzDots" checked> точки</label>
         <label class="check" title="Подсветка свечей, где осциллятор развернулся из крайней зоны у полосы канала"><input type="checkbox" id="vzBg" checked> подсветка сигналов</label>
       </div>
       <div class="group" data-ind="vzo" title="У 1H, 4H и 1D свои настройки осциллятора: переключили таймфрейм — включились его настройки">
@@ -1499,7 +1500,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // zone: how near RSI 70 / 30 a divergence must happen (0 = inside the zone, 5 = from 65 / 35, 'all' = anywhere)
   // divergences are switched in the RSI and volume settings (rsiCfg.div, volCfg.vdiv); here only the zone.
   // Only regular (reversal) ones: the price makes a new high / low and RSI does not; hidden ones were dropped on purpose.
-  const divCfg = Object.assign({ zone: 5 }, store.get('smc.div', {}));
+  const divCfg = Object.assign({ zone: 5, lb: 2 }, store.get('smc.div', {}));
   delete divCfg.hidden;
   if (!store.get('smc.div', null)) store.set('smc.div', divCfg);
   const rsiSeries = chart.addLineSeries({
@@ -1646,7 +1647,27 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     return x1 == null ? x0 : x0 + (x1 - x0) * f;
   }
   const xOfTime = t => { const l = timeToLogical(t); return l == null ? null : xOfLogical(l); };
-  const yOf = p => series.priceToCoordinate(p);
+  // Drawings on a bottom panel (d.band = 'rsi' | 'vol' | 'delta' | 'vzo') keep that panel's value instead of a price:
+  // while one is drawn, picked or moved, coordBand points yOf / pointFromXY at that panel's own scale.
+  let coordBand = null;
+  const coordSer = () => (coordBand && ({ vol: volSeries, delta: deltaSeries, rsi: rsiSeries, vzo: vzKS })[coordBand]) || series;
+  const yOf = p => coordSer().priceToCoordinate(p);
+  const withBand = (b, fn) => { const sv = coordBand; coordBand = b || null; try { return fn(); } finally { coordBand = sv; } };
+  // tools that can go on a panel (levels, lines, zones…; not positions, Fibonacci, profiles or alerts)
+  const BAND_TOOLS = new Set(['trend', 'ray', 'h', 'hray', 'channel', 'path', 'rect', 'circle', 'brush']);
+  // the panel under a y of the chart (null = the price area)
+  function bandOfY(y) {
+    if (!state.bands) return null;
+    const H = chartEl.clientHeight - chart.timeScale().height();
+    for (const [id, b] of Object.entries(state.bands)) if (y >= b.top * H && y <= (b.top + b.h) * H) return id;
+    return null;
+  }
+  // where the current tool draws: the panel of the drawing in progress, else the one under the cursor
+  function toolBand(y) {
+    if (state.tool === 'cursor' || !BAND_TOOLS.has(state.tool)) return null;
+    if (state.pending || state.pending2 || (state.pathPts && state.pathPts.length)) return state.drawBand || null;
+    return y == null ? null : bandOfY(y);
+  }
 
   // ---------- data ----------
   // v: volume, tb: part of it bought by market orders (taker buy)
@@ -2538,15 +2559,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       line(vz.fast, null, 1, 2, i => (vz.fast[i - 1] == null || vz.fast[i] >= vz.fast[i - 1] ? '#26A69A' : '#EF5350'));
       line(vz.slow, '#FF9800', 1, 2);
     }
-    if (vzCfg.dots) {
-      for (let i = from; i <= to; i++) {
-        if (!vz.dotS[i] && !vz.dotB[i]) continue;
-        const x = X(i); if (x == null) continue;
-        const y = vz.dotS[i] ? yOf(b[i].high) - 7 : yOf(b[i].low) + 7;
-        ctx.fillStyle = vz.dotS[i] ? '#F06292' : '#26A69A';
-        ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
-      }
-    }
+    // the signal dots are drawn on the oscillator panel (drawVZO), not here
   }
 
   // the oscillator panel: working range, signal triangles, divergence labels
@@ -2565,6 +2578,15 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       else { ctx.moveTo(x, y + 5); ctx.lineTo(x - 5, y - 4); ctx.lineTo(x + 5, y - 4); }
       ctx.closePath(); ctx.fill();
     };
+    // signal dots (a candle went past the inner band and closed back inside): Vlad reads them as the oscillator's
+    // signals, so they sit on the K line here — above it for a sell, below for a buy — not on the price chart
+    if (vzCfg.dots) for (let i = from; i <= to; i++) {
+      if (!vz.dotS[i] && !vz.dotB[i] || vz.k[i] == null) continue;
+      const x = ts.logicalToCoordinate(i), yk = Y(vz.k[i]);
+      if (x == null || yk == null) continue;
+      ctx.fillStyle = vz.dotS[i] ? '#F06292' : '#26A69A';
+      ctx.beginPath(); ctx.arc(x, vz.dotS[i] ? yk - 6 : yk + 6, 3, 0, Math.PI * 2); ctx.fill();
+    }
     for (let i = from; i <= to; i++) {
       if (!vz.sell[i] && !vz.buy[i]) continue;
       const x = ts.logicalToCoordinate(i);
@@ -2592,64 +2614,46 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
 
   // ---------- divergences ----------
-  // Swings: a high/low that stands out over 5 candles on each side (closed candles only).
-  // RSI: price makes a higher high but RSI a lower high (bearish), or a lower low with a higher RSI low (bullish).
-  // Volume: price makes a higher high on less average volume in the move up than the previous one (and the same for lows).
+  // Regular (reversal) RSI divergences exactly like TradingView's built-in «RSI divergence indicator»:
+  // pivots are found on the RSI itself (a low / high that stands out over `lb` closed candles on each side; TV default 5),
+  // two neighbouring RSI pivots lb–60 candles apart; bullish = RSI makes a higher low while the candle's low at the second
+  // pivot is below the low at the first, bearish = RSI lower high while the price high is higher. The line joins the two
+  // RSI pivots. Our extras: `lb` 2 by default (Vlad's close lows a few candles apart), and only near overbought / oversold.
   let divs = [];
   function computeDivs() {
     divs = [];
-    const b = state.bars, n = b.length - 1, P = 5;
-    const useRsi = rsiCfg.on && rsiCfg.div !== false, useVol = false;   // volume divergences were dropped: plain volume only
-    if (n < 2 * P + 2 || (!useRsi && !useVol)) return;
-    // RSI even when its panel is off (the lines then go on the price only)
+    const b = state.bars, n = b.length - 1, lb = +divCfg.lb || 2;
+    const useRsi = rsiCfg.on && rsiCfg.div !== false;   // volume divergences were dropped: plain volume only
+    if (n < 2 * lb + 2 || !useRsi) return;
     const R = rsiVals.length === b.length ? rsiVals : rsiCalc(b, rsiCfg.len, rsiCfg.type);
-    const highs = [], lows = [];
-    for (let i = P; i < n - P; i++) {
-      let isH = true, isL = true;
-      for (let k = i - P; k <= i + P && (isH || isL); k++) {
-        if (k === i) continue;
-        if (k < i ? b[k].high >= b[i].high : b[k].high > b[i].high) isH = false;
-        if (k < i ? b[k].low <= b[i].low : b[k].low < b[i].low) isL = false;
+    // like ta.pivotlow / ta.pivothigh: strictly beyond the left side, not beaten on the right; the live candle never counts
+    const pl = [], ph = [];
+    for (let i = lb; i <= n - 1 - lb; i++) {
+      if (R[i] == null) continue;
+      let isL = true, isH = true;
+      for (let k = i - lb; k <= i + lb && (isL || isH); k++) {
+        if (k === i || R[k] == null) continue;
+        if (k < i ? R[k] <= R[i] : R[k] < R[i]) isL = false;
+        if (k < i ? R[k] >= R[i] : R[k] > R[i]) isH = false;
       }
-      if (isH) highs.push(i);
-      if (isL) lows.push(i);
+      if (isL) pl.push(i);
+      if (isH) ph.push(i);
     }
-    // average volume of the move into each swing: from the previous opposite swing up to this one
-    const legVol = (i, opposite) => {
-      let from = i - 10;
-      for (let k = opposite.length - 1; k >= 0; k--) if (opposite[k] < i) { from = opposite[k]; break; }
-      let sum = 0, cnt = 0;
-      for (let k = Math.max(0, from + 1); k <= i; k++) { sum += b[k].v; cnt++; }
-      return cnt ? sum / cnt : 0;
-    };
-    // only near overbought / oversold (by RSI at the two pivots): a divergence in the middle is no reason to enter
     const tol = divCfg.zone === 'all' ? null : +divCfg.zone || 0;
-    const inZone = (dir, i1, i2) => {
-      if (tol == null) return true;
-      const a = R[i1], c = R[i2];
-      if (a == null || c == null) return false;
-      return dir < 0 ? Math.max(a, c) >= 70 - tol : Math.min(a, c) <= 30 + tol;
-    };
-    // like TradingView's divergence indicator: neighbouring pivots 5–60 candles apart.
-    // dir −1 = bearish (on highs), +1 = bullish (on lows); hidden = the price does not extend but RSI does (trend goes on)
-    const scan = (pts, dir, opposite) => {
+    const scan = (pts, dir) => {
       for (let j = 1; j < pts.length; j++) {
         const i1 = pts[j - 1], i2 = pts[j];
-        if (i2 - i1 < 5 || i2 - i1 > 60 || !inZone(dir, i1, i2)) continue;
+        if (i2 - i1 < lb || i2 - i1 > 60) continue;
+        const v1 = R[i1], v2 = R[i2];
         const p1 = dir < 0 ? b[i1].high : b[i1].low, p2 = dir < 0 ? b[i2].high : b[i2].low;
-        const priceExtends = dir < 0 ? p2 > p1 : p2 < p1;
-        if (useRsi && R[i1] != null && R[i2] != null) {
-          const rsiExtends = dir < 0 ? R[i2] > R[i1] : R[i2] < R[i1];
-          if (priceExtends && !rsiExtends) divs.push({ kind: 'rsi', dir, i1, i2, p1, p2, v1: R[i1], v2: R[i2] });
-        }
-        if (useVol && priceExtends) {
-          const v1 = legVol(i1, opposite), v2 = legVol(i2, opposite);
-          if (v1 > 0 && v2 < v1 * 0.9) divs.push({ kind: 'vol', dir, i1, i2, p1, p2, v1, v2 });
-        }
+        const ok = dir < 0 ? v2 < v1 && p2 > p1 : v2 > v1 && p2 < p1;
+        if (!ok) continue;
+        if (tol != null && (dir < 0 ? Math.max(v1, v2) < 70 - tol : Math.min(v1, v2) > 30 + tol)) continue;
+        divs.push({ kind: 'rsi', dir, i1, i2, p1, p2, v1, v2 });
       }
     };
-    scan(highs, -1, lows);
-    scan(lows, 1, highs);
+    scan(ph, -1);
+    scan(pl, 1);
   }
   // bright like TradingView's: RSI green / red, volume cyan / amber
   const DIV_COL = { rsi: { 1: '#16c784', '-1': '#ff3b5c' }, vol: { 1: '#00b8d9', '-1': '#ff9f1a' } };
@@ -4308,14 +4312,14 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function pointFromXY(x, y, snap = true) {
     if (!state.bars.length) return null;
     const logical = chart.timeScale().coordinateToLogical(x);
-    let price = series.coordinateToPrice(y);
+    let price = coordSer().coordinateToPrice(y);
     if (logical == null || price == null) return null;
     const idx = Math.round(logical);
     const bar = state.bars[idx];
     // Ctrl (Cmd on Mac): strong magnet, always sticks to the nearest high, low, open or close of the candle.
     // The «Магнит» checkbox: soft magnet, sticks only when the cursor is close.
     const strong = mods.ctrl;
-    if (snap && bar && (strong || $('magnet').checked)) {
+    if (snap && bar && !coordBand && (strong || $('magnet').checked)) {
       const cands = [bar.high, bar.low, bar.open, bar.close];
       const nearest = cands.reduce((m, v) => Math.abs(v - price) < Math.abs(m - price) ? v : m, cands[0]);
       if (strong || Math.abs(yOf(nearest) - y) < 18) price = nearest;
@@ -4332,7 +4336,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const c = !!(e.ctrlKey || e.metaKey), sh = !!e.shiftKey;
     if (c === mods.ctrl && sh === mods.shift) return;
     mods.ctrl = c; mods.shift = sh;
-    if (state.hoverXY) state.hover = pointFromXY(state.hoverXY.x, state.hoverXY.y);
+    if (state.hoverXY) state.hover = withBand(toolBand(state.hoverXY.y), () => pointFromXY(state.hoverXY.x, state.hoverXY.y));
     renderHint();
   }
   for (const ev of ['keydown', 'keyup']) window.addEventListener(ev, setMods, true);
@@ -4361,6 +4365,15 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function onChartClick(param) {
     if (Date.now() < suppressClickUntil) return;
     if (state.tool === 'brush') return;
+    // the first click of a new drawing decides where it lives: the price area or the panel under it
+    if (state.tool !== 'cursor' && param && param.point && !(state.pending || state.pending2 || (state.pathPts && state.pathPts.length))) {
+      const bnd = bandOfY(param.point.y);
+      if (bnd && !BAND_TOOLS.has(state.tool) && state.tool !== 'rpick' && state.tool !== 'frsel' && state.tool !== 'ai' && state.tool !== 'barcopy') {
+        flashHint('Этот инструмент ставится только на график цены'); return;
+      }
+      state.drawBand = BAND_TOOLS.has(state.tool) ? bnd : null;
+    }
+    if (state.tool !== 'cursor') return withBand(state.drawBand, () => onToolClick(param, pointFromParam(param)));
     const pt = pointFromParam(param);
     if (state.tool === 'cursor') {
       if (state.ruler && state.ruler.b) state.ruler = null;
@@ -4403,6 +4416,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       updateSelUI();
       return;
     }
+  }
+  // a click with a drawing tool; runs in the scale of the panel the drawing goes on (coordBand), so its points and
+  // the «click the last point again to finish» check use that panel's values
+  function onToolClick(param, pt) {
     if (!pt) return;
     if (state.tool === 'rpick') { setTool('cursor'); startReplayAt(pt.t); return; }
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -4537,7 +4554,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   chart.subscribeCrosshairMove(param => {
     state.hoverXY = param && param.point ? { ...param.point } : null;
-    state.hover = pointFromParam(param);
+    state.hover = withBand(param && param.point ? toolBand(param.point.y) : null, () => pointFromParam(param));
     const l = param && param.point ? chart.timeScale().coordinateToLogical(param.point.x) : null;
     legendIdx = l == null ? null : Math.round(l);
     renderLegend();
@@ -4623,6 +4640,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   function finishDrawing(id) {
     const nd = state.drawings.find(d => d.id === id), t = nd && startTpl(nd.type);
+    if (nd && state.drawBand && BAND_TOOLS.has(nd.type)) nd.band = state.drawBand;
+    state.drawBand = null;
     if (t && t.x && !nd.alert) Object.assign(nd, JSON.parse(JSON.stringify(t.x)));   // the template's caption, its colour and place
     state.pending = null;
     state.selected = id;
@@ -4637,10 +4656,15 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     t = Math.max(0, Math.min(1, t));
     return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
   }
-  function hitTest(x, y) {
+  function hitTest(x, y) { return withBand(null, () => hitTest0(x, y)); }
+  function hitTest0(x, y) {
     let best = null, bestD = 8, area = null;
+    const yb = bandOfY(y);
     // newest first: where drawings overlap (a position over a volume profile), the one on top is picked
     for (const d of [...state.drawings].reverse()) {
+      // a panel's drawings are picked only on that panel, price drawings only on the price area
+      if ((d.band || null) !== yb) continue;
+      coordBand = d.band || null;
       let dist = Infinity;
       if (d.type === 'h') { const yy = yOf(d.p1.p); if (yy != null) dist = Math.abs(y - yy); }
       else if (d.type === 'hray') { const yy = yOf(d.p1.p), x0 = xOfTime(d.p1.t); if (yy != null && x0 != null && x >= x0 - 4) dist = Math.abs(y - yy); }
@@ -4784,6 +4808,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       drawRsiZones(paneW);
       if (vzCfg.osc) drawVZO(paneW);
       drawDivs();
+      drawUserBands(paneW, paneH);
       drawBandLabels(paneW, paneH);
       drawBandGrips(paneW, paneH);
       if (PANE) drawRemoteCross(paneW, paneH, priceH);
@@ -4984,7 +5009,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // paint a fill under the candles: same colour and transparency, on the underlay, inside the price area
   function underFill(paint) {
     const main = ctx;
-    if (main !== mainCtx) { paint(); return; }
+    if (main !== mainCtx || coordBand) { paint(); return; }
     const fs = ctx.fillStyle, ss = ctx.strokeStyle, ga = ctx.globalAlpha, lw = ctx.lineWidth, dash = ctx.getLineDash();
     ctx = uctx;
     ctx.save();
@@ -5250,8 +5275,32 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function drawUser() {
     const color = css('--draw');
     for (const d of state.drawings) {
+      if (d.band) continue;   // drawn by drawUserBands, clipped to their panel
+      drawOne(d);
+    }
+  }
+  // drawings on the bottom panels: each in its panel's scale, clipped to it; hidden with the panel
+  function drawUserBands(paneW, paneH) {
+    if (!state.bands) return;
+    for (const d of state.drawings) {
+      const b = d.band && state.bands[d.band];
+      if (!b) continue;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, b.top * paneH, paneW, b.h * paneH); ctx.clip();
+      try { withBand(d.band, () => drawOne(d)); } finally { ctx.restore(); }
+    }
+    const pb = state.drawBand || (brush.on && brush.band);
+    if (pb && state.bands[pb]) {
+      const b = state.bands[pb];
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, b.top * paneH, paneW, b.h * paneH); ctx.clip();
+      try { withBand(pb, () => drawPreview0()); } finally { ctx.restore(); }
+    }
+  }
+  function drawOne(d) {
+    {
       const sel = d.id === state.selected || (state.multi && state.multi.has(d.id));
-      if (isPos(d)) { drawPosition(d, sel); continue; }
+      if (isPos(d)) { drawPosition(d, sel); return; }
       const handles = strokeDrawing(d, null, sel);
       if (sel && d.locked) drawLockMark(handles[0]);
       else if (sel) {
@@ -5507,6 +5556,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function selectedDrawing() { return state.drawings.find(d => d.id === state.selected) || null; }
   function findGrab(x, y, touch) {
     const d = selectedDrawing();
+    if (!d || (d.band || null) !== bandOfY(y)) return null;
+    return withBand(d.band, () => findGrab0(x, y, touch));
+  }
+  function findGrab0(x, y, touch) {
+    const d = selectedDrawing();
     if (!d || d.locked) return null;   // a locked drawing never moves: the finger or mouse pans the chart
     const tol = touch ? 18 : 9;
     if (d.type === 'h') {
@@ -5603,8 +5657,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     // holding it still for a moment picks the area up, so a selected position can't take the whole screen hostage.
     if (touch && key === 'body' && isArea(d)) { startHold(e, cx, cy, x, y, d); return; }
     block();
-    Object.assign(drag, { on: true, key, d, touch, sx: cx, sy: cy, moved: false, ox: 0, oy: 0, startPt: pointFromXY(x, y, false), startD: JSON.parse(JSON.stringify(d)) });
-    if (touch && key !== 'body') {
+    Object.assign(drag, { on: true, key, d, touch, sx: cx, sy: cy, moved: false, ox: 0, oy: 0, startPt: withBand(d.band, () => pointFromXY(x, y, false)), startD: JSON.parse(JSON.stringify(d)) });
+    if (touch && key !== 'body') withBand(d.band, () => {
       // a finger moves the handle by how much it moves, so the handle can be pulled from just beside it and stays visible
       const hp = key === 'p1' || key === 'p2' ? [xOfTime(d[key].t), yOf(d[key].p)]
         : /^v\d+$/.test(key) ? [xOfTime(d.pts[+key.slice(1)].t), yOf(d.pts[+key.slice(1)].p)]
@@ -5613,7 +5667,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         : key === 'h' ? [x, yOf(d.p1.p)]
         : d.type === 'rect' ? (h => h ? [h.x, h.y] : null)(rectHandles(d).find(h => h.k === key)) : null;
       if (hp && hp[0] != null && hp[1] != null) { drag.ox = hp[0] - x; drag.oy = hp[1] - y; }
-    }
+    });
     renderHint();
   }
   const isArea = d => d && (isPos(d) || d.type === 'rect' || d.type === 'circle' || d.type === 'vprof' || d.type === 'barpat');
@@ -5623,7 +5677,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     hold = { cx, cy, d, timer: setTimeout(() => {
       if (!hold || state.selected !== d.id || drag.on) { hold = null; return; }
       hold = null;
-      Object.assign(drag, { on: true, held: true, key: 'body', d, touch: true, sx: cx, sy: cy, moved: false, ox: 0, oy: 0, startPt: pointFromXY(x, y, false), startD: JSON.parse(JSON.stringify(d)) });
+      Object.assign(drag, { on: true, held: true, key: 'body', d, touch: true, sx: cx, sy: cy, moved: false, ox: 0, oy: 0, startPt: withBand(d.band, () => pointFromXY(x, y, false)), startD: JSON.parse(JSON.stringify(d)) });
       if (chart.clearCrosshairPosition) chart.clearCrosshairPosition();
       try { navigator.vibrate && navigator.vibrate(15); } catch {}
       renderHint();
@@ -5653,7 +5707,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }, { capture: true, passive: false });
   for (const ev of ['touchend', 'touchcancel']) window.addEventListener(ev, dropHold, true);
   window.addEventListener('pointermove', e => { if (drag.on && drag.held && e.pointerType === 'touch') e.stopPropagation(); }, true);
-  function moveDrag(cx, cy) {
+  function moveDrag(cx, cy) { return withBand(drag.on && drag.d ? drag.d.band : null, () => moveDrag0(cx, cy)); }
+  function moveDrag0(cx, cy) {
     if (!drag.on) return;
     if (!drag.moved && Math.hypot(cx - drag.sx, cy - drag.sy) < 4) return;   // a tap is not a drag
     drag.moved = true;
@@ -5718,7 +5773,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       : key === 'h' ? d.p1.p : (key === 'p1' || key === 'p2') ? d[key].p : pt.p;
     const li = chart.timeScale().coordinateToLogical(x);
     const bar = li == null ? null : state.bars[Math.max(0, Math.min(state.bars.length - 1, Math.round(li)))];
-    if (bar && chart.setCrosshairPosition) chart.setCrosshairPosition(price, bar.time, series);
+    if (bar && chart.setCrosshairPosition) chart.setCrosshairPosition(price, bar.time, coordSer());
     renderCalc();
   }
   function endDrag() {
@@ -5749,7 +5804,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const x = Math.max(0, Math.min(paneWidth() - 1, cx - r.left)), y = Math.max(0, cy - r.top - AIM_OFF);
     aim.x = x; aim.y = y;
     state.hoverXY = { x, y };
-    state.hover = pointFromXY(x, y);
+    state.hover = withBand(toolBand(y), () => pointFromXY(x, y));
     const price = series.coordinateToPrice(y), l = chart.timeScale().coordinateToLogical(x);
     const t = l == null ? null : logicalToTime(Math.round(l));
     if (price != null && t != null && chart.setCrosshairPosition) chart.setCrosshairPosition(price, t, series);
@@ -5797,7 +5852,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // ---------- Ctrl + drag: pick every drawing inside a box ----------
   let boxSel = null;   // { x0, y0, x1, y1 } in chart coordinates while the box is drawn
   // the screen box a drawing takes (lines across the whole chart count by their price)
-  function drawingBox(d) {
+  function drawingBox(d) { return withBand(d && d.band, () => drawingBox0(d)); }
+  function drawingBox0(d) {
     const W = paneWidth(), xs = [], ys = [];
     const add = (t, p) => { const x = t == null ? null : xOfTime(t), y = p == null ? null : yOf(p); if (x != null) xs.push(x); if (y != null) ys.push(y); };
     if (d.type === 'h') { const y = yOf(d.p1.p); return y == null ? null : { l: 0, r: W, t: y, b: y }; }
@@ -5900,10 +5956,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function brushPoint(cx, cy) {
     const r = chartEl.getBoundingClientRect(), x = cx - r.left, y = cy - r.top;
     if (x < 0 || y < 0 || x > paneWidth() || y > r.height) return null;
-    const l = chart.timeScale().coordinateToLogical(x), p = series.coordinateToPrice(y);
+    const band = brush.on ? brush.band : bandOfY(y);
+    if (brush.on && (band || null) !== bandOfY(y)) return null;   // a stroke stays in the area it started in
+    const l = chart.timeScale().coordinateToLogical(x), p = withBand(band, () => coordSer().coordinateToPrice(y));
     if (l == null || p == null) return null;
     const t = logicalToTime(l);
-    return t == null ? null : { t, p, x, y };
+    return t == null ? null : { t, p, x, y, band };
   }
   // Ramer–Douglas–Peucker in screen pixels: drops points that add nothing to the shape
   function simplify(pts, eps) {
@@ -5954,7 +6012,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (e.type === 'pointerdown' && e.button > 0) return;
     const q = brushPoint(cx, cy);
     if (!q) return;
-    Object.assign(brush, { on: true, pts: [q], id: e.pointerId ?? null });
+    Object.assign(brush, { on: true, pts: [q], id: e.pointerId ?? null, band: q.band || null });
     if (chart.clearCrosshairPosition) chart.clearCrosshairPosition();
   }
   function brushMove(cx, cy) {
@@ -5968,14 +6026,17 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (!brush.on) return;
     brush.on = false;
     // re-measure in current pixels before simplifying (the chart may have moved while drawing)
-    let pts = brush.pts.map(q => ({ ...q, x: xOfTime(q.t), y: yOf(q.p) })).filter(q => q.x != null && q.y != null);
+    const bb = brush.band || null;
+    let pts = withBand(bb, () => brush.pts.map(q => ({ ...q, x: xOfTime(q.t), y: yOf(q.p) })).filter(q => q.x != null && q.y != null));
+    brush.band = null;
     brush.pts = [];
     suppressClickUntil = Date.now() + 350;
     if (!pts.length) return;
     pts = simplify(smoothStroke(pts), 0.6);
+    if (bb) pts = withBand(bb, () => pts.map(q => ({ ...q, p: coordSer().coordinateToPrice(q.y) ?? q.p })));
     if (pts.length > 400) { const k = Math.ceil(pts.length / 400); pts = pts.filter((_, i) => i % k === 0 || i === pts.length - 1); }
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    state.drawings.push({ id, type: 'brush', pts: pts.map(q => [q.t, q.p]), style: newStyle('brush') });
+    state.drawings.push({ id, type: 'brush', pts: pts.map(q => [q.t, q.p]), style: newStyle('brush'), ...(bb ? { band: bb } : {}) });
     state.selected = id;
     saveDrawings(true);
     updateSelUI();
@@ -6106,6 +6167,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('calcClose').addEventListener('click', () => { state.calcFor = null; renderCalc(); });
 
   function drawPreview() {
+    if (state.drawBand || (brush.on && brush.band)) return;   // drawn on its panel by drawUserBands
+    drawPreview0();
+  }
+  function drawPreview0() {
     if (brush.on && brush.pts.length) {
       const st = newStyle('brush');
       ctx.strokeStyle = st.color; ctx.lineWidth = st.width; ctx.setLineDash(DASH[st.dash] || []);
@@ -6172,7 +6237,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
 
   function drawLevelLabels(paneW, w) {
-    const levels = state.drawings.filter(d => d.type === 'h' || d.type === 'hray');
+    const levels = state.drawings.filter(d => (d.type === 'h' || d.type === 'hray') && !d.band);
     if (!levels.length) return;
     const last = state.bars[state.bars.length - 1];
     const prec = chartPrec(last.close);
@@ -6228,7 +6293,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
 
   function setTool(tool) {
-    state.tool = tool; state.pending = null; state.pending2 = null; state.pathPts = null; state.useTpl = null;
+    state.tool = tool; state.pending = null; state.pending2 = null; state.pathPts = null; state.useTpl = null; state.drawBand = null;
     if (typeof renderFlyTpls === 'function') renderFlyTpls();
     for (const b of $('tools').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.tool === tool);
     setHint({
@@ -6348,7 +6413,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const lvl = d.type === 'h' || d.type === 'hray';
     $('sbPrice').hidden = !lvl;
     if (lvl && document.activeElement !== $('swPrice')) $('swPrice').value = d.p1.p.toFixed(chartPrec(d.p1.p));
-    $('swAlert').hidden = !ALERT_UI.includes(d.type) && !(d.alert && !alertDone(d));   // an old alert on another shape can still be switched off
+    $('swAlert').hidden = (!ALERT_UI.includes(d.type) || !!d.band) && !(d.alert && !alertDone(d));   // panel drawings carry no price   // an old alert on another shape can still be switched off
     $('swAlert').setAttribute('aria-pressed', !!(d.alert && !alertDone(d)));
     $('swAlert').textContent = d.alert && !alertDone(d) ? '🔔 Алёрт вкл.' : '🔔 Алёрт';
     const canText = ['h', 'hray', 'trend', 'ray', 'rect', 'channel', 'circle'].includes(d.type);
@@ -7372,6 +7437,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       $('divZone').value = String(divCfg.zone);
     });
   }
+  $('divLb').value = String(divCfg.lb);
+  $('divLb').addEventListener('change', e => { divCfg.lb = +e.target.value; saveDiv(); computeDivs(); });
   for (const [id, key] of []) {   // hidden (continuation) divergences were dropped: only reversal ones
     $(id).checked = !!divCfg[key];
     $(id).addEventListener('change', e => { divCfg[key] = e.target.checked; saveDiv(); computeDivs(); });
@@ -7623,7 +7690,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (e.key === 'Escape') { setSettings(false); setSyncPop(false); setThemePop(false); setTool('cursor'); state.ruler = null; state.selected = null; state.multi = null; updateSelUI(); renderHint(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
     const map = { KeyH: 'h', KeyT: 'trend', KeyC: 'channel', KeyF: 'fib', KeyR: 'rect', KeyP: 'vprof', KeyL: 'long', KeyS: 'short', KeyM: 'ruler', KeyA: 'ai', KeyB: 'brush', KeyJ: 'hray', KeyW: 'path', KeyO: 'circle' };
-    if (e.altKey && e.code === 'KeyA' && !ctrl) { e.preventDefault(); const d = selectedDrawing(); if (d && ALERT_UI.includes(d.type)) toggleAlert(d); else setTool('alert'); return; }
+    if (e.altKey && e.code === 'KeyA' && !ctrl) { e.preventDefault(); const d = selectedDrawing(); if (d && ALERT_UI.includes(d.type) && !d.band) toggleAlert(d); else setTool('alert'); return; }
     if (map[e.code] && !ctrl && !e.altKey) setTool(map[e.code]);
   });
 
@@ -7641,6 +7708,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   const coinOf = s => isDom(s) ? s : s.replace(/USDT$/, '');
   function alertLegs(d) {
     const P = v => fmt(v, precisionFor(v));
+    if (d.band) return [];   // a drawing on an indicator panel has no price to cross
     if (d.type === 'h' || d.type === 'hray') return [{ k: 'l', lab: 'уровень ' + P(d.p1.p), lo: d.p1.p, hi: d.p1.p }];
     if (d.type === 'rect') { const lo = Math.min(d.p1.p, d.p2.p), hi = Math.max(d.p1.p, d.p2.p); return [{ k: 'z', lab: `зона ${P(lo)}–${P(hi)}`, lo, hi }]; }
     if (d.type === 'trend' || d.type === 'ray') return [{ k: 'n', lab: d.type === 'ray' ? 'луч' : 'линия', line: [d.p1, d.p2] }];
