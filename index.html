@@ -360,7 +360,109 @@ select.num { width: auto; }
   .tools-bar .check input { width: 18px; height: 18px; }
   .tools-bar .group { display: none; }
   .stage { grid-column: 2; grid-row: 2; }
-  .tools-bar[hidden] + .stage { grid-column: 1 / -1; }
+  .tools-bar[hidden] ~ .stage { grid-column: 1 / -1; }
+  .tools-bar .group .btn { padding: 5px; justify-content: center; }
+  .tools-bar .btn-t { display: none; }
+}
+
+/* ===== Shell like TradingView (Vlad picked variant A for the laptop, variant 1 for the phone) ===== */
+.hdr-mid { display: contents; }
+.tools-bar .mag { position: relative; }
+.tools-bar .mag input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.tools-bar .mag:has(input:checked) { color: var(--accent); }
+.tools-bar .group .btn, .tools-bar .mag { display: inline-flex; align-items: center; gap: 6px; }
+.tools-bar .group .btn .ti, .tools-bar .mag .ti { width: 17px; height: 17px; }
+#clear[aria-pressed="true"] { color: var(--bear); border-color: var(--bear); }
+#moreBtn { display: none; }
+.sheet-bar { display: none; }
+/* laptop / desktop: one header row, the drawing tools in a column on the left, the drawing tabs under the chart */
+@media (min-width: 561px) and (min-height: 541px) {
+  html:not(.pane) body { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+  html:not(.pane) header.strip {
+    grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 8px;
+    padding-top: calc(5px + env(safe-area-inset-top, 0px)); padding-bottom: 5px; padding-left: max(10px, env(safe-area-inset-left, 0px));
+  }
+  html:not(.pane) header.strip::-webkit-scrollbar { display: none; }
+  html:not(.pane) header.strip > *, html:not(.pane) .hdr-mid > * { flex: none; }
+  html:not(.pane) header .tag { display: none; }
+  html:not(.pane) header .quote { flex-direction: row; align-items: baseline; gap: 8px; margin-left: 4px; }
+  html:not(.pane) header .quote .px { font-size: 17px; }
+  html:not(.pane) header #coinBtn .btn-t { display: none; }
+  html:not(.pane) .hdr-btns { flex-wrap: nowrap; gap: 2px; position: sticky; right: 0; z-index: 2; margin-left: auto; padding-left: 8px;
+    background: var(--panel); box-shadow: -10px 0 10px -6px var(--panel); }
+  html:not(.pane) header #status .chip-t, html:not(.pane) header .cd-l { display: none; }
+  html:not(.pane) header .spacer { display: none; }
+  /* price right after the coin, so a narrow window hides presets first, never the price */
+  html:not(.pane) header .sym { order: 0; } html:not(.pane) header .quote { order: 1; }
+  html:not(.pane) header #tf { order: 2; } html:not(.pane) header #symSeg { order: 3; }
+  html:not(.pane) header #status { order: 4; } html:not(.pane) header .hdr-btns { order: 9; }
+  html:not(.pane) .hdr-btns .btn { background: transparent; border-color: transparent; padding: 5px 8px; font-size: 14px; }
+  html:not(.pane) .hdr-btns .btn:hover { background: var(--raise); }
+  html:not(.pane) .hdr-btns .btn[aria-pressed="true"] { border-color: var(--accent); }
+  html:not(.pane) .hdr-btns .btn-t { display: none; }
+  html:not(.pane) .hdr-btns #setToggle .btn-t, html:not(.pane) .hdr-btns #alertBtn .btn-t { display: inline; font-size: 12px; }
+  @media (max-width: 1280px) { html:not(.pane) .hdr-btns #alertBtn .btn-t { display: none; } html:not(.pane) header #symSeg { display: none; } }
+  html:not(.pane) .tools-bar {
+    grid-column: 1; grid-row: 2; flex-direction: column; flex-wrap: nowrap; align-items: center;
+    overflow-y: auto; overflow-x: hidden; gap: 4px; padding: 6px 4px;
+    padding-left: max(4px, env(safe-area-inset-left, 0px)); border-bottom: 0; border-right: 1px solid var(--line);
+  }
+  html:not(.pane) .tools-bar .seg.tools { flex-direction: column; background: transparent; border: 0; padding: 0; gap: 2px; }
+  html:not(.pane) .tools-bar .seg.tools button, html:not(.pane) .tools-bar .tg-main { min-width: 0; width: 36px; height: 34px; padding: 0; }
+  html:not(.pane) .tools-bar .seg.tools .tg-fly button { width: 100%; height: auto; padding: 7px 10px; }
+  html:not(.pane) .tools-bar .group { flex-direction: column; gap: 2px; padding-top: 6px; border-top: 1px solid var(--line); }
+  html:not(.pane) .tools-bar .group .btn, html:not(.pane) .tools-bar .mag {
+    width: 36px; height: 34px; justify-content: center; padding: 0; background: transparent; border-color: transparent; border-radius: 6px;
+  }
+  html:not(.pane) .tools-bar .btn-t { display: none; }
+  html:not(.pane) .tools-bar .mag { color: var(--muted); }
+  html:not(.pane) .tools-bar .group .btn:hover, html:not(.pane) .tools-bar .mag:hover { background: var(--raise); color: var(--fg); }
+  html:not(.pane) .stage { grid-column: 2; grid-row: 2; }
+  html:not(.pane) .tools-bar[hidden] ~ .stage { grid-column: 1 / -1; }
+  html:not(.pane) .sheet-bar { display: flex; grid-column: 1 / -1; grid-row: 3; padding-block: 3px; border-bottom: 0; border-top: 1px solid var(--line); }
+  html:not(.pane) .sheet-bar[hidden] { display: none; }
+  html:not(.pane) .sheet-bar .seg { background: transparent; border: 0; padding: 0; }
+  html:not(.pane) .sheet-bar .seg button { padding: 3px 10px; font-size: 11.5px; }
+}
+/* phone (portrait): two header rows — coin + price, then timeframes; the main buttons in a bar at the bottom under the thumb */
+@media (max-width: 560px) {
+  html:not(.pane) body { padding-bottom: calc(52px + env(safe-area-inset-bottom, 0px)); }
+  html:not(.pane) header.strip { gap: 6px 8px; padding-bottom: 6px; }
+  html:not(.pane) header .quote { margin-left: auto; align-items: flex-end; }
+  html:not(.pane) header .spacer { display: none; }
+  html:not(.pane) header #status { order: 1; }
+  html:not(.pane) .hdr-mid {
+    display: flex; order: 5; flex-basis: 100%; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -2px; padding-inline: 2px;
+  }
+  html:not(.pane) .hdr-mid::-webkit-scrollbar { display: none; }
+  html:not(.pane) .hdr-mid > * { flex: none; }
+  html:not(.pane) #tf { order: -1; }
+  html:not(.pane) .hdr-btns {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px;
+    padding: 4px max(6px, env(safe-area-inset-left, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-right, 0px));
+    background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(0, 0, 0, .08);
+  }
+  html:not(.pane) .hdr-btns .btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    background: transparent; border-color: transparent; padding: 4px 2px; font-size: 18px; line-height: 1.1; min-height: 44px;
+  }
+  html:not(.pane) .hdr-btns .btn .btn-t { display: block; font-size: 10.5px; font-weight: 600; }
+  html:not(.pane) .hdr-btns .btn[aria-pressed="true"], html:not(.pane) .hdr-btns #moreBtn[aria-expanded="true"] { color: var(--accent); }
+  html:not(.pane) .hdr-btns .btn svg { width: 17px; height: 17px; }
+  html:not(.pane) #alertBtn .badge:not(:empty) { position: absolute; margin: -2px 0 0 22px; }
+  html:not(.pane) #alertBtn { position: relative; }
+  html:not(.pane) .hdr-btns .tab-main { order: 2; }
+  html:not(.pane) #moreBtn { display: flex; }
+  html:not(.pane) .hdr-btns .more-item { display: none; order: 1; }
+  /* «Ещё» opens the other buttons as rows of the same bar, above the four tabs */
+  html.more-open:not(.pane) .hdr-btns .more-item:not([hidden]) { display: flex; }
+  html.more-open:not(.pane) .hdr-btns { border-top-left-radius: 14px; border-top-right-radius: 14px; box-shadow: 0 -10px 30px rgba(0, 0, 0, .22); }
+  /* the drawing tools sit at the bottom too, right above the tabs */
+  html:not(.pane) .tools-bar { order: 3; border-bottom: 0; border-top: 1px solid var(--line); padding-block: 4px; }
+  html:not(.pane) .stage { order: 2; }
+  html:not(.pane) .tools-bar .group .btn, html:not(.pane) .tools-bar .mag { padding: 6px 8px; }
+  html:not(.pane) .tools-bar .btn-t { display: none; }
 }
 /* look menu */
 .theme-pop { width: min(300px, calc(100% - 16px)); }
@@ -723,6 +825,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       <option value="BNBUSDT"><option value="XRPUSDT"><option value="DOGEUSDT">
     </datalist>
   </div>
+  <div class="hdr-mid" id="hdrMid">
   <div class="seg" id="symSeg" role="group" aria-label="Монета">
     <button data-sym="BTCUSDT">BTC</button><button data-sym="ETHUSDT">ETH</button><button data-sym="SOLUSDT">SOL</button>
   </div>
@@ -730,22 +833,24 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     <button data-tf="1m">1m</button><button data-tf="5m">5m</button><button data-tf="15m">15m</button>
     <button data-tf="1h">1H</button><button data-tf="4h">4H</button><button data-tf="1d">1D</button>
   </div>
+  </div>
   <div class="quote"><span class="px" id="px">—</span><span class="q2"><span class="chg" id="chg"></span><span class="cd" id="cd" title="Сколько осталось до закрытия текущей свечи"></span></span></div>
   <div class="seg sheet-tabs" id="sheetSeg" role="tablist" aria-label="Вкладки рисунков"></div>
   <span class="spacer"></span>
   <span class="chip" id="status"><span class="chip-t">Загрузка</span></span>
   <div class="hdr-btns">
-    <button class="btn" id="installBtn" title="Установить SMC Chart как приложение" hidden>⤓ <span class="btn-t">Установить</span></button>
-    <button class="btn" id="fsBtn" aria-pressed="false" title="Полный экран: без панели браузера" hidden>⛶ <span class="btn-t">Полный экран</span></button>
-    <button class="btn" id="undoBtn" disabled title="Отменить (Ctrl+Z)" aria-label="Отменить">↶</button>
-    <button class="btn" id="redoBtn" disabled title="Вернуть (Ctrl+Y или Ctrl+Shift+Z)" aria-label="Вернуть">↷</button>
-    <button class="btn" id="toolsToggle" aria-pressed="true" title="Показать или скрыть инструменты рисования">✎ <span class="btn-t">Рисование</span></button>
-    <button class="btn" id="setToggle" aria-pressed="false" title="Индикаторы и настройки">⚙ <span class="btn-t">Индикаторы</span></button>
-    <button class="btn" id="layoutBtn" aria-pressed="false" title="Несколько графиков: 3 таймфрейма одной монеты или 2–4 актива рядом"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="vertical-align:-1px"><rect x="0.7" y="0.7" width="10.6" height="10.6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.4"/></svg> <span class="btn-t">Графики</span></button>
-    <button class="btn" id="themeBtn" aria-pressed="false" title="Оформление: стандарт, серый, графит"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="vertical-align:-1px"><circle cx="6" cy="6" r="5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 1a5 5 0 0 1 0 10z" fill="currentColor"/></svg> <span class="btn-t">Оформление</span></button>
-    <button class="btn" id="simToggle" aria-pressed="false" title="Тренажёр: торговля на истории и на живом рынке без риска">▶ <span class="btn-t">Тренажёр</span></button>
-    <button class="btn" id="alertBtn" aria-pressed="false" title="Алёрты: звук и уведомление, когда цена дойдёт до уровня, линии, зоны или позиции">🔔 <span class="btn-t">Алёрты</span><span class="badge" id="alertBtnN"></span></button>
-    <button class="btn" id="syncBtn" aria-pressed="false" title="Аккаунт: рисунки и настройки на всех устройствах">☁ <span class="btn-t" id="syncBtnT">Аккаунт</span></button>
+    <button class="btn more-item" id="installBtn" title="Установить SMC Chart как приложение" hidden>⤓ <span class="btn-t">Установить</span></button>
+    <button class="btn more-item" id="fsBtn" aria-pressed="false" title="Полный экран: без панели браузера" hidden>⛶ <span class="btn-t">Полный экран</span></button>
+    <button class="btn more-item" id="undoBtn" disabled title="Отменить (Ctrl+Z)" aria-label="Отменить">↶<span class="btn-t">Отменить</span></button>
+    <button class="btn more-item" id="redoBtn" disabled title="Вернуть (Ctrl+Y или Ctrl+Shift+Z)" aria-label="Вернуть">↷<span class="btn-t">Вернуть</span></button>
+    <button class="btn tab-main" id="toolsToggle" aria-pressed="true" title="Показать или скрыть инструменты рисования">✎ <span class="btn-t">Рисование</span></button>
+    <button class="btn tab-main" id="setToggle" aria-pressed="false" title="Индикаторы и настройки">⚙ <span class="btn-t">Индикаторы</span></button>
+    <button class="btn more-item" id="layoutBtn" aria-pressed="false" title="Несколько графиков: 3 таймфрейма одной монеты или 2–4 актива рядом"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="vertical-align:-1px"><rect x="0.7" y="0.7" width="10.6" height="10.6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.4"/></svg> <span class="btn-t">Графики</span></button>
+    <button class="btn more-item" id="themeBtn" aria-pressed="false" title="Оформление: стандарт, серый, графит"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="vertical-align:-1px"><circle cx="6" cy="6" r="5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 1a5 5 0 0 1 0 10z" fill="currentColor"/></svg> <span class="btn-t">Оформление</span></button>
+    <button class="btn more-item" id="simToggle" aria-pressed="false" title="Тренажёр: торговля на истории и на живом рынке без риска">▶ <span class="btn-t">Тренажёр</span></button>
+    <button class="btn tab-main" id="alertBtn" aria-pressed="false" title="Алёрты: звук и уведомление, когда цена дойдёт до уровня, линии, зоны или позиции">🔔 <span class="btn-t">Алёрты</span><span class="badge" id="alertBtnN"></span></button>
+    <button class="btn more-item" id="syncBtn" aria-pressed="false" title="Аккаунт: рисунки и настройки на всех устройствах">☁ <span class="btn-t" id="syncBtnT">Аккаунт</span></button>
+    <button class="btn tab-main" id="moreBtn" aria-expanded="false" title="Ещё: графики, оформление, тренажёр, аккаунт">⋯ <span class="btn-t">Ещё</span></button>
   </div>
 </header>
 
@@ -774,15 +879,16 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     <button data-tool="ruler" title="Линейка (M)" aria-label="Линейка"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="8" width="19" height="8" rx="1.2"/><path d="M6.5 8v3M10 8v4.5M13.5 8v3M17 8v4.5"/></svg></button>
     <button data-tool="ai" title="Отметить участок для разбора Claude (A)" aria-label="Разбор Claude"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/><path d="M18.5 16.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></svg></button>
   </div>
-  <label class="check" title="Магнит: точки рисунков липнут к хаям, лоям, открытиям и закрытиям свечей. Ctrl (на телефоне не нужен) — магнит разово"><input type="checkbox" id="magnet"> Магнит</label>
+  <label class="check mag" title="Магнит: точки рисунков липнут к хаям, лоям, открытиям и закрытиям свечей. Ctrl (на телефоне не нужен) — магнит разово"><input type="checkbox" id="magnet"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z"/><path d="M6 8h4M14 8h4"/></svg><span class="btn-t">Магнит</span></label>
   <div class="group">
-    <button class="btn" id="del" disabled>Удалить</button>
-    <button class="btn" id="clear">Очистить всё</button>
-    <button class="btn" id="frToggle" aria-pressed="false">Фрактал</button>
+    <button class="btn" id="del" disabled title="Удалить выбранный рисунок (Delete)"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></svg><span class="btn-t">Удалить</span></button>
+    <button class="btn" id="clear" title="Очистить всё: убрать все рисунки на этой вкладке"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/><path d="M10 11l4 5M14 11l-4 5"/></svg><span class="btn-t" id="clearT">Очистить всё</span></button>
+    <button class="btn" id="frToggle" aria-pressed="false" title="Фрактал: найти похожий участок в истории"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l4-6 3 3 4-8 3 5 4-3"/><circle cx="17" cy="11" r="5" stroke-dasharray="2 2"/></svg><span class="btn-t">Фрактал</span></button>
   </div>
 </div>
 
 <div class="coin-shade" id="coinShade" hidden></div>
+<div class="strip sheet-bar" id="sheetBar" hidden></div>
 <div class="stage">
   <div class="plot">
     <div class="settings coin-pop" id="coinPop" hidden role="dialog" aria-label="Монеты">
@@ -6882,7 +6988,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     ['lines', 'Линии', ['trend', 'ray', 'h', 'hray', 'channel', 'path']],
     ['fibpat', 'Фибоначчи и фигуры', ['fib', 'hs', 'tri', 'ew', 'abc', 'barcopy']],
     ['shapes', 'Зоны и рисование', ['rect', 'circle', 'brush']],
-    ['measure', 'Позиции и замеры', ['long', 'short', 'ruler', 'vprof']],
+    ['measure', 'Позиции и профиль', ['long', 'short', 'vprof']],   // the ruler stays a button of its own: quick to reach
   ];
   const groupCur = Object.assign(Object.fromEntries(TOOL_GROUPS.map(g => [g[0], g[2][0]])), store.get('smc.toolGroups', {}));
   for (const [g, name, tools] of TOOL_GROUPS) {
@@ -6942,10 +7048,16 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     closeToolFly();
     if (!open) return;
     fly.hidden = false;
-    // fixed, so the scrolling tool row does not clip it
-    const r = main.getBoundingClientRect();
-    fly.style.left = Math.max(6, Math.min(innerWidth - fly.offsetWidth - 6, r.left)) + 'px';
-    fly.style.top = (r.bottom + 4) + 'px';
+    // fixed, so the scrolling tool row does not clip it; beside the left column, above a bottom row, else under the button
+    const r = main.getBoundingClientRect(), H = fly.offsetHeight, W = fly.offsetWidth;
+    const column = getComputedStyle($('toolsBar')).flexDirection === 'column';
+    if (column) {
+      fly.style.left = Math.min(innerWidth - W - 6, r.right + 6) + 'px';
+      fly.style.top = Math.max(6, Math.min(innerHeight - H - 6, r.top)) + 'px';
+    } else {
+      fly.style.left = Math.max(6, Math.min(innerWidth - W - 6, r.left)) + 'px';
+      fly.style.top = (r.bottom + H + 8 > innerHeight ? Math.max(6, r.top - H - 4) : r.bottom + 4) + 'px';
+    }
   }
   $('tools').addEventListener('contextmenu', e => { const m = e.target.closest('.tg-main'); if (m) { e.preventDefault(); openToolFly(m.dataset.group); } });
   window.addEventListener('pointerdown', e => { if (!e.target.closest('.tgroup')) closeToolFly(); }, true);
@@ -6985,11 +7097,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('clear').addEventListener('click', () => {
     const btn = $('clear');
     if (!clearArmed) {
-      btn.textContent = 'Точно очистить?';
-      clearArmed = setTimeout(() => { btn.textContent = 'Очистить всё'; clearArmed = null; }, 2500);
+      $('clearT').textContent = 'Точно очистить?'; btn.setAttribute('aria-pressed', 'true');
+      flashHint('Нажмите «Очистить всё» ещё раз — уберутся все рисунки этой вкладки');
+      clearArmed = setTimeout(() => { $('clearT').textContent = 'Очистить всё'; btn.setAttribute('aria-pressed', 'false'); clearArmed = null; }, 2500);
       return;
     }
-    clearTimeout(clearArmed); clearArmed = null; btn.textContent = 'Очистить всё';
+    clearTimeout(clearArmed); clearArmed = null; $('clearT').textContent = 'Очистить всё'; btn.setAttribute('aria-pressed', 'false');
     state.drawings = []; state.selected = null; saveDrawings(); updateSelUI();
   });
 
@@ -7020,6 +7133,20 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('undoBtn').addEventListener('click', undo);
   $('redoBtn').addEventListener('click', redo);
   $('toolsToggle').addEventListener('click', () => { uiCfg.tools = !uiCfg.tools; store.set('smc.ui', uiCfg); applyUi(); });
+  // phone: «Ещё» opens the rarer buttons as rows above the bottom tabs; any tap elsewhere (or on one of them) closes it
+  const setMore = open => { document.documentElement.classList.toggle('more-open', open); $('moreBtn').setAttribute('aria-expanded', open); };
+  $('moreBtn').addEventListener('click', () => setMore(!document.documentElement.classList.contains('more-open')));
+  for (const b of document.querySelectorAll('.hdr-btns .more-item')) b.addEventListener('click', () => setTimeout(() => setMore(false), 0));
+  window.addEventListener('pointerdown', e => { if (!e.target.closest('.hdr-btns')) setMore(false); }, true);
+  // the drawing tabs: under the chart on a laptop (like TradingView), in the timeframe row on a phone and in a small chart
+  const deskQ = matchMedia('(min-width: 561px) and (min-height: 541px)');
+  function placeSheets() {
+    const under = !PANE && deskQ.matches;
+    (under ? $('sheetBar') : $('hdrMid')).append($('sheetSeg'));
+    $('sheetBar').hidden = !under;
+  }
+  placeSheets();
+  deskQ.addEventListener('change', () => { placeSheets(); requestAnimationFrame(() => chart.applyOptions({})); });
   $('setToggle').addEventListener('click', () => { if ($('indPop').hidden) setIndPop(true); else setSettings(false); });
   $('setClose').addEventListener('click', () => setSettings(false));
   applyUi();

@@ -21,6 +21,7 @@ with sync_playwright() as pw:
         pg.goto('http://127.0.0.1:8765/hook.html'); pg.evaluate("localStorage.clear(); localStorage.setItem('smc.symbol', JSON.stringify('BTCUSDT')); localStorage.setItem('smc.tf', JSON.stringify('1h'))"); pg.reload(); pg.wait_for_timeout(1200)
         if name=='phone':
             pg.screenshot(path='sheet_phone.png', clip={'x':0,'y':0,'width':390,'height':260})
+        if name=='phone': pg.click('#moreBtn')   # on a phone «Графики» lives under «Ещё»
         pg.click('#layoutBtn'); pg.click('#layoutSeg button[data-lay="tf2"]'); pg.wait_for_timeout(3500)
         fr=[f for f in pg.frames if 'pane=' in f.url]
         print(name, [f.evaluate("__s.tf+' '+document.querySelector('#sheetSeg [aria-pressed=true]').textContent") for f in fr])

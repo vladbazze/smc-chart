@@ -102,7 +102,16 @@ often in the «Серый» look, and also on a Windows laptop.
   which saw the finger go down, does not pan). A second finger cancels any drag and puts the drawing back (`cancelDrag`).
   Price scale (`priceScaleTap`): a tap first drops the selection; else on a finger it opens `#pxMenu` after 300 ms;
   a double tap = `resetView` (price scale back to auto + `scrollToRealTime`), like TradingView. Test: test103.
-- Toolbar groups like TradingView (`TOOL_GROUPS`): Линии / Фибоначчи и фигуры / Зоны и рисование / Позиции и замеры. Each group is one
+- Shell like TradingView (Vlad chose it): laptop/desktop (`min-width 561px and min-height 541px`, not panes) = body grid: one
+  header row (coin, price, timeframes, presets; `.hdr-btns` sticky at the right, icons only but «Индикаторы» / «Алёрты»; presets and
+  the alerts caption go below 1280px), the drawing tools as a column on the left (`.tools-bar`, flyouts open to the right), the
+  drawing tabs in `#sheetBar` under the chart (`placeSheets` moves `#sheetSeg` there; on phones and in panes it sits in `#hdrMid`).
+  Phone portrait (≤560px): header = coin + price, then a scrolling row `#hdrMid` (timeframes, presets, tabs); `.hdr-btns` becomes a
+  bottom tab bar (`.tab-main`: Рисование / Индикаторы / Алёрты / «Ещё» `#moreBtn`); «Ещё» (`html.more-open`) shows the `.more-item`
+  buttons as rows of that bar; the tools strip sits at the bottom above it (flyouts open upward). Landscape phones keep their own
+  layout. The ruler is a button of its own (not in a group). Магнит / Удалить / Очистить всё / Фрактал are icons (`.btn-t` text on
+  wide strips); «Очистить всё» asks twice via `#clearT` + `aria-pressed`. Screens: tests/shot115.py.
+- Toolbar groups like TradingView (`TOOL_GROUPS`): Линии / Фибоначчи и фигуры / Зоны и рисование / Позиции и профиль (+ the ruler on its own). Each group is one
   button (`.tg-main`) showing its last tool (`smc.toolGroups`); a tap takes that tool, a tap on the active one (or its corner,
   right-click) opens the list (`.tg-fly`, fixed so the scrolling row does not clip it). The real tool buttons live in the lists.
   Tests: `build_hook.sh` shows the lists inline unless a test adds `html.tg-real`.
