@@ -1,0 +1,21 @@
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, HERE)
+# 121: a fractal's candles: density slider and hollow bodies (panel and style card)
+src=open('test82.py').read().split("    for name,(w,h,mob)")[0].replace("with sync_playwright() as pw:","pw=sync_playwright().start()\nif True:")
+exec(src)
+for name,(w,h,mob) in {'phone':(390,820,True)}.items():
+    ctx=b.new_context(viewport={'width':w,'height':h},is_mobile=mob,has_touch=mob,device_scale_factor=2); ctx.route('**/*',route); pg=ctx.new_page(); pg.on('pageerror',lambda e:print('PAGEERR',e))
+    pg.goto('file://'+HERE+'/hook.html'); pg.evaluate("localStorage.clear(); localStorage.setItem('smc.fresh','true'); localStorage.setItem('smc.theme', JSON.stringify('black')); localStorage.setItem('smc.tf', JSON.stringify('1h'))"); pg.reload(); pg.wait_for_timeout(1500)
+    pg.evaluate("document.getElementById('frToggle').click()"); pg.wait_for_timeout(200)
+    pg.fill('#frN','40'); pg.fill('#frH','25'); pg.locator('#frRun').tap(); pg.wait_for_timeout(2500)
+    pg.screenshot(path='bp_panel.png')
+    pg.locator('#frPin').tap(); pg.wait_for_timeout(300); pg.locator('#frClose').tap(); pg.wait_for_timeout(300)
+    # lay it over real candles, open its card
+    pg.evaluate("(()=>{ const d=__s.drawings.find(d=>d.type==='barpat'); const B=__s.bars, L=B.length; d.p1={t:B[L-45].time,p:B[L-45].close}; __c.timeScale().setVisibleLogicalRange({from:L-75,to:L+5}); __s.selected=null; __s.editFor=null; __ui(); })()"); pg.wait_for_timeout(400)
+    pg.evaluate("(()=>{const d=__s.drawings.find(d=>d.type==='barpat'); d.style.op=0.4; __ui();})()"); pg.wait_for_timeout(300); pg.screenshot(path='bp_default.png')
+    pg.evaluate("(()=>{const d=__s.drawings.find(d=>d.type==='barpat'); d.style.op=0.75; __ui();})()"); pg.wait_for_timeout(300); pg.screenshot(path='bp_old.png')
+    pg.evaluate("(()=>{const d=__s.drawings.find(d=>d.type==='barpat'); d.style.op=0.2; d.style.hollow=true; __ui();})()"); pg.wait_for_timeout(300)
+    d=pg.evaluate("__s.drawings.find(d=>d.type==='barpat').style"); print('style', d)
+    pg.screenshot(path='bp_light.png')
+    ctx.close()
+b.close(); pw.stop()

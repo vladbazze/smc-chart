@@ -310,6 +310,9 @@ select.num { width: auto; }
 #fr .fr-form { gap: 8px; align-items: center; }
 #fr .fr-form label { display: inline-flex; align-items: center; gap: 5px; text-transform: none; letter-spacing: 0; font-size: 12px; }
 #fr .fr-form .num { width: 60px; }
+#fr .fr-look input[type=range] { width: 110px; }
+.sb-val { font: 600 11px var(--font-num); color: var(--muted); min-width: 32px; }
+#sbBpRow input[type=range] { width: 110px; }
 #fr .fr-form .seg button { padding: 4px 8px; font-size: 12px; }
 .fr-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .fr-nav { display: inline-flex; align-items: center; gap: 4px; font: 600 12px var(--font-num); white-space: nowrap; }
@@ -1258,6 +1261,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
           <button class="btn sm" id="swMid" title="Средняя линия 0,5">0,5</button>
           <div class="tcol-pal" id="swFillPal" hidden role="group" aria-label="Цвет заливки"></div>
         </div>
+        <div class="sb-row" id="sbBpRow">
+          <span class="sb-lab">Свечи</span>
+          <label class="check" title="Насколько плотные свечи фрактала: левее — прозрачнее, чтобы не путать с настоящими"><input type="range" id="swBpOp" min="5" max="100" step="5" aria-label="Плотность свечей фрактала"></label>
+          <span class="sb-val" id="swBpVal"></span>
+          <button class="btn sm" id="swBpHollow" title="Пустые свечи: только контур тела, настоящие свечи видно сквозь них">пустые</button>
+        </div>
         <div class="sb-row" id="sbExtRow">
           <span class="sb-lab">Продлить</span>
           <button class="btn sm" id="swExtL" title="Продлить влево до края графика">← влево</button>
@@ -1334,6 +1343,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
             <button data-s="fit" title="Размах подгоняется под текущий участок, сильнее всего по последним свечам">подогнать</button>
             <button data-s="pct" title="Движения в процентах такие же, как были тогда">в % как тогда</button>
           </div>
+        </div>
+        <div class="fr-form fr-look">
+          <label for="frOp" title="Насколько плотные свечи фрактала: левее — прозрачнее">свечи<input type="range" id="frOp" min="5" max="100" step="5" aria-label="Плотность свечей фрактала"></label>
+          <span class="sb-val" id="frOpVal"></span>
+          <button class="btn sm" id="frHollow" aria-pressed="false" title="Пустые свечи: только контур, настоящие свечи видно сквозь них">пустые</button>
         </div>
         <div class="fr-acts">
           <button class="btn sm" id="frPick" title="Отметить на графике начало и конец участка, для которого искать похожие">Участок</button>
@@ -4090,7 +4104,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const lastT = c.times[c.N - 1];
     fr.ghost = {
       type: 'barpat', bars: x.ohlc, a: c.N - 1, p1: { t: lastT, p: Math.exp(c.lastL) }, step: step(), k: +bk.toFixed(4),
-      score: Math.round(x.r * 100), tf: state.tf, from: x.from, to: x.to, style: { color: css('--accent') },
+      score: Math.round(x.r * 100), tf: state.tf, from: x.from, to: x.to, style: bpLook(),
     };
     $('frPin').disabled = false;
     const l0 = timeToLogical(c.times[0]), l1 = timeToLogical(c.times[c.N - 1]);
@@ -4152,18 +4166,26 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     return { bars: out, dx, xa, w: Math.max(1, Math.min(14, Math.abs(dx) * 0.62)), end: [last.x, last.yc], amp: ampXY, ampV: amp && amp.v,
       l: Math.min(...out.map(b => b.x)), r: Math.max(...out.map(b => b.x)), t: Math.min(...out.map(b => b.yt)), b: Math.max(...out.map(b => b.yb)) };
   }
+  // the look of a new fractal (panel preview, «Закрепить», «Свой фрактал»): the last one chosen
+  function bpLook() {
+    const t = (styleCfg.byType || {}).barpat || {};
+    return { color: css('--accent'), op: t.op ?? TYPE_OPTS.barpat.op, hollow: !!t.hollow };
+  }
   function strokeBarPat(d, preview) {
     const g = barPatGeom(d);
     if (!g) return [];
     const up = css('--bull'), dn = css('--bear'), lw = ctx.lineWidth;
+    const st = d.style || {}, op = Math.max(0.05, Math.min(1, st.op ?? TYPE_OPTS.barpat.op)), hollow = !!st.hollow;
     ctx.setLineDash([]); ctx.lineWidth = 1;
     for (const b of g.bars) {
       const col = b.up ? up : dn, past = !d.manual && b.i <= d.a;
-      ctx.globalAlpha = past ? 0.28 : preview ? 0.6 : 0.75;
+      // the matched stretch is always an outline, fainter than the rest
+      ctx.globalAlpha = past ? Math.max(0.08, op * 0.45) : op;
       ctx.strokeStyle = col; ctx.fillStyle = col;
       ctx.beginPath(); ctx.moveTo(Math.round(b.x) + 0.5, b.yt); ctx.lineTo(Math.round(b.x) + 0.5, b.yb); ctx.stroke();
       const top = Math.min(b.yo, b.yc), hgt = Math.max(1, Math.abs(b.yc - b.yo));
-      if (past) ctx.strokeRect(b.x - g.w / 2, top, g.w, hgt); else ctx.fillRect(b.x - g.w / 2, top, g.w, hgt);
+      if (past || hollow) ctx.strokeRect(Math.round(b.x - g.w / 2) + 0.5, Math.round(top) + 0.5, Math.max(1, Math.round(g.w) - 1), Math.max(1, Math.round(hgt) - 1));
+      else ctx.fillRect(b.x - g.w / 2, top, g.w, hgt);
     }
     ctx.globalAlpha = 1;
     // where the analog's «now» is: a thin line, and a caption at the end with its score and dates
@@ -4817,7 +4839,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     state.drawings.push({
       id, type: 'barpat', manual: true, bars: sel.map(b => [q(b.open), q(b.high), q(b.low), q(b.close)]), a: 0,
       p1: { t: last.time + st, p: last.close }, step: st, k: 1, tf: state.tf, from: sel[0].time, to: sel[sel.length - 1].time,
-      style: { color: css('--accent') },
+      style: bpLook(),
     });
     finishDrawing(id);
     flashHint(`Скопировано ${sel.length} свечей: тяните внутри — двигать, последнюю свечу — растянуть, крайний хай/лой — размах`);
@@ -5136,7 +5158,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     channel: { fill: 0.1, fillColor: '', mid: true, extL: false, extR: false },
     rect: { fill: 0.14, fillColor: '', border: true, mid: false, extL: false, extR: false },
     circle: { fill: 0.12, fillColor: '', border: true },
-    pattern: { fill: 0.12, fillColor: '' },   // only head and shoulders and the triangle have an area (patFill)
+    pattern: { fill: 0.12, fillColor: '' },
+    barpat: { op: 0.4, hollow: false },   // a fractal's candles: how solid (Vlad: a pinned one hid the real candles) and hollow bodies   // only head and shoulders and the triangle have an area (patFill)
     fib: { fill: 0.1, extL: false, extR: false, prices: true, levels: null, fibLab: 'left', pd: false, pdUp: '', pdDn: '' },
   };
   // Fibonacci: level 0 sits at the second click (end of the move), 1 at the first; 0.5 is the middle (premium / discount)
@@ -6650,7 +6673,13 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const has = k => k in (TYPE_OPTS[d.type] || {}) && (!k.startsWith('fill') || patFill(d));
     $('sbFill').hidden = !has('fill'); $('swBorder').hidden = !has('border'); $('swMid').hidden = !has('mid');
     $('swExtL').hidden = $('swExtR').hidden = !has('extL');
-    $('sbExtra').hidden = !['fill', 'border', 'mid', 'extL'].some(has);
+    $('sbExtra').hidden = !['fill', 'border', 'mid', 'extL', 'op'].some(has);
+    $('sbBpRow').hidden = !has('op');
+    if (has('op')) {
+      if (document.activeElement !== $('swBpOp')) $('swBpOp').value = Math.round(st.op * 100);
+      $('swBpVal').textContent = Math.round(st.op * 100) + '%';
+      $('swBpHollow').setAttribute('aria-pressed', !!st.hollow);
+    }
     $('swFillCol').hidden = !has('fillColor');
     if (!has('fillColor')) $('swFillPal').hidden = true;
     $('swFillCol').style.setProperty('--fc', 'var(--raise)');
@@ -6723,6 +6752,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   const toggle = k => { const d = selectedDrawing(); if (d) applyStyle({ [k]: !styleOf(d)[k] }); };
   $('swFill').addEventListener('input', e => applyStyle({ fill: +e.target.value / 100 }));
   $('swBorder').addEventListener('click', () => toggle('border'));
+  $('swBpOp').addEventListener('input', e => applyStyle({ op: +e.target.value / 100 }));
+  $('swBpHollow').addEventListener('click', () => toggle('hollow'));
   $('swMid').addEventListener('click', () => toggle('mid'));
   $('swExtL').addEventListener('click', () => toggle('extL'));
   $('swExtR').addEventListener('click', () => toggle('extR'));
@@ -7281,6 +7312,23 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     requestAnimationFrame(() => chart.applyOptions({})); });
   $('frRun').addEventListener('click', runFractal);
   $('frPin').addEventListener('click', pinProjection);
+  // the fractal's look in the panel: the preview, and every fractal pinned after it
+  function frLook(patch) {
+    styleCfg.byType = styleCfg.byType || {};
+    styleCfg.byType.barpat = { ...(styleCfg.byType.barpat || {}), ...patch };
+    store.set('smc.style', styleCfg);
+    if (fr.ghost) Object.assign(fr.ghost.style, patch);
+    renderFrLook();
+  }
+  function renderFrLook() {
+    const l = bpLook();
+    if (document.activeElement !== $('frOp')) $('frOp').value = Math.round(l.op * 100);
+    $('frOpVal').textContent = Math.round(l.op * 100) + '%';
+    $('frHollow').setAttribute('aria-pressed', l.hollow);
+  }
+  $('frOp').addEventListener('input', e => frLook({ op: +e.target.value / 100 }));
+  $('frHollow').addEventListener('click', () => frLook({ hollow: !bpLook().hollow }));
+  renderFrLook();
   $('frPick').addEventListener('click', () => setTool('frsel'));
   $('frOwn').addEventListener('click', () => { setPanel(false); setTool('barcopy'); });
   const markScale = () => { for (const b of $('frScale').children) b.setAttribute('aria-pressed', b.dataset.s === frCfg.scale); };

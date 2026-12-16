@@ -168,6 +168,10 @@ often in the «Серый» look, and also on a Windows laptop.
   «Свой фрактал» (tool `barcopy` in «Фибоначчи и фигуры», or `#frOwn` in the panel): two clicks pick candles, `copyBars` makes a
   `barpat` with `manual: true` (`a` = 0, values from the first open, `p1` = next candle after the last at its close; no faded part).
   Test: test109.
+  Candle look (Vlad: a pinned fractal hid the real candles): `style.op` (density, default 0.4; the matched stretch is an outline at
+  op × 0.45) and `style.hollow` (bodies as outlines), in `TYPE_OPTS.barpat`. Style card row «Свечи» (`#swBpOp`, `#swBpHollow`)
+  for a pinned one; the panel's «свечи» (`#frOp`, `#frHollow`, `frLook`) sets the preview and every later pin (`bpLook` =
+  `styleCfg.byType.barpat`). Screens: tests/shot121.py.
   The panel (`#fr`): a compact head (‹ `#frPrev` n / N `#frPos` › `#frNext` to step through variants, «Найти», «▁» `#frMin`, ✕);
   everything under it (`.fr-body`: окно / вперёд / scale, Участок / Свой фрактал / Закрепить, «Как это работает» folded, the
   summary, the list) scrolls as one, so it works in a phone held sideways in fullscreen. Folded (`#fr.min`) = just the head
