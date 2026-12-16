@@ -166,8 +166,10 @@ often in the «Серый» look, and also on a Windows laptop.
   `strokeBarPat`, faded hollow over the matched stretch, filled after it), «в % как тогда» by default (`frCfg.scale` 'pct'
   unless «подогнать» was picked, `scaleSet`). «Закрепить» makes it a drawing `type 'barpat'`: `bars` [[o,h,l,c]] as
   log(price / anchor close), anchor candle `a`, `p1` = anchor time + price, `step` = seconds per candle, `k` = move scale
-  (< 0 mirrored). Handles (`barPatGeom`): `bpEnd` (last candle) stretches `step`, `bpAmp` (farthest extreme after the anchor)
-  scales `k`; body moves `p1`; an area for touch (`isArea`). Old `proj` line drawings still draw.
+  (< 0 mirrored). Four handles like a box (`barPatGeom` → `hs`, chips just outside the edges; `tx` / `ty` = the real edge, set as the
+  drag offset): ↔ `bpStart` / `bpEnd` stretch `step` with the other edge kept, ↕ `bpTop` / `bpBot` scale `k` with the other extreme
+  kept (past it = mirrored). It is picked and moved only by its own candles (`barPatDist`), never by the empty box (Vlad);
+  a finger still holds 380 ms on a candle to pick it up (`isArea`). Old `proj` line drawings still draw.
   «Свой фрактал» (tool `barcopy` in «Фибоначчи и фигуры», or `#frOwn` in the panel): two clicks pick candles, `copyBars` makes a
   `barpat` with `manual: true` (`a` = 0, values from the first open, `p1` = next candle after the last at its close; no faded part).
   Test: test109.
@@ -178,7 +180,7 @@ often in the «Серый» look, and also on a Windows laptop.
   Time / size by buttons (Vlad: fit the found one himself, not only move it): «Время − ×n +» and «Размах − ×n + ⇅ сброс»
   (`bpAdjust` ×1.15 a press, `bpShow`; factors against `bpBase` = `step0` / the TF and `k0` = the found scale) in the style card
   (`#sbBpTime`, `#sbBpAmp`) and in the panel for the found one before pinning (`#frSize` on `fr.ghost`, `renderFrSize`; the pin keeps
-  it). Selected handles are chips ↔ (end, stretch) and ↕ (extreme, size). Test: tests/shot123.py.
+  it). Test: tests/shot123.py.
   The panel (`#fr`): a compact head (‹ `#frPrev` n / N `#frPos` › `#frNext` to step through variants, «Найти», «▁» `#frMin`, ✕);
   everything under it (`.fr-body`: окно / вперёд / scale, Участок / Свой фрактал / Закрепить, «Как это работает» folded, the
   summary, the list) scrolls as one, so it works in a phone held sideways in fullscreen. Folded (`#fr.min`) = just the head
