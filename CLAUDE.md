@@ -10,7 +10,7 @@ often in the «Серый» look, and also on a Windows laptop.
 - `index.html` — the whole app: CSS, markup and one big script (an IIFE). ~6k lines.
 - `manifest.webmanifest`, `sw.js` (network-first cache), `icon-192.png`, `icon-512.png` — the installable app.
   The manifest's `theme_color` paints Android's bottom navigation bar in the installed app (Chrome reads only the manifest there,
-  so it can't follow the look; now the dark `#0c1016`). The status bar follows `<meta name=theme-color>` live (`applyTheme`).
+  so it can't follow the look; now black `#000000`). The status bar follows `<meta name=theme-color>` live (`applyTheme`).
 - `tests/` — Playwright smoke tests on mocked data, see `tests/README.md`.
 
 ## How it is built
@@ -46,7 +46,9 @@ often in the «Серый» look, and also on a Windows laptop.
   and tabs share `smc.fpNext`); budget is 2400 weight/min per IP. Four panes each asking every 0.7 s got the IP banned.
 - Settings live in localStorage under `smc.*` (`store.get/set`). Account sync = a private GitHub gist (`SYNC_KEYS`,
   `syncHook`, `syncNow`); drawings `smc.draw.<SYMBOL>` are merged by id.
-- Looks: `data-theme` std / grey / graphite (CSS variables); background and grid in `bgCfg` (`smc.bg`).
+- Looks: `data-theme` std / black / grey / graphite (CSS variables); background and grid in `bgCfg` (`smc.bg`). Dark (std in a dark
+  system, and «Чёрный» = `black`, dark always) is true black `#000` with exchange-bright candles `#0ecb81` / `#f6465d` (Vlad: like
+  BingX); volume bars are more opaque on a black canvas (`volAlpha`). The manifest's colours are `#000000`.
 - Trainer (◄ replay + paper trading): `rp` (replay), `accs.live` (`smc.paper`) / `accs.replay`, fills `simSeg`.
 - Position tool (long/short): `posTrack` opens the trade when the price touches the entry, then draws the tracking from
   the left edge; the entry handle moves both entry price and start candle. Calc card on double tap.
