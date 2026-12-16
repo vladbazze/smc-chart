@@ -111,7 +111,12 @@ often in the «Серый» look, and also on a Windows laptop.
   Phone portrait (≤560px): header = coin + price, then a scrolling row `#hdrMid` (timeframes, presets, tabs); `.hdr-btns` becomes a
   bottom tab bar (`.tab-main`: Рисование / Индикаторы / Алёрты / «Ещё» `#moreBtn`); «Ещё» (`html.more-open`) shows the `.more-item`
   buttons as rows of that bar; the tools strip sits at the bottom above it (flyouts open upward). Landscape phones keep their own
-  layout. The ruler is a button of its own (not in a group). Магнит / Удалить / Очистить всё / Фрактал are icons (`.btn-t` text on
+  layout: one header row with `.hdr-btns` sticky at the right (Рисование / Индикаторы / Алёрты / «Ещё»; the rest opens from
+  «Ещё» as a small 3-column sheet at the top right), presets hidden; the tools column shows Удалить / Очистить / Фрактал as icons.
+  On small screens (`smallScreen`: ≤560px or a phone on its side) the indicator legend folds into one line «▸ Индикаторы · N»
+  (`.ind-fold`, `smc.legFold`, this device). The coin list's sort tabs (`#coinSort`) scroll by themselves.
+  Phone audit: tests/audit118.py opens every popup and panel on 390×820 and 860×390 and checks it fits or scrolls to its end.
+  The ruler is a button of its own (not in a group). Магнит / Удалить / Очистить всё / Фрактал are icons (`.btn-t` text on
   wide strips); «Очистить всё» asks twice via `#clearT` + `aria-pressed`. Screens: tests/shot115.py.
 - Toolbar groups like TradingView (`TOOL_GROUPS`): Линии / Фибоначчи и фигуры / Зоны и рисование / Позиции и профиль (+ the ruler on its own). Each group is one
   button (`.tg-main`) showing its last tool (`smc.toolGroups`); a tap takes that tool, a tap on the active one (or its corner,
@@ -160,6 +165,10 @@ often in the «Серый» look, and also on a Windows laptop.
   «Свой фрактал» (tool `barcopy` in «Фибоначчи и фигуры», or `#frOwn` in the panel): two clicks pick candles, `copyBars` makes a
   `barpat` with `manual: true` (`a` = 0, values from the first open, `p1` = next candle after the last at its close; no faded part).
   Test: test109.
+  The panel (`#fr`): a compact head (‹ `#frPrev` n / N `#frPos` › `#frNext` to step through variants, «Найти», «▁» `#frMin`, ✕);
+  everything under it (`.fr-body`: окно / вперёд / scale, Участок / Свой фрактал / Закрепить, «Как это работает» folded, the
+  summary, the list) scrolls as one, so it works in a phone held sideways in fullscreen. Folded (`#fr.min`) = just the head
+  floating over the chart's top right, the chart gets the whole screen. Test: test114.
 - Placed points of a drawing in progress (path points, first corners) stay visible after a finger lifts (`drawPreview`).
 - «Разбор участка» copies a text summary of a chart range for Vlad to paste to Claude for analysis.
 

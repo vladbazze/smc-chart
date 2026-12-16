@@ -1,0 +1,11 @@
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, HERE)
+src=open('test82.py').read().split("    for name,(w,h,mob)")[0].replace("with sync_playwright() as pw:","pw=sync_playwright().start()\nif True:")
+exec(src)
+ctx=b.new_context(viewport={'width':860,'height':390},is_mobile=True,has_touch=True,device_scale_factor=2); ctx.route('**/*',route); pg=ctx.new_page(); pg.on('pageerror',lambda e:print('PAGEERR',e))
+pg.goto('file://'+HERE+'/hook.html'); pg.evaluate("localStorage.clear(); localStorage.setItem('smc.fresh','true'); localStorage.setItem('smc.theme', JSON.stringify('black'))"); pg.reload(); pg.wait_for_timeout(1500)
+pg.evaluate("document.documentElement.classList.add('tg-real')"); pg.wait_for_timeout(200)
+pg.screenshot(path='land_top.png', clip={'x':0,'y':0,'width':860,'height':120})
+pg.tap('#moreBtn'); pg.wait_for_timeout(300); pg.screenshot(path='land_more.png')
+pg.tap('#themeBtn'); pg.wait_for_timeout(300); print('theme pop open', pg.is_visible('#themePop'), 'more closed', not pg.evaluate("document.documentElement.classList.contains('more-open')"))
+b.close(); pw.stop()

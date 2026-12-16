@@ -4,7 +4,7 @@ src=open('test82.py').read().split("    for name,(w,h,mob)")[0].replace("with sy
 exec(src)
 for name,(w,h,mob) in {'desk':(1280,800,False),'phone':(390,820,True)}.items():
     ctx=b.new_context(viewport={'width':w,'height':h},is_mobile=mob,has_touch=mob,device_scale_factor=2 if mob else 1); ctx.route('**/*',route); pg=ctx.new_page(); pg.on('pageerror',lambda e:print('PAGEERR',e))
-    pg.goto('file://'+HERE+'/hook.html'); pg.evaluate("localStorage.clear(); localStorage.setItem('smc.fresh','true'); localStorage.setItem('smc.tf', JSON.stringify('1h'))"); pg.reload(); pg.wait_for_timeout(1500)
+    pg.goto('file://'+HERE+'/hook.html'); pg.evaluate("localStorage.clear(); localStorage.setItem('smc.fresh','true'); localStorage.setItem('smc.legFold','false'); localStorage.setItem('smc.tf', JSON.stringify('1h'))"); pg.reload(); pg.wait_for_timeout(1500)
     rows=lambda: pg.evaluate("[...document.querySelectorAll('.ind-row')].map(r=>r.dataset.ind+(r.classList.contains('off')?'(off)':'')+(r.parentElement.id==='bandLegs'?'@band':''))")
     print(name,'fresh: rows',rows(),'stored',pg.evaluate("localStorage.getItem('smc.ind')"))
     tap=(lambda s: pg.locator(s).first.tap()) if mob else (lambda s: pg.locator(s).first.click())
@@ -39,7 +39,7 @@ for name,(w,h,mob) in {'desk':(1280,800,False),'phone':(390,820,True)}.items():
     pg.wait_for_timeout(300); print(' double tap in RSI panel -> settings', pg.is_visible('#settings'), pg.inner_text('#setTitle'))
     tap('#setRemove'); pg.wait_for_timeout(200); print(' removed ->', rows(), pg.evaluate("localStorage.getItem('smc.ind')"))
     # an old user (settings on, no smc.ind) gets the list made from what is on
-    pg.evaluate("localStorage.clear(); localStorage.setItem('smc.fresh','false'); localStorage.setItem('smc.tf', JSON.stringify('1h'))"); pg.reload(); pg.wait_for_timeout(1500)
+    pg.evaluate("localStorage.clear(); localStorage.setItem('smc.fresh','false'); localStorage.setItem('smc.legFold','false'); localStorage.setItem('smc.tf', JSON.stringify('1h'))"); pg.reload(); pg.wait_for_timeout(1500)
     print(' old user rows', rows())
     ctx.close()
 b.close(); pw.stop()

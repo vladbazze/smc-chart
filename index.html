@@ -171,7 +171,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .trend { font: 600 11px var(--font-num); letter-spacing: .04em; white-space: nowrap; }
 .count { font: 500 12px var(--font-num); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.stage { flex: 1; min-height: 0; display: flex; }
+.stage { flex: 1; min-height: 0; display: flex; position: relative; }
 .plot { position: relative; flex: 1; min-width: 0; min-height: 0; }
 #chart { position: absolute; inset: 0; z-index: 1; }
 /* zones drawn under the candles (FVG): the chart's own background is transparent so they show through */
@@ -301,7 +301,32 @@ select.num { width: auto; }
 .fr-note { margin: 0; font-size: 12px; color: var(--muted); }
 .fr-sum { font-size: 12.5px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--raise); }
 .fr-sum b { font-family: var(--font-num); font-weight: 600; }
-.fr-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.fr-list { display: flex; flex-direction: column; }
+/* fractal panel: a compact head that stays put (variants ‹ › , search, fold, close), everything under it scrolls as one */
+#fr .fr-head { padding: 8px 10px; gap: 6px; justify-content: flex-start; }
+#fr .fr-head strong { margin-right: auto; }
+#fr .fr-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#fr .fr-set { display: grid; gap: 8px; padding: 10px; }
+#fr .fr-form { gap: 8px; align-items: center; }
+#fr .fr-form label { display: inline-flex; align-items: center; gap: 5px; text-transform: none; letter-spacing: 0; font-size: 12px; }
+#fr .fr-form .num { width: 60px; }
+#fr .fr-form .seg button { padding: 4px 8px; font-size: 12px; }
+.fr-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.fr-nav { display: inline-flex; align-items: center; gap: 4px; font: 600 12px var(--font-num); white-space: nowrap; }
+@media (orientation: landscape) and (max-height: 540px) { #fr .fr-head strong { display: none; } #fr .fr-nav { margin-right: auto; } }
+.fr-nav[hidden] { display: none; }
+.fr-nav .btn { min-width: 30px; padding: 3px 0; font-size: 15px; line-height: 1; }
+.fr-help summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+.fr-help .fr-note { margin-top: 6px; }
+#fr .fr-sum { padding: 8px 10px; font-size: 12px; }
+#fr .fr-item { padding: 8px 10px; grid-template-columns: 44px 1fr; }
+#fr .fr-score { font-size: 15px; }
+/* folded: just the head, floating over the chart, so the chart gets the whole screen */
+#fr.min { position: absolute; z-index: 30; top: 8px; right: 72px; width: auto; max-height: none; border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .3); }
+#fr.min .fr-head { border-bottom: 0; }
+#fr.min .fr-head strong, #fr.min .fr-body { display: none; }
+#fr.min #frMin { color: var(--accent); }
 .fr-item {
   display: grid; grid-template-columns: 52px 1fr; gap: 2px 10px; text-align: left;
   font: inherit; color: var(--fg); background: transparent; cursor: pointer;
@@ -333,7 +358,7 @@ select.num { width: auto; }
 
 @media (max-width: 760px) {
   .stage { flex-direction: column; }
-  .fractal { width: auto; max-height: 46%; border-left: 0; border-top: 1px solid var(--line); }
+  .fractal { width: auto; max-height: 50%; border-left: 0; border-top: 1px solid var(--line); }
   .fr-pad, .fr-item {
     padding-left: max(16px, env(safe-area-inset-left, 0px));
     padding-right: max(16px, env(safe-area-inset-right, 0px));
@@ -342,6 +367,7 @@ select.num { width: auto; }
 .hdr-btns { display: flex; flex-wrap: wrap; gap: 6px; }
 /* phones on their side: one thin header row, the drawing tools in a column on the left, the rest is chart */
 @media (orientation: landscape) and (max-height: 540px) {
+  .fractal { width: 290px; }
   body { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   header.strip {
     grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px;
@@ -366,7 +392,24 @@ select.num { width: auto; }
   .tools-bar .seg.tools button { min-width: 0; padding: 5px; }
   .tools-bar .check { font-size: 0; justify-content: center; }
   .tools-bar .check input { width: 18px; height: 18px; }
-  .tools-bar .group { display: none; }
+  .tools-bar .group { display: flex; flex-direction: column; gap: 2px; padding-top: 4px; border-top: 1px solid var(--line); }
+  .tools-bar .group .btn, .tools-bar .mag { background: transparent; border-color: transparent; }
+  /* the buttons stay reachable at the right edge, the coin / price / timeframes scroll under them */
+  .hdr-btns { position: sticky; right: 0; z-index: 2; margin-left: auto; padding-left: 6px; background: var(--panel); box-shadow: -10px 0 10px -6px var(--panel); }
+  .hdr-btns .btn { background: transparent; border-color: transparent; padding: 4px 7px; font-size: 14px; }
+  header #symSeg, header #coinBtn .btn-t { display: none; }
+  header .sym { order: 0; } header .quote { order: 1; } header #tf { order: 2; } header .hdr-btns { order: 9; }
+  /* rarer buttons under «Ещё»: tapped, all buttons open as a small sheet with captions at the top right */
+  .hdr-btns .more-item { display: none; }
+  html #moreBtn { display: inline-flex; }
+  html.more-open .hdr-btns {
+    position: fixed; top: calc(4px + env(safe-area-inset-top, 0px)); right: max(4px, env(safe-area-inset-right, 0px)); z-index: 60;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: 330px; padding: 8px;
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
+  }
+  html.more-open .hdr-btns .more-item:not([hidden]) { display: inline-flex; }
+  html.more-open .hdr-btns .btn { justify-content: flex-start; gap: 6px; padding: 7px 8px; }
+  html.more-open .hdr-btns .btn-t { display: inline; font-size: 12px; }
   .stage { grid-column: 2; grid-row: 2; }
   .tools-bar[hidden] ~ .stage { grid-column: 1 / -1; }
   .tools-bar .group .btn { padding: 5px; justify-content: center; }
@@ -752,6 +795,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
 }
 .ind-leg { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+.ind-fold { pointer-events: auto; font: 600 11px var(--font-ui); color: var(--muted); background: color-mix(in srgb, var(--panel) 75%, transparent);
+  border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; margin: 2px 0 2px -4px; cursor: pointer; }
+.ind-fold:hover { color: var(--fg); }
+/* the coin list's sort tabs scroll by themselves instead of widening the list */
+#coinSort { max-width: 100%; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+#coinSort button { flex: none; }
 .ind-row { pointer-events: auto; display: inline-flex; align-items: center; gap: 5px; min-height: 20px; padding: 0 4px; margin-left: -5px;
   border: 1px solid transparent; border-radius: 5px; font: 500 11.5px var(--font-num); color: var(--fg); cursor: default;
   user-select: none; -webkit-user-select: none; touch-action: manipulation; white-space: nowrap; }
@@ -1270,27 +1319,33 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
 
   <aside class="fractal" id="fr" hidden aria-label="Поиск фрактала">
     <div class="fr-pad fr-head">
-      <strong>Поиск фрактала</strong>
-      <button class="btn" id="frClose" aria-label="Закрыть панель">Закрыть</button>
+      <strong>Фрактал</strong>
+      <span class="fr-nav" id="frNav" hidden><button class="btn sm" id="frPrev" aria-label="Предыдущий вариант">‹</button><span id="frPos"></span><button class="btn sm" id="frNext" aria-label="Следующий вариант">›</button></span>
+      <button class="btn sm primary" id="frRun">Найти</button>
+      <button class="btn sm" id="frMin" aria-pressed="false" title="Свернуть панель: график на весь экран, варианты листаются стрелками ‹ ›" aria-label="Свернуть панель">▁</button>
+      <button class="btn sm" id="frClose" aria-label="Закрыть панель">✕</button>
     </div>
-    <div class="fr-pad" style="display:grid;gap:10px">
-      <div class="fr-form">
-        <label for="frN">Окно, свечей<input class="num" id="frN" type="number" min="20" max="600" step="1" value="120"></label>
-        <label for="frH">Вперёд, свечей<input class="num" id="frH" type="number" min="5" max="600" step="1" value="60"></label>
-        <button class="btn primary" id="frRun">Найти</button>
-        <button class="btn" id="frPin" disabled title="Оставить выбранный фрактал на графике свечами: двигать, растягивать, менять размах">Закрепить на графике</button>
-        <button class="btn" id="frPick" title="Отметить на графике начало и конец участка, для которого искать похожие">Выбрать участок на графике</button>
-        <button class="btn" id="frOwn" title="Выделите любой участок свечей сами: копия встанет после последней свечи, её можно двигать, растягивать и менять размах">Свой фрактал</button>
-        <div class="seg" id="frScale" role="group" aria-label="Масштаб проекции" title="Как переносить движения аналога на текущий график">
-          <button data-s="fit" title="Размах подгоняется под текущий участок, сильнее всего по последним свечам">подогнать</button>
-          <button data-s="pct" title="Движения в процентах такие же, как были тогда">в % как тогда</button>
+    <div class="fr-body">
+      <div class="fr-pad fr-set">
+        <div class="fr-form">
+          <label for="frN">окно<input class="num" id="frN" type="number" min="20" max="600" step="1" value="120"></label>
+          <label for="frH">вперёд<input class="num" id="frH" type="number" min="5" max="600" step="1" value="60"></label>
+          <div class="seg" id="frScale" role="group" aria-label="Масштаб проекции" title="Как переносить движения аналога на текущий график">
+            <button data-s="fit" title="Размах подгоняется под текущий участок, сильнее всего по последним свечам">подогнать</button>
+            <button data-s="pct" title="Движения в процентах такие же, как были тогда">в % как тогда</button>
+          </div>
         </div>
+        <div class="fr-acts">
+          <button class="btn sm" id="frPick" title="Отметить на графике начало и конец участка, для которого искать похожие">Участок</button>
+          <button class="btn sm" id="frOwn" title="Выделите любой участок свечей сами: копия встанет после последней свечи, её можно двигать, растягивать и менять размах">Свой фрактал</button>
+          <button class="btn sm" id="frPin" disabled title="Оставить выбранный фрактал на графике свечами: двигать, растягивать, менять размах">Закрепить</button>
+        </div>
+        <div class="fr-note" id="frPickInfo" hidden><span id="frPickText"></span> <button class="btn sm" id="frPickClear">Сбросить</button></div>
+        <details class="fr-help"><summary>Как это работает</summary><p class="fr-note" id="frNote">Берёт последние N свечей текущего таймфрейма и ищет в истории фьючерса участки с такой же формой движения. Уровень цены и размах не важны. Справа свечами показано, как пошла цена после выбранного совпадения (бледные — само совпадение). «Свой фрактал» — выделите участок сами (первую и последнюю свечу), и его копия встанет после последней свечи. «Закрепить на графике» оставляет его как рисунок: его можно двигать, тянуть за последнюю свечу (растянуть по времени) и за крайний хай/лой (размах, дальше цены — зеркально).</p></details>
       </div>
-      <div class="fr-note" id="frPickInfo" hidden><span id="frPickText"></span> <button class="btn sm" id="frPickClear">Сбросить</button></div>
-      <p class="fr-note" id="frNote">Берёт последние N свечей текущего таймфрейма и ищет в истории фьючерса участки с такой же формой движения. Уровень цены и размах не важны. Справа свечами показано, как пошла цена после выбранного совпадения (бледные — само совпадение). «Свой фрактал» — выделите участок сами (первую и последнюю свечу), и его копия встанет после последней свечи. «Закрепить на графике» оставляет его как рисунок: его можно двигать, тянуть за последнюю свечу (растянуть по времени) и за крайний хай/лой (размах, дальше цены — зеркально).</p>
+      <div class="fr-pad fr-sum" id="frSum" hidden></div>
+      <div class="fr-list" id="frList"></div>
     </div>
-    <div class="fr-pad fr-sum" id="frSum" hidden></div>
-    <div class="fr-list" id="frList"></div>
   </aside>
 
   <aside class="fractal" id="sim" hidden aria-label="Тренажёр">
@@ -3990,6 +4045,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function renderList() {
     const list = $('frList');
     list.replaceChildren();
+    // ‹ n / N › in the head: step through the variants without scrolling the list
+    $('frNav').hidden = !fr.results.length;
+    $('frPos').textContent = fr.results.length ? `${fr.sel + 1 || '–'} / ${fr.results.length}` : '';
+    $('frPrev').disabled = fr.sel <= 0; $('frNext').disabled = fr.sel >= fr.results.length - 1;
     fr.results.forEach((x, i) => {
       const btn = document.createElement('button');
       btn.className = 'fr-item';
@@ -4148,6 +4207,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function setPanel(open) {
     if (open) { closeAi(); setSimPanel(false); }
     $('fr').hidden = !open;
+    if (!open) { $('fr').classList.remove('min'); $('frMin').setAttribute('aria-pressed', 'false'); $('frMin').textContent = '▁'; }
     $('frToggle').setAttribute('aria-pressed', open);
     if (!open) clearFractal();
   }
@@ -7165,6 +7225,13 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   applyUi();
   $('frToggle').addEventListener('click', () => setPanel($('fr').hidden));
   $('frClose').addEventListener('click', () => setPanel(false));
+  const frStep = d => { if (!fr.results.length) return; selectResult(Math.max(0, Math.min(fr.results.length - 1, (fr.sel < 0 ? -1 : fr.sel) + d)));
+    const it = $('frList').children[fr.sel]; if (it && !$('fr').classList.contains('min')) it.scrollIntoView({ block: 'nearest' }); };
+  $('frPrev').addEventListener('click', () => frStep(-1));
+  $('frNext').addEventListener('click', () => frStep(1));
+  $('frMin').addEventListener('click', () => { const m = $('fr').classList.toggle('min'); $('frMin').setAttribute('aria-pressed', m);
+    $('frMin').textContent = m ? '▢' : '▁'; $('frMin').setAttribute('aria-label', m ? 'Развернуть панель' : 'Свернуть панель');
+    requestAnimationFrame(() => chart.applyOptions({})); });
   $('frRun').addEventListener('click', runFractal);
   $('frPin').addEventListener('click', pinProjection);
   $('frPick').addEventListener('click', () => setTool('frsel'));
@@ -7796,13 +7863,24 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     return r;
   }
   const bandPaneH = () => chartEl.clientHeight - chart.timeScale().height();
+  const smallScreen = matchMedia('(max-width: 560px), (orientation: landscape) and (max-height: 540px)');
+  const legFolded = () => { const v = store.get('smc.legFold', null); return v == null ? smallScreen.matches : !!v; };
   function renderInd() {
     const top = [], low = [];
     for (const id of indAdded) {
       const x = indById[id];
       if (x.band && x.on() && state.bands && state.bands[x.band]) low.push(indRow(x)); else top.push(indRow(x));
     }
-    $('indLeg').replaceChildren(...top);
+    // a long list folds into one line «▸ Индикаторы · N» (folded by default on phones, where it covered half the chart)
+    if (top.length >= 2) {
+      const folded = legFolded();
+      const f = document.createElement('button');
+      f.className = 'ind-fold'; f.type = 'button';
+      f.setAttribute('aria-expanded', !folded);
+      f.textContent = folded ? `▸ Индикаторы · ${top.length}` : '▾ Свернуть';
+      f.addEventListener('click', () => { store.set('smc.legFold', !legFolded()); renderInd(); });
+      $('indLeg').replaceChildren(f, ...(folded ? [] : top));
+    } else $('indLeg').replaceChildren(...top);
     $('bandLegs').replaceChildren(...low);
     bandLegsAt = '';
     placeBandLegs();
