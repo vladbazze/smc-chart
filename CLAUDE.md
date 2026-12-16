@@ -80,6 +80,9 @@ often in the «Серый» look, and also on a Windows laptop.
   so they never cover the current price + countdown (`drawCountdown`) or each other; the crosshair price (`drawCrossLabel`) goes over all;
   on a phone it shows only while a finger is down (`fingersDown`), so a lifted finger leaves no stray price tag (test105).
   Tag text is black or white by the tag colour's brightness (`inkOn`), so white/yellow levels stay readable.
+- Crosshair colour follows how light the chart's background really is (`setCross` in `applyTheme`: the look, a dark system,
+  or Vlad's own background `bgCfg`): black lines and black scale labels on light charts, light (white 75 %) lines and light-grey
+  labels on dark ones (`cross` {line, tag, ink}, also used by `drawCrossLabel` and other panes' `drawRemoteCross`). Screens: tests/shot122.py.
 - A tap selects a drawing (handles, drag); a double tap opens its settings: `state.calcFor` (position calculator) or
   `state.editFor` (style bar for any other drawing; its ✕ `#swClose` closes the card and keeps the drawing selected).
   A position is the exception: a single tap on it is left to the chart (`flashHint` says so), a double tap picks it, and
