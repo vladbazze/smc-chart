@@ -52,6 +52,9 @@ often in the «Серый» look, and also on a Windows laptop.
 - Trainer (◄ replay + paper trading): `rp` (replay), `accs.live` (`smc.paper`) / `accs.replay`, fills `simSeg`.
 - Position tool (long/short): `posTrack` opens the trade when the price touches the entry, then draws the tracking from
   the left edge; the entry handle moves both entry price and start candle. Calc card on double tap.
+  Labels (selected only) are `fitTag` pills that fit the position's width (≥ 84px): «Тейк % · $» → two lines → % only, 11/10/9 px;
+  take above / stop below the zone; size + R:R in a framed pill between the entry handles, or left of the position when it is
+  narrow (never on the dashed price guides at the right). Screens: tests/shot120.py.
 - Several charts (⊞ «Графики»): the page becomes a host of iframes `index.html?pane=N&s=…&tf=…` (script before the
   chart library; `smc.layout`). `PANE`/`MAIN` in the main script: sync and trainer run only in pane 0; shared crosshair
   and linked coin go through `postMessage`.

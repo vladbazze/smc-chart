@@ -5614,6 +5614,33 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     ctx.fillText(text, x + (small ? 4 : 6), cy + (small ? 3.5 : 4));
   }
 
+  // A label that fits a width: the first variant (full → short; a variant may be two lines) that fits at 11, 10 or 9 px,
+  // centred on cx (cy = its middle); when nothing fits, the last one at 9 px. A clean pill in the UI font, like TradingView.
+  function fitTag(variants, cx, cy, maxW, bg, fg, measureOnly) {
+    const font = css('--font-ui');
+    const size = (lines, fs) => { ctx.font = `600 ${fs}px ${font}`; return Math.max(...lines.map(t => ctx.measureText(t).width)) + fs + 2; };
+    let pick = null;
+    for (const v of variants) {
+      const lines = Array.isArray(v) ? v : [v];
+      for (const fs of [11, 10, 9]) { const w = size(lines, fs); if (w <= maxW) { pick = { lines, fs, w }; break; } }
+      if (pick) break;
+    }
+    if (!pick) { const v = variants[variants.length - 1], lines = Array.isArray(v) ? v : [v]; pick = { lines, fs: 9, w: size(lines, 9) }; }
+    const lh = pick.fs + 3, h = pick.lines.length * lh + 5;
+    pick.h = h;
+    if (measureOnly) return pick;
+    const x = cx - pick.w / 2, top = cy - h / 2;
+    ctx.font = `600 ${pick.fs}px ${font}`;
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, top, pick.w, h, 4); else ctx.rect(x, top, pick.w, h);
+    ctx.fill();
+    ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    pick.lines.forEach((t, i) => ctx.fillText(t, cx, top + 2.5 + lh * (i + 0.5) + 0.5));
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    return pick;
+  }
+
   function drawPosition(d, sel) {
     const g = posGeom(d);
     if (!g) return;
@@ -5652,22 +5679,42 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
 
     const m = posMetrics(d);
     const prec = chartPrec(d.entry);
-    const cx = x1 + w / 2, maxX = x1 + Math.max(w, 1);
-    const off = (y) => (y < ye ? y - 11 : y + 11);
+    const cx = x1 + w / 2;
     if (sel) {   // text only for the position you are working with
-      // prices go to the price scale (drawPosTags); the tool keeps the move in % and the money
-      tag(`Тейк ${pct2(m.tgtPct)} · +${money(m.profitUsd)}`, cx, off(yt), bull, '#fff', x1, null);
-      tag(`Стоп ${pct2(m.stopPct)} · −${money(m.riskUsd)}`, cx, off(ys), bear, '#fff', x1, null);
-      const side = d.type === 'long' ? 'Лонг' : 'Шорт';
+      // prices go to the price scale (drawPosTags); the tool keeps the move in % and the money. Every label fits the
+      // position's width (Vlad: the text ran far past a narrow position on the phone): shorter wording, then a smaller font.
+      const room = Math.max(w - 4, 84);   // a narrow position's labels may be a little wider than it, never long strips
+      const tp = pct2(m.tgtPct), sp = pct2(m.stopPct), pu = `+${money(m.profitUsd)}`, ru = `−${money(m.riskUsd)}`;
+      // a label sits just outside the zone, above the take / below the stop (the other way round for a short)
+      const label = (vars, y, col) => {
+        const k = fitTag(vars, 0, 0, room, col, col, true);
+        fitTag(vars, cx, y < ye ? y - k.h / 2 - 3 : y + k.h / 2 + 3, room, col, inkOn(col));
+      };
+      label([`Тейк ${tp} · ${pu}`, [`Тейк ${tp}`, pu], [tp, pu], tp], yt, bull);
+      label([`Стоп ${sp} · ${ru}`, [`Стоп ${sp}`, ru], [sp, ru], sp], ys, bear);
       const rr = isFinite(m.rr) ? m.rr.toFixed(2) : '—';
-      // at the entry: only the size and R:R, small, so it does not cover the candles
-      tag(`${fmtSize(m.size)} ${baseAsset()} · R:R ${rr}`, cx, ye, css('--panel'), m.valid ? fg : bear, x1, null, true);
+      // at the entry: size and R:R in a small framed pill between the handles, never crossed by the entry line;
+      // a position too narrow for it gets the pill right of its end handle
+      const size = `${fmtSize(m.size)} ${baseAsset()}`, inner = w - 26;
+      const evars = [`${size} · R:R ${rr}${trTxt}`, `${size} · R:R ${rr}`, [size, `R:R ${rr}`], `R:R ${rr}`];
+      let pw = fitTag(evars, 0, 0, Math.max(inner, 30), 0, 0, true), px = cx;
+      if (pw.w > inner) {   // left of the position (the dashed guides to the price scale run on its right), else right
+        pw = fitTag(evars, 0, 0, 96, 0, 0, true);
+        px = x1 - 10 - pw.w / 2 >= 4 ? x1 - 10 - pw.w / 2 : x2 + 10 + pw.w / 2;
+      }
+      const p = fitTag(evars, px, ye, pw.w + 0.5, css('--panel'), m.valid ? fg : bear);
+      ctx.strokeStyle = hexA(fg, 0.35); ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(px - p.w / 2 + 0.5, ye - p.h / 2 + 0.5, p.w - 1, p.h - 1, 4); else ctx.rect(px - p.w / 2, ye - p.h / 2, p.w, p.h);
+      ctx.stroke();
     }
     if (sel && d.locked) drawLockMark((h => h && [h.x, h.y])(posHandles(d)[0]));
     else if (sel) {
       for (const h of posHandles(d)) {
         ctx.fillStyle = css('--bg'); ctx.strokeStyle = h.c; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.rect(h.x - 4.5, h.y - 4.5, 9, 9); ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(h.x - 4.5, h.y - 4.5, 9, 9, 2.5); else ctx.rect(h.x - 4.5, h.y - 4.5, 9, 9);
+        ctx.fill(); ctx.stroke();
       }
     }
   }
