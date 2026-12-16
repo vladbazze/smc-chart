@@ -181,11 +181,26 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .legend b.up { color: var(--bull); } .legend b.down { color: var(--bear); }
 select.num { width: auto; }
 .stylebar {
-  position: absolute; z-index: 4; left: 10px; top: 34px; max-width: calc(100% - 20px);
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22); padding: 6px 8px;
+  position: absolute; z-index: 4; left: 10px; top: 34px; width: 340px; max-width: calc(100% - 20px);
+  max-height: calc(100% - 44px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 0;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28); padding: 0 0 6px;
 }
+/* a compact card like TradingView's: title + actions on top, then one labelled row per kind of setting */
+.sb-head { display: flex; align-items: center; gap: 4px; padding: 7px 8px 7px 12px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.sb-title { font: 600 13px var(--font-ui); color: var(--fg); margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sb-head .sb-ic { min-width: 30px; height: 28px; padding: 0 7px; }
+.sb-head #swTplBtn { font-size: 12px; white-space: nowrap; }
+.sb-head .sw-close { margin-left: 2px; }
+.sb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 7px 12px 0; }
+.sb-row[hidden] { display: none; }
+.sb-lab { width: 56px; flex: none; font-size: 11px; color: var(--muted); letter-spacing: .02em; }
+.sb-row .sb-text { flex: 1; min-width: 0; width: auto; }
+.sb-row .palette, .sb-row .tcol-pal { margin-left: 64px; }
+.stylebar > .fib-tpl, .stylebar > .sb-fib { padding: 7px 12px 0; }
+.stylebar #sbFill { gap: 0; }
+.stylebar .sb-extra { display: block; }
 .swatches { display: flex; gap: 5px; }
 .swatch {
   width: 20px; height: 20px; border-radius: 50%; cursor: pointer; padding: 0;
@@ -205,8 +220,9 @@ select.num { width: auto; }
 .pal-grid .swatch { width: 20px; height: 20px; border-radius: 5px; }
 .pal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .pal-row input[type="color"] { width: 34px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--raise); cursor: pointer; }
-.stylebar .sw-close { margin-left: auto; min-width: 34px; font-size: 15px; }
-.stylebar .seg button { display: inline-grid; place-items: center; min-width: 34px; height: 24px; }
+.stylebar .sw-close { min-width: 30px; font-size: 14px; }
+.stylebar .seg button { display: inline-grid; place-items: center; min-width: 24px; height: 26px; padding: 0 3px; }
+.stylebar .seg button .ln { width: 16px; }
 .sb-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .sb-fib { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex-basis: 100%; }
 .fib-chip { font: 600 11px var(--font-num); padding: 3px 7px; border-radius: 12px; cursor: pointer; background: transparent; border: 1px solid var(--line); color: var(--muted); }
@@ -222,7 +238,7 @@ select.num { width: auto; }
 .fib-tpl input { width: 140px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); font-size: 12px; }
 .sb-fib input { width: 64px; font: 500 12px var(--font-num); color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
 .sb-text { width: 160px; font: 500 12px var(--font-ui); color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
-.sb-extra input[type="range"] { width: 92px; accent-color: var(--accent); }
+.sb-extra input[type="range"] { width: 84px; accent-color: var(--accent); }
 .sb-extra .btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 .ln { display: block; width: 20px; border-top-color: currentColor; border-top-style: solid; }
 .calc {
@@ -1013,7 +1029,18 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     <div id="bandLegs"></div>
     <div class="hint" id="hint" hidden></div>
     <div class="stylebar" id="stylebar" hidden>
-      <div class="swatches" id="swColors" role="group" aria-label="Цвет" hidden></div>
+      <div class="sb-head">
+        <span class="sb-title" id="sbTitle">Рисунок</span>
+        <button class="btn sm sb-ic" id="swTplBtn" aria-expanded="false" title="Шаблоны: сохранить этот вид (цвет, толщину, заливку, подпись) и ставить его одним нажатием">★ шаблон</button>
+        <button class="btn sm sb-ic" id="swAlert" aria-pressed="false" title="Звук и уведомление, когда цена дойдёт до этого рисунка">🔔</button>
+        <button class="btn sm sb-ic sw-lock" id="swLock" aria-pressed="false" title="Заблокировать: рисунок нельзя сдвинуть случайно">🔓</button>
+        <button class="btn sm sb-ic" id="swDel" title="Удалить рисунок" aria-label="Удалить">🗑</button>
+        <button class="btn sm sb-ic sw-close" id="swClose" title="Закрыть настройки (рисунок останется выбранным)" aria-label="Закрыть настройки рисунка">✕</button>
+      </div>
+      <div class="fib-tpl" id="swTpl" hidden role="group" aria-label="Шаблоны рисунка"></div>
+      <div class="sb-row" id="sbLineRow">
+        <span class="sb-lab">Линия</span>
+        <div class="swatches" id="swColors" role="group" aria-label="Цвет" hidden></div>
       <button class="sw-more" id="swMore" aria-expanded="false" title="Цвет"></button>
       <div class="palette" id="swPalette" hidden>
         <div class="pal-grid" id="swGrid" role="group" aria-label="Палитра"></div>
@@ -1023,31 +1050,53 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
           <div class="swatches" id="swRecent"></div>
         </div>
       </div>
-      <div class="seg" id="swWidth" role="group" aria-label="Толщина">
+        <div class="seg" id="swWidth" role="group" aria-label="Толщина">
         <button data-w="1" title="Толщина 1"><span class="ln" style="border-top-width:1px"></span></button>
         <button data-w="2" title="Толщина 2"><span class="ln" style="border-top-width:2px"></span></button>
         <button data-w="3" title="Толщина 3"><span class="ln" style="border-top-width:3px"></span></button>
         <button data-w="4" title="Толщина 4"><span class="ln" style="border-top-width:4px"></span></button>
       </div>
-      <div class="seg" id="swDash" role="group" aria-label="Тип линии">
+        <div class="seg" id="swDash" role="group" aria-label="Тип линии">
         <button data-dash="solid" title="Сплошная"><span class="ln" style="border-top-width:2px"></span></button>
         <button data-dash="dash" title="Пунктир"><span class="ln" style="border-top-width:2px;border-top-style:dashed"></span></button>
         <button data-dash="dot" title="Точки"><span class="ln" style="border-top-width:2px;border-top-style:dotted"></span></button>
       </div>
-      <label class="sb-price" id="sbPrice" hidden title="Точная цена уровня: впишите и нажмите Enter">цена <input id="swPrice" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Цена уровня"></label>
-      <input class="sb-text" id="swText" list="labelHints" maxlength="40" placeholder="Подпись: CHoCH, FVG 4H…" aria-label="Подпись" autocomplete="off">
-      <button class="sw-tcol" id="swTextCol" title="Цвет текста" aria-expanded="false">A</button>
-      <div class="tcol-pal" id="swTextPal" hidden role="group" aria-label="Цвет текста"></div>
+      </div>
+      <div class="sb-row" id="sbPriceRow"><span class="sb-lab">Цена</span><label class="sb-price" id="sbPrice" hidden title="Точная цена уровня: впишите и нажмите Enter"><input id="swPrice" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Цена уровня"></label></div>
+      <div class="sb-row" id="sbTextRow">
+        <span class="sb-lab">Текст</span>
+        <input class="sb-text" id="swText" list="labelHints" maxlength="40" placeholder="Подпись: CHoCH, FVG 4H…" aria-label="Подпись" autocomplete="off">
+        <button class="sw-tcol" id="swTextCol" title="Цвет текста" aria-expanded="false">A</button>
+        <div class="tcol-pal" id="swTextPal" hidden role="group" aria-label="Цвет текста"></div>
+      </div>
       <datalist id="labelHints">
         <option value="CHoCH"><option value="BOS"><option value="MSS"><option value="Ликвидность">
         <option value="FVG 4H"><option value="FVG 1H"><option value="FVG 15m"><option value="OB 4H"><option value="OB 1H">
         <option value="EQH"><option value="EQL"><option value="POC"><option value="Премиум"><option value="Дисконт">
       </datalist>
-      <div class="seg" id="swLabV" role="group" aria-label="Подпись по вертикали" title="Подпись: сверху, по центру, снизу">
+      <div class="sb-row" id="sbLabRow">
+        <span class="sb-lab">Место</span>
+        <div class="seg" id="swLabV" role="group" aria-label="Подпись по вертикали" title="Подпись: сверху, по центру, снизу">
         <button data-v="top" title="Сверху">▲</button><button data-v="mid" title="По центру">●</button><button data-v="bot" title="Снизу">▼</button>
       </div>
-      <div class="seg" id="swLabH" role="group" aria-label="Подпись по горизонтали" title="Подпись: слева, по центру, справа">
+        <div class="seg" id="swLabH" role="group" aria-label="Подпись по горизонтали" title="Подпись: слева, по центру, справа">
         <button data-h="left" title="Слева">◀</button><button data-h="center" title="По центру">●</button><button data-h="right" title="Справа">▶</button>
+      </div>
+      </div>
+      <div class="sb-extra" id="sbExtra">
+        <div class="sb-row" id="sbFillRow">
+          <span class="sb-lab">Заливка</span>
+          <label class="check" id="sbFill" title="Насколько плотная заливка: 0 — без заливки"><input type="range" id="swFill" min="0" max="60" step="2" aria-label="Прозрачность заливки"></label>
+          <button class="sw-tcol sw-fcol" id="swFillCol" title="Цвет заливки" aria-expanded="false" aria-label="Цвет заливки"></button>
+          <button class="btn sm" id="swBorder" title="Контур зоны">контур</button>
+          <button class="btn sm" id="swMid" title="Средняя линия 0,5">0,5</button>
+          <div class="tcol-pal" id="swFillPal" hidden role="group" aria-label="Цвет заливки"></div>
+        </div>
+        <div class="sb-row" id="sbExtRow">
+          <span class="sb-lab">Продлить</span>
+          <button class="btn sm" id="swExtL" title="Продлить влево до края графика">← влево</button>
+          <button class="btn sm" id="swExtR" title="Продлить вправо до края графика">вправо →</button>
+        </div>
       </div>
       <div class="sb-fib" id="sbFib" hidden>
         <span class="label">Уровни</span>
@@ -1065,21 +1114,6 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <div class="fib-pal" id="fibPal" hidden role="group" aria-label="Цвет уровней"></div>
         <div class="fib-tpl" id="fibTpl" hidden role="group" aria-label="Шаблоны Фибоначчи"></div>
       </div>
-      <div class="sb-extra" id="sbExtra">
-        <label class="check" id="sbFill" title="Насколько плотная заливка: 0 — без заливки">заливка <input type="range" id="swFill" min="0" max="60" step="2" aria-label="Прозрачность заливки"></label>
-        <button class="sw-tcol sw-fcol" id="swFillCol" title="Цвет заливки" aria-expanded="false" aria-label="Цвет заливки"></button>
-        <div class="tcol-pal" id="swFillPal" hidden role="group" aria-label="Цвет заливки"></div>
-        <button class="btn sm" id="swBorder" title="Контур зоны">контур</button>
-        <button class="btn sm" id="swMid" title="Средняя линия 0,5">0,5</button>
-        <button class="btn sm" id="swExtL" title="Продлить влево до края графика">← влево</button>
-        <button class="btn sm" id="swExtR" title="Продлить вправо до края графика">вправо →</button>
-      </div>
-      <button class="btn sm" id="swTplBtn" aria-expanded="false" title="Шаблоны: сохранить этот вид (цвет, толщину, заливку, подпись) и ставить его одним нажатием">★ шаблон</button>
-      <button class="btn sm" id="swAlert" aria-pressed="false" title="Звук и уведомление, когда цена дойдёт до этого рисунка">🔔 Алёрт</button>
-      <button class="btn sm sw-lock" id="swLock" aria-pressed="false" title="Заблокировать: рисунок нельзя сдвинуть случайно">🔓</button>
-      <button class="btn sm" id="swDel">Удалить</button>
-      <button class="btn sm sw-close" id="swClose" title="Закрыть настройки (рисунок останется выбранным)" aria-label="Закрыть настройки рисунка">✕</button>
-      <div class="fib-tpl" id="swTpl" hidden role="group" aria-label="Шаблоны рисунка"></div>
     </div>
     <div class="calc" id="calc" hidden>
       <div class="calc-head">
@@ -5158,7 +5192,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         ctx.beginPath(); ctx.moveTo(ax1, (ay1 + by1) / 2); ctx.lineTo(ax2, (ay2 + by2) / 2); ctx.stroke();
         ctx.setLineDash(dash); ctx.globalAlpha = 1; ctx.lineWidth = lw;
       }
-      return [[g.x1, g.y1], [g.x2, g.y2], [g.xm, g.ymo]];
+      // six handles like TradingView: both ends of both lines and the middle of each line
+      return [[g.x1, g.y1], [g.x2, g.y2], [g.x1, g.y1o], [g.x2, g.y2o], [g.xm, (g.y1 + g.y2) / 2], [g.xm, g.ymo]];
     }
     if (d.type === 'hray') {
       let y = yOf(d.p1.p); const x0 = xOfTime(d.p1.t);
@@ -5613,6 +5648,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (d.type === 'channel') {
       const g = chanGeom(d);
       if (g && Math.hypot(g.xm - x, g.ymo - y) < tol) return 'off';
+      // the second line's ends tilt both lines at that end (the width stays); the base line's middle moves only the base
+      if (g && Math.hypot(g.x1 - x, g.y1o - y) < tol) return 'q1';
+      if (g && Math.hypot(g.x2 - x, g.y2o - y) < tol) return 'q2';
+      if (g && Math.hypot(g.xm - x, (g.y1 + g.y2) / 2 - y) < tol) return 'bmid';
       // moving the whole channel: grab it by one of its lines, not by its inside
       if (g) {
         const st = styleOf(d);
@@ -5659,6 +5698,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         : key === 'entry' ? [xOfCandle(d.t1), yOf(d.entry)]
         : key === 'stop' || key === 'target' ? [x, yOf(d[key])]
         : key === 'h' ? [x, yOf(d.p1.p)]
+        : key === 'q1' || key === 'q2' ? (p => [xOfTime(p.t), yOf(p.p + d.off)])(d[key === 'q1' ? 'p1' : 'p2'])
         : d.type === 'rect' ? (h => h ? [h.x, h.y] : null)(rectHandles(d).find(h => h.k === key)) : null;
       if (hp && hp[0] != null && hp[1] != null) { drag.ox = hp[0] - x; drag.oy = hp[1] - y; }
     });
@@ -5736,6 +5776,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     else if (key === 'my1') d.p1 = { t: d.p1.t, p: pt.p };
     else if (key === 'my2') d.p2 = { t: d.p2.t, p: pt.p };
     else if (key === 'off') d.off = pt.p - lineP(d.p1, d.p2, pt.t);
+    else if (key === 'q1') d.p1 = { t: pt.t, p: pt.p - s.off };
+    else if (key === 'q2') d.p2 = { t: pt.t, p: pt.p - s.off };
+    else if (key === 'bmid') {
+      const dp = pt.p - lineP(s.p1, s.p2, pt.t);
+      d.p1 = { t: s.p1.t, p: s.p1.p + dp }; d.p2 = { t: s.p2.t, p: s.p2.p + dp }; d.off = s.off - dp;
+    }
     else if (key === 'bpEnd') {
       // the end candle: stretch or squeeze the pattern in time (its anchor stays)
       const k = d.bars.length - 1 - d.a;
@@ -6409,7 +6455,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (lvl && document.activeElement !== $('swPrice')) $('swPrice').value = d.p1.p.toFixed(chartPrec(d.p1.p));
     $('swAlert').hidden = (!ALERT_UI.includes(d.type) || !!d.band) && !(d.alert && !alertDone(d));   // panel drawings carry no price   // an old alert on another shape can still be switched off
     $('swAlert').setAttribute('aria-pressed', !!(d.alert && !alertDone(d)));
-    $('swAlert').textContent = d.alert && !alertDone(d) ? '🔔 Алёрт вкл.' : '🔔 Алёрт';
+    $('swAlert').textContent = '🔔';
+    $('swAlert').title = d.alert && !alertDone(d) ? 'Алёрт включён — нажмите, чтобы снять' : 'Алёрт: звук и уведомление, когда цена дойдёт до этого рисунка';
     const canText = ['h', 'hray', 'trend', 'ray', 'rect', 'channel', 'circle'].includes(d.type);
     $('swText').hidden = !canText;
     if (canText && document.activeElement !== $('swText')) $('swText').value = d.text || '';
@@ -6426,7 +6473,16 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     $('swMid').setAttribute('aria-pressed', !!st.mid);
     $('swExtL').setAttribute('aria-pressed', !!st.extL);
     $('swExtR').setAttribute('aria-pressed', !!st.extR);
+    // the card's title and its rows: a row with nothing to show goes away
+    $('sbTitle').textContent = d.type === 'pattern' ? ((PATTERNS[d.kind] || {}).name || 'Паттерн') : (SB_TITLES[d.type] || 'Рисунок');
+    $('sbPriceRow').hidden = $('sbPrice').hidden;
+    $('sbTextRow').hidden = $('swText').hidden;
+    $('sbLabRow').hidden = $('swLabV').hidden;
+    $('sbFillRow').hidden = $('sbFill').hidden && $('swBorder').hidden && $('swMid').hidden && $('swFillCol').hidden;
+    $('sbExtRow').hidden = $('swExtL').hidden;
   }
+  const SB_TITLES = { trend: 'Линия тренда', ray: 'Луч', h: 'Уровень', hray: 'Горизонт. луч', channel: 'Канал',
+    path: 'Путь', rect: 'Зона', circle: 'Круг', brush: 'Кисть', fib: 'Фибоначчи', vprof: 'Профиль', barpat: 'Фрактал', proj: 'Проекция' };
   function applyStyle(patch) {
     const d = selectedDrawing();
     if (!d || isPos(d)) return;

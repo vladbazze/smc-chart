@@ -90,6 +90,11 @@ often in the «Серый» look, and also on a Windows laptop.
   `smc.fibTpl` = {def, list:[{name, s}]}, synced; `FIB_TPL_KEYS`): tap = apply, «+ сохранить текущие» names one, ☆/★ makes it the
   start of every new Fibonacci (`newStyle`); seeded with «OTE 0.618–0.705», «Премиум / Дискаунт», «Стандарт». New fib style keys
   must be in `TYPE_OPTS.fib`, as `styleOf` passes only the keys listed there. Test: test107.
+- The style bar (`#stylebar`) is a compact 340px card like TradingView's: a header (`#sbTitle` from `SB_TITLES` / the pattern's
+  name, then ★ шаблон, 🔔, 🔒, 🗑 `#swDel`, ✕) and labelled rows (`.sb-row`: Линия / Цена / Текст / Место / Заливка / Продлить,
+  then the Fibonacci block); `renderStyleBar` hides a row whose controls are all hidden. Test: test113.
+- Channel handles (six, like TradingView): base ends p1 / p2, the second line's ends `q1` / `q2` (tilt that end of both lines,
+  width kept), middle of the second line `off` (width), middle of the base `bmid` (moves only the base). Test: test113.
 - A selected zone (rect) or circle is dragged whole from anywhere inside (`findGrab` → 'body', 'move' cursor); a circle's centre handle
   moves the whole circle too. Another drawing's line inside the zone still wins, so it stays pickable.
 - Touch and big areas (`isArea`: position, zone, circle, volume profile): a finger inside a selected area pans / zooms the chart;
