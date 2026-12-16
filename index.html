@@ -1179,6 +1179,18 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         <label class="check" title="Ширина внешней зоны (× ATR)">внешн. × <input class="num" id="vzOut" type="number" min="0.1" step="0.1"></label>
         <button class="btn sm" id="vzReset" title="Вернуть стандартные настройки для этого таймфрейма">по умолчанию</button>
       </div>
+      <div class="group" data-ind="sess">
+        <label class="check" hidden><input type="checkbox" id="sessOn"> показать</label>
+        <label class="check" title="Сессии бирж или киллзоны ICT (время Нью-Йорка)">вид
+          <select id="sessMode"><option value="sess">сессии</option><option value="kz">киллзоны ICT</option></select></label>
+        <label class="check" title="Прямоугольник от хая до лоя сессии или полоса на всю высоту">
+          <select id="sessBox"><option value="range">хай – лой</option><option value="bg">на всю высоту</option></select></label>
+        <label class="check"><input type="checkbox" id="sessAsia"> Азия</label>
+        <label class="check"><input type="checkbox" id="sessLon"> Лондон</label>
+        <label class="check"><input type="checkbox" id="sessNy"> Нью-Йорк</label>
+        <label class="check" title="Название сессии и её размах в %"><input type="checkbox" id="sessLab"> подписи</label>
+        <span class="check sess-note" id="sessNote"></span>
+      </div>
       <div class="group" data-ind="vzo">
         <label class="check" hidden><input type="checkbox" id="vzOsc" checked> показать</label>
         <label class="check" title="Точки на линии осциллятора: свеча вышла за внутреннюю полосу VZ-канала и закрылась обратно"><input type="checkbox" id="vzDots" checked> точки</label>
@@ -1659,10 +1671,27 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
 
   // ---------- chart ----------
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  // dates with the day of the week (Vlad): «Пн 15» on the time axis, «Ср 16 дек ’26 14:00» under the crosshair.
+  // Bar times are already shifted to local time (TZ), so they are read as UTC here.
+  const WD = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'], MON = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+  const tsDate = t => new Date((typeof t === 'object' ? Date.UTC(t.year, t.month - 1, t.day) / 1000 : t) * 1000);
+  const p2 = n => String(n).padStart(2, '0');
+  function tickFmt(t, type) {
+    const d = tsDate(t);
+    if (type === 0) return String(d.getUTCFullYear());
+    if (type === 1) return MON[d.getUTCMonth()];
+    if (type === 2) return `${WD[d.getUTCDay()]} ${d.getUTCDate()}`;
+    return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`;
+  }
+  function crossTimeFmt(t) {
+    const d = tsDate(t), day = `${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MON[d.getUTCMonth()]} ’${String(d.getUTCFullYear()).slice(2)}`;
+    return (TF_SEC[state.tf] || 0) >= 86400 ? day : `${day} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`;
+  }
   const chart = LightweightCharts.createChart($('chart'), {
     autoSize: true,
     crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-    timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 15 },
+    localization: { locale: 'ru-RU', timeFormatter: crossTimeFmt },
+    timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 15, tickMarkFormatter: tickFmt },
     rightPriceScale: { scaleMargins: { top: 0.08, bottom: 0.08 } },
   });
   // The zones under the candles (FVG, the fills of zones and positions) are painted on the #underlay canvas, then copied into the
@@ -5071,6 +5100,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         ctx.save();
         ctx.beginPath(); ctx.rect(0, 0, paneW, state.priceClip.h); ctx.clip();
         try {
+          if (sessCfg.on) drawSessions(paneW, state.priceClip.h); else sessLabels = [];
           if (fvgCfg.on) drawFvgs(paneW);
           if (msCfg.on) drawStructure();
           if (volCfg.sp) drawSpikeLevels(paneW);
@@ -5082,6 +5112,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       const priceH = paneH * Math.min(1, ...bandTops);
       ctx.beginPath(); ctx.rect(0, 0, paneW, priceH); ctx.clip();
       if (fvgCfg.on) drawFvgLabels(); else fvgLabels = [];
+      if (sessCfg.on) drawSessLabels();
       drawFractalBand(priceH);
       if (fr.ghost) { ctx.save(); strokeBarPat(fr.ghost, true); ctx.restore(); }
       drawAiBand(priceH);
@@ -5166,6 +5197,112 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       ctx.fillStyle = l.color; ctx.fillText(l.text, l.x, l.y);
     }
     ctx.globalAlpha = 1;
+  }
+  // ---------- trading sessions (Vlad) ----------
+  // Exchange sessions in each exchange's own time (summer time handled by Intl), or ICT kill zones in New York time.
+  // A box from the session's high to its low (or a stripe of full height) under the candles; caption on the overlay.
+  const sessCfg = Object.assign({ on: false, mode: 'sess', box: 'range', asia: true, lon: true, ny: true, lab: true }, store.get('smc.sess', {}));
+  const SESS = {
+    sess: [
+      { g: 'asia', name: 'Азия', short: 'Аз', zone: 'Asia/Tokyo', from: [9, 0], to: [18, 0], col: '#9b6cf0' },
+      { g: 'lon', name: 'Лондон', short: 'Лон', zone: 'Europe/London', from: [8, 0], to: [17, 0], col: '#2f80ed' },
+      { g: 'ny', name: 'Нью-Йорк', short: 'NY', zone: 'America/New_York', from: [8, 0], to: [17, 0], col: '#f2994a' },
+    ],
+    kz: [
+      { g: 'asia', name: 'Азия KZ', short: 'Аз', zone: 'America/New_York', from: [20, 0], to: [0, 0], col: '#9b6cf0' },
+      { g: 'lon', name: 'Лондон KZ', short: 'Лон', zone: 'America/New_York', from: [2, 0], to: [5, 0], col: '#2f80ed' },
+      { g: 'ny', name: 'NY AM KZ', short: 'AM', zone: 'America/New_York', from: [7, 0], to: [10, 0], col: '#f2994a' },
+      { g: 'ny', name: 'NY PM KZ', short: 'PM', zone: 'America/New_York', from: [13, 30], to: [16, 0], col: '#eb5757' },
+    ],
+  };
+  const tzFmt = {}, sessWin = new Map();
+  let sessLabels = [];
+  function zoneOffset(zone, ms) {
+    const f = tzFmt[zone] || (tzFmt[zone] = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }));
+    const p = Object.fromEntries(f.formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+    return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - Math.floor(ms / 60000) * 60000;
+  }
+  // a wall-clock time in a zone → unix seconds
+  function zonedUtc(y, m, d, h, mi, zone) {
+    const g = Date.UTC(y, m, d, h, mi);
+    let r = g - zoneOffset(zone, g);
+    const o2 = zoneOffset(zone, r);
+    if (g - o2 !== r) r = g - o2;
+    return r / 1000;
+  }
+  // the session windows of one calendar day (cached), in chart time (bars are shifted to local time by TZ)
+  function sessDay(mode, y, m, d) {
+    const key = `${mode}|${y}-${m}-${d}`;
+    let w = sessWin.get(key);
+    if (w) return w;
+    w = SESS[mode].map(x => {
+      const s0 = zonedUtc(y, m, d, x.from[0], x.from[1], x.zone);
+      let e0 = zonedUtc(y, m, d, x.to[0], x.to[1], x.zone);
+      if (e0 <= s0) e0 = zonedUtc(y, m, d + 1, x.to[0], x.to[1], x.zone);   // through midnight
+      return { x, s: s0 + TZ, e: e0 + TZ };
+    });
+    if (sessWin.size > 3000) sessWin.clear();
+    sessWin.set(key, w);
+    return w;
+  }
+  const firstBarAt = t => { const B = state.bars; let lo = 0, hi = B.length; while (lo < hi) { const m = (lo + hi) >> 1; if (B[m].time < t) lo = m + 1; else hi = m; } return lo; };
+  function drawSessions(paneW, paneH) {
+    sessLabels = [];
+    const B = state.bars, sec = TF_SEC[state.tf] || 0;
+    $('sessNote').textContent = sec >= 86400 ? 'на дневках сессий не видно: выберите таймфрейм 4H и меньше' : '';
+    if (!B.length || sec >= 86400 || isDom(state.sym)) return;
+    const ts = chart.timeScale(), r = ts.getVisibleLogicalRange();
+    if (!r) return;
+    const i0 = Math.max(0, Math.floor(r.from) - 1), i1 = Math.min(B.length - 1, Math.ceil(r.to) + 1);
+    if (i1 < i0) return;
+    const sp = ts.options().barSpacing, seen = new Set();
+    for (let day = Math.floor((B[i0].time - TZ) / 86400) - 1; day <= Math.floor((B[i1].time - TZ) / 86400) + 1; day++) {
+      const dt = new Date(day * 86400000);
+      for (const w of sessDay(sessCfg.mode, dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate())) {
+        if (!sessCfg[w.x.g] || seen.has(w.x.name + w.s)) continue;
+        seen.add(w.x.name + w.s);
+        let a = firstBarAt(w.s), b = firstBarAt(w.e) - 1;
+        // a candle longer than the session (4H) still shows it on the candle it falls in
+        if (a > b && a > 0 && B[a - 1].time + sec > w.s) a = b = a - 1;
+        if (a > b || b < i0 || a > i1) continue;
+        let hi = -Infinity, lo = Infinity;
+        for (let k = a; k <= b; k++) { hi = Math.max(hi, B[k].high); lo = Math.min(lo, B[k].low); }
+        const xa = xOfLogical(a), xb = xOfLogical(b);
+        if (xa == null || xb == null) continue;
+        const x1 = xa - sp / 2, x2 = xb + sp / 2;
+        const full = sessCfg.box === 'bg';
+        const y1 = full ? 0 : yOf(hi), y2 = full ? paneH : yOf(lo);
+        if (y1 == null || y2 == null) continue;
+        ctx.globalAlpha = full ? 0.07 : 0.1; ctx.fillStyle = w.x.col;
+        ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+        if (!full) {
+          ctx.globalAlpha = 0.55; ctx.strokeStyle = w.x.col; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+          ctx.strokeRect(Math.round(x1) + 0.5, Math.round(y1) + 0.5, Math.round(x2 - x1) - 1, Math.round(y2 - y1) - 1);
+          ctx.setLineDash([]);
+        }
+        ctx.globalAlpha = 1;
+        if (sessCfg.lab) sessLabels.push({ x: x1 + 3, y: full ? 14 : y1 - 4, w: x2 - x1, name: w.x.name, short: w.x.short, pct: lo > 0 ? (hi / lo - 1) * 100 : 0, col: w.x.col, live: B[b].time + sec > Date.now() / 1000 + TZ && w.e > Date.now() / 1000 + TZ });
+      }
+    }
+  }
+  // captions above the session boxes (never on the candles: the box top is the session's high)
+  function drawSessLabels() {
+    ctx.save();
+    ctx.font = `600 10px ${css('--font-ui')}`; ctx.textBaseline = 'alphabetic';
+    const placed = [];
+    for (const l of sessLabels) {
+      const full = `${l.name} · ${l.pct.toFixed(2).replace('.', ',')}%`;
+      // narrow sessions (a phone, a zoomed-out chart) get the short name only, the size in % only when it fits the box
+      const t = ctx.measureText(full).width <= l.w - 4 ? full : ctx.measureText(l.name).width <= l.w + 8 ? l.name : l.short;
+      if (l.w < 10) continue;
+      // overlapping sessions (London and New York share hours): a caption that would run into another goes a line up
+      const tw = ctx.measureText(t).width;
+      for (let k = 0; k < 4 && placed.some(r => l.x < r.x2 + 4 && l.x + tw > r.x1 - 4 && Math.abs(r.y - l.y) < 12); k++) l.y -= 12;
+      placed.push({ x1: l.x, x2: l.x + tw, y: l.y });
+      ctx.lineWidth = 3; ctx.strokeStyle = css('--bg'); ctx.globalAlpha = 0.85; ctx.strokeText(t, l.x, l.y);
+      ctx.globalAlpha = 1; ctx.fillStyle = css('--label-text') || l.col; ctx.fillText(t, l.x, l.y);
+    }
+    ctx.restore();
   }
   function drawFvgs(paneW) {
     fvgLabels = [];
@@ -7928,6 +8065,16 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (!(v >= 2 && v <= 50)) return;
     msCfg.len = v; store.set('smc.ms', msCfg); computeStructure();
   });
+  // trading sessions
+  const saveSess = () => store.set('smc.sess', sessCfg);
+  $('sessOn').checked = sessCfg.on; $('sessMode').value = sessCfg.mode; $('sessBox').value = sessCfg.box;
+  for (const [id, k] of [['sessAsia', 'asia'], ['sessLon', 'lon'], ['sessNy', 'ny'], ['sessLab', 'lab']]) {
+    $(id).checked = !!sessCfg[k];
+    $(id).addEventListener('change', e => { sessCfg[k] = e.target.checked; saveSess(); });
+  }
+  $('sessOn').addEventListener('change', e => { sessCfg.on = e.target.checked; saveSess(); });
+  $('sessMode').addEventListener('change', e => { sessCfg.mode = e.target.value; saveSess(); if (typeof renderInd === 'function') renderInd(); });
+  $('sessBox').addEventListener('change', e => { sessCfg.box = e.target.value; saveSess(); });
   // walls (big limit orders)
   const saveWall = () => store.set('smc.walls', wallCfg);
   $('wallOn').checked = wallCfg.on; $('wallK').value = wallCfg.k; $('wallRange').value = wallCfg.range; $('wallN').value = wallCfg.n;
@@ -7956,6 +8103,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // Showing = the old checkbox (fvgOn, rsiOn…), so every compute path stays as it was; added = smc.ind (order of adding).
   const INDS = [
     { id: 'fvg', cat: 'SMC', name: 'FVG — имбалансы', short: 'FVG', desc: 'Гэпы между свечами, открытые и закрытые', keys: 'fvg imbalance имбаланс гэп', chk: 'fvgOn', on: () => fvgCfg.on, par: () => (+fvgCfg.min ? fvgCfg.min + '%' : '') },
+    { id: 'sess', cat: 'SMC', name: 'Торговые сессии', short: 'Сессии', desc: 'Азия, Лондон, Нью-Йорк: время и диапазон каждой сессии; или киллзоны ICT', keys: 'sessions session сессии сессия killzone киллзоны азия лондон нью-йорк ict', chk: 'sessOn', on: () => sessCfg.on, par: () => (sessCfg.mode === 'kz' ? 'киллзоны' : '') },
     { id: 'ms', cat: 'SMC', name: 'Структура BOS / CHoCH', short: 'BOS / CHoCH', desc: 'Сломы структуры по свингам', keys: 'bos choch mss структура слом swing', chk: 'msOn', on: () => msCfg.on, par: () => String(msCfg.len) },
     { id: 'vol', cat: 'Объём и дельта', name: 'Объём', desc: 'Столбики объёма внизу', keys: 'volume объем', chk: 'volOn', on: () => volCfg.vol, band: 'vol' },
     { id: 'vp', cat: 'Объём и дельта', name: 'Профиль объёма экрана', short: 'Профиль объёма', desc: 'POC и зона стоимости 70% по видимой части графика', keys: 'volume profile poc vah val профиль', chk: 'vpOn', on: () => volCfg.vp },
@@ -9700,7 +9848,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // Synced: drawings of every symbol, indicator settings, drawing style, calculator, footprint steps.
   // Kept per device: symbol and timeframe on screen, panel layout, the Claude API key.
   const SYNC_FILE = 'smc-chart-sync.json';
-  const SYNC_KEYS = ['smc.drawTpl', 'smc.div', 'smc.alertLog', 'smc.fibTpl', 'smc.ind', 'smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.flags', 'smc.flagNames', 'smc.sheets', 'smc.alertKey', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc', 'smc.walls'];
+  const SYNC_KEYS = ['smc.drawTpl', 'smc.div', 'smc.alertLog', 'smc.fibTpl', 'smc.ind', 'smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.flags', 'smc.flagNames', 'smc.sheets', 'smc.alertKey', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc', 'smc.walls', 'smc.sess'];
   const isSyncKey = k => SYNC_KEYS.includes(k) || k.startsWith('smc.draw.') || k.startsWith('smc.fpq.');
   const sync = Object.assign({ token: '', login: '', gist: '', rev: 0, dirty: false, at: 0 }, store.get('smc.sync', {}));
   const saveSync = () => { try { localStorage.setItem('smc.sync', JSON.stringify(sync)); } catch {} };
@@ -9945,7 +10093,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       else if (m.smc === 'maxed') $('layMax').textContent = m.i === PANE.i ? 'Вернуть все графики' : 'Развернуть этот график';
     });
     // changes made on another chart: drawings of the same coin and the look apply in place, indicator settings reload the chart
-    const RELOAD_KEYS = ['smc.drawTpl', 'smc.fibTpl', 'smc.div', 'smc.ind', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.style', 'smc.bg', 'smc.walls'];
+    const RELOAD_KEYS = ['smc.drawTpl', 'smc.fibTpl', 'smc.div', 'smc.ind', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.style', 'smc.bg', 'smc.walls', 'smc.sess'];
     let reloadTimer = null;
     const takeDrawings = () => {
       if (drag.on || brush.on || state.pending) { setTimeout(takeDrawings, 600); return; }

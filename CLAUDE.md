@@ -23,6 +23,15 @@ often in the «Серый» look, and also on a Windows laptop.
   - `let ctx` is swapped to `uctx` while under-candle things are drawn; `underFill(paint)` paints fills there.
 - `render()` runs every animation frame and redraws the overlay.
 - Future dates on the time axis: whitespace `futureSeries` (`FUTURE_BARS`).
+- Dates carry the weekday (Vlad): `tickFmt` on the time axis («Пн 15», month «дек», year), `crossTimeFmt` under the crosshair
+  («Ср 16 дек ’26 14:00», no time from 1D). Bar times are shifted to local time (`TZ`), so both read them as UTC.
+- Trading sessions (indicator `sess` in `INDS`, group SMC, off by default, `sessCfg` = `smc.sess`, synced): `SESS.sess` = Азия
+  09–18 Tokyo, Лондон 08–17 London, Нью-Йорк 08–17 New York, each in its own zone with summer time (`zonedUtc` / `zoneOffset` via
+  Intl); `SESS.kz` = ICT kill zones in New York time (Азия 20–00, Лондон 02–05, NY AM 07–10, NY PM 13:30–16). `sessDay` caches a
+  day's windows in chart time; `drawSessions` (under the candles) draws a dashed box from the session high to its low, or a stripe
+  of full height (`box` 'bg'); hidden from 1D (`#sessNote` says so) and on dominance charts. Captions «Лондон · 1,86%» go above the box
+  (`drawSessLabels`, overlay): % only when it fits the box, short names (Аз / Лон / NY / AM / PM) on narrow boxes, a caption that
+  would hit another goes a line up. Settings: вид, хай – лой / на всю высоту, Азия / Лондон / Нью-Йорк, подписи. Screens: tests/shot124.py.
 - Bottom panels (volume, delta, RSI, VZ oscillator) share the pane; heights in `bandH` (`smc.bandh`).
   The candles never run over them: `maskPrim`, a primitive on an empty series created right after the candles and before
   the panels' series, paints the chart background (`pageBg()` when the chart's own is transparent) over the panels' area.
