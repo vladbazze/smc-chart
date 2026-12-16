@@ -175,6 +175,10 @@ often in the «Серый» look, and also on a Windows laptop.
   op × 0.45) and `style.hollow` (bodies as outlines), in `TYPE_OPTS.barpat`. Style card row «Свечи» (`#swBpOp`, `#swBpHollow`)
   for a pinned one; the panel's «свечи» (`#frOp`, `#frHollow`, `frLook`) sets the preview and every later pin (`bpLook` =
   `styleCfg.byType.barpat`). Screens: tests/shot121.py.
+  Time / size by buttons (Vlad: fit the found one himself, not only move it): «Время − ×n +» and «Размах − ×n + ⇅ сброс»
+  (`bpAdjust` ×1.15 a press, `bpShow`; factors against `bpBase` = `step0` / the TF and `k0` = the found scale) in the style card
+  (`#sbBpTime`, `#sbBpAmp`) and in the panel for the found one before pinning (`#frSize` on `fr.ghost`, `renderFrSize`; the pin keeps
+  it). Selected handles are chips ↔ (end, stretch) and ↕ (extreme, size). Test: tests/shot123.py.
   The panel (`#fr`): a compact head (‹ `#frPrev` n / N `#frPos` › `#frNext` to step through variants, «Найти», «▁» `#frMin`, ✕);
   everything under it (`.fr-body`: окно / вперёд / scale, Участок / Свой фрактал / Закрепить, «Как это работает» folded, the
   summary, the list) scrolls as one, so it works in a phone held sideways in fullscreen. Folded (`#fr.min`) = just the head

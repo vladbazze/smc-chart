@@ -313,6 +313,12 @@ select.num { width: auto; }
 #fr .fr-look input[type=range] { width: 110px; }
 .sb-val { font: 600 11px var(--font-num); color: var(--muted); min-width: 32px; }
 #sbBpRow input[type=range] { width: 110px; }
+.bp-size { gap: 4px !important; flex-wrap: wrap; align-items: center; }
+.bp-size .btn { min-width: 30px; padding: 3px 6px; }
+.bp-size .sb-val { text-align: center; min-width: 44px; }
+.fr-lab { font-size: 12px; color: var(--muted); min-width: 48px; }
+.fr-br { flex-basis: 100%; height: 0; }
+#frSize[aria-disabled="true"] { opacity: 0.45; pointer-events: none; }
 #fr .fr-form .seg button { padding: 4px 8px; font-size: 12px; }
 .fr-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .fr-nav { display: inline-flex; align-items: center; gap: 4px; font: 600 12px var(--font-num); white-space: nowrap; }
@@ -1267,6 +1273,16 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
           <span class="sb-val" id="swBpVal"></span>
           <button class="btn sm" id="swBpHollow" title="Пустые свечи: только контур тела, настоящие свечи видно сквозь них">пустые</button>
         </div>
+        <div class="sb-row bp-size" id="sbBpTime">
+          <span class="sb-lab">Время</span>
+          <button class="btn sm" data-bp="t-" title="Сжать по времени">−</button><span class="sb-val" data-bpv="t"></span><button class="btn sm" data-bp="t+" title="Растянуть по времени">+</button>
+        </div>
+        <div class="sb-row bp-size" id="sbBpAmp">
+          <span class="sb-lab">Размах</span>
+          <button class="btn sm" data-bp="k-" title="Движения меньше">−</button><span class="sb-val" data-bpv="k"></span><button class="btn sm" data-bp="k+" title="Движения больше">+</button>
+          <button class="btn sm" data-bp="flip" title="Зеркально: рост становится падением">⇅</button>
+          <button class="btn sm" data-bp="reset" title="Вернуть время и размах как было">сброс</button>
+        </div>
         <div class="sb-row" id="sbExtRow">
           <span class="sb-lab">Продлить</span>
           <button class="btn sm" id="swExtL" title="Продлить влево до края графика">← влево</button>
@@ -1348,6 +1364,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
           <label for="frOp" title="Насколько плотные свечи фрактала: левее — прозрачнее">свечи<input type="range" id="frOp" min="5" max="100" step="5" aria-label="Плотность свечей фрактала"></label>
           <span class="sb-val" id="frOpVal"></span>
           <button class="btn sm" id="frHollow" aria-pressed="false" title="Пустые свечи: только контур, настоящие свечи видно сквозь них">пустые</button>
+        </div>
+        <div class="fr-form bp-size" id="frSize">
+          <span class="fr-lab">время</span><button class="btn sm" data-bp="t-" title="Сжать по времени">−</button><span class="sb-val" data-bpv="t"></span><button class="btn sm" data-bp="t+" title="Растянуть по времени">+</button>
+          <span class="fr-br"></span><span class="fr-lab">размах</span><button class="btn sm" data-bp="k-" title="Движения меньше">−</button><span class="sb-val" data-bpv="k"></span><button class="btn sm" data-bp="k+" title="Движения больше">+</button>
+          <button class="btn sm" data-bp="flip" title="Зеркально">⇅</button><button class="btn sm" data-bp="reset" title="Вернуть как было">сброс</button>
         </div>
         <div class="fr-acts">
           <button class="btn sm" id="frPick" title="Отметить на графике начало и конец участка, для которого искать похожие">Участок</button>
@@ -4122,10 +4143,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     // of the stretch at today's price; after «Закрепить» it can be moved, stretched in time and scaled up / down.
     const lastT = c.times[c.N - 1];
     fr.ghost = {
-      type: 'barpat', bars: x.ohlc, a: c.N - 1, p1: { t: lastT, p: Math.exp(c.lastL) }, step: step(), k: +bk.toFixed(4),
+      type: 'barpat', bars: x.ohlc, a: c.N - 1, p1: { t: lastT, p: Math.exp(c.lastL) }, step: step(), k: +bk.toFixed(4), k0: +bk.toFixed(4),
       score: Math.round(x.r * 100), tf: state.tf, from: x.from, to: x.to, style: bpLook(),
     };
     $('frPin').disabled = false;
+    renderFrSize();
     const l0 = timeToLogical(c.times[0]), l1 = timeToLogical(c.times[c.N - 1]);
     if (l0 != null && l1 != null) chart.timeScale().setVisibleLogicalRange({ from: l0 - 10, to: l1 + c.H + 8 });
   }
@@ -4148,6 +4170,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     fitSeries.setData([]); projSeries.setData([]); fr.fit = fr.proj = null; fr.ghost = null;
     if (r) ts.setVisibleLogicalRange(r);
     const b = $('frPin'); if (b) b.disabled = true;
+    if ($('frSize')) renderFrSize();
   }
   // keep the chosen projection on the chart as a drawing: it stays after the panel is closed, a reload or a timeframe switch
   function pinProjection() {
@@ -4184,6 +4207,26 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const ampXY = amp ? [xa + (amp.i - d.a) * dx, P(amp.v)] : null;
     return { bars: out, dx, xa, w: Math.max(1, Math.min(14, Math.abs(dx) * 0.62)), end: [last.x, last.yc], amp: ampXY, ampV: amp && amp.v,
       l: Math.min(...out.map(b => b.x)), r: Math.max(...out.map(b => b.x)), t: Math.min(...out.map(b => b.yt)), b: Math.max(...out.map(b => b.yb)) };
+  }
+  // Time and size of a fractal by buttons (the style card for a pinned one, the panel for the found one before it is pinned),
+  // easier on a phone than finding the end / extreme handles. Factors are shown against how it was found.
+  const bpBase = d => d.step0 || TF_SEC[d.tf] || step();
+  function bpAdjust(d, a) {
+    if (!d) return;
+    const base = bpBase(d), k0 = Math.abs(d.k0 ?? 1) || 1, f = 1.15;
+    if (a === 't+' || a === 't-') d.step = Math.min(base * 10, Math.max(base * 0.1, d.step * (a === 't+' ? f : 1 / f)));
+    else if (a === 'k+' || a === 'k-') d.k = Math.sign(d.k || 1) * Math.min(10, Math.max(0.1, Math.abs(d.k) * (a === 'k+' ? f : 1 / f)));
+    else if (a === 'flip') d.k = -d.k;
+    else if (a === 'reset') { d.step = base; d.k = d.k0 ?? 1; }   // as found, unmirrored too
+    d.step = Math.round(d.step); d.k = +d.k.toFixed(4);
+  }
+  function bpShow(root, d) {
+    if (!d) return;
+    const k0 = Math.abs(d.k0 ?? 1) || 1;
+    for (const el of root.querySelectorAll('[data-bpv]')) {
+      el.textContent = el.dataset.bpv === 't' ? '×' + (d.step / bpBase(d)).toFixed(2) : '×' + (Math.abs(d.k) / k0).toFixed(2) + (d.k < 0 ? ' ⇅' : '');
+    }
+    for (const b of root.querySelectorAll('[data-bp="flip"]')) b.setAttribute('aria-pressed', d.k < 0);
   }
   // the look of a new fractal (panel preview, «Закрепить», «Свой фрактал»): the last one chosen
   function bpLook() {
@@ -5553,6 +5596,17 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       if (isPos(d)) { drawPosition(d, sel); return; }
       const handles = strokeDrawing(d, null, sel);
       if (sel && d.locked) drawLockMark(handles[0]);
+      else if (sel && d.type === 'barpat') {
+        // the fractal's handles say what they do: ↔ stretch in time (last candle), ↕ size of the moves (farthest extreme)
+        ctx.save();
+        ctx.font = `700 12px ${css('--font-ui')}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        handles.forEach(([x, y], i) => {
+          ctx.fillStyle = css('--panel'); ctx.strokeStyle = css('--accent'); ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - 10, y - 10, 20, 20, 5) : ctx.rect(x - 10, y - 10, 20, 20); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = css('--accent'); ctx.fillText(i ? '↕' : '↔', x, y + 0.5);
+        });
+        ctx.restore();
+      }
       else if (sel) {
         ctx.fillStyle = css('--bg'); ctx.strokeStyle = styleOf(d).color; ctx.lineWidth = 1.5;
         for (const [x, y] of handles) { ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
@@ -6393,7 +6447,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (!isPos(d) || state.calcFor !== d.id) {
       card.hidden = true;
       if (isPos(d) && !drag.on && d.locked) setHint('Позиция заблокирована 🔒 · двойное нажатие — калькулятор, там её можно разблокировать');
-      else if (d && d.type === 'barpat' && !drag.on && !d.locked) setHint(matchMedia('(pointer: coarse)').matches ? 'Фрактал: удержите палец внутри — двигать · последняя свеча — растянуть · крайний хай/лой — размах' : 'Фрактал: тяните внутри — двигать · последнюю свечу — растянуть по времени · крайний хай/лой — размах (за цену — зеркально)');
+      else if (d && d.type === 'barpat' && !drag.on && !d.locked) setHint(matchMedia('(pointer: coarse)').matches ? 'Фрактал: удержите палец внутри — двигать · ↔ — растянуть · ↕ — размах · двойной тап — точно кнопками' : 'Фрактал: тяните внутри — двигать · ↔ — растянуть по времени · ↕ — размах (за цену — зеркально) · двойной клик — точно кнопками');
       else if (isPos(d) && !drag.on) setHint(matchMedia('(pointer: coarse)').matches ? 'Позиция: тяните уголки · удержите палец внутри — переместить целиком · двойное нажатие — калькулятор' : 'Тяните позицию за рамку и уголки · двойное нажатие — калькулятор и цвета');
       else if (state.baseHint && /^(Тяните позицию|Позиция: тяните|Позиция заблокирована|Фрактал: )/.test(state.baseHint)) setHint('');
       return;
@@ -6694,6 +6748,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     $('swExtL').hidden = $('swExtR').hidden = !has('extL');
     $('sbExtra').hidden = !['fill', 'border', 'mid', 'extL', 'op'].some(has);
     $('sbBpRow').hidden = !has('op');
+    $('sbBpTime').hidden = $('sbBpAmp').hidden = !has('op');
+    if (has('op')) bpShow($('sbBpTime').parentElement, d);
     if (has('op')) {
       if (document.activeElement !== $('swBpOp')) $('swBpOp').value = Math.round(st.op * 100);
       $('swBpVal').textContent = Math.round(st.op * 100) + '%';
@@ -6772,6 +6828,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('swFill').addEventListener('input', e => applyStyle({ fill: +e.target.value / 100 }));
   $('swBorder').addEventListener('click', () => toggle('border'));
   $('swBpOp').addEventListener('input', e => applyStyle({ op: +e.target.value / 100 }));
+  for (const id of ['sbBpTime', 'sbBpAmp']) $(id).addEventListener('click', e => {
+    const b = e.target.closest('[data-bp]'), d = selectedDrawing();
+    if (!b || !d || d.type !== 'barpat' || d.locked) return;
+    bpAdjust(d, b.dataset.bp); saveDrawings(); renderStyleBar();
+  });
   $('swBpHollow').addEventListener('click', () => toggle('hollow'));
   $('swMid').addEventListener('click', () => toggle('mid'));
   $('swExtL').addEventListener('click', () => toggle('extL'));
@@ -7346,6 +7407,18 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     $('frHollow').setAttribute('aria-pressed', l.hollow);
   }
   $('frOp').addEventListener('input', e => frLook({ op: +e.target.value / 100 }));
+  // the found fractal itself (before «Закрепить»): stretch / scale / mirror it, the pin keeps it as it is then
+  $('frSize').addEventListener('click', e => {
+    const b = e.target.closest('[data-bp]');
+    if (!b || !fr.ghost) return;
+    bpAdjust(fr.ghost, b.dataset.bp); renderFrSize();
+  });
+  function renderFrSize() {
+    $('frSize').setAttribute('aria-disabled', !fr.ghost);
+    if (fr.ghost) bpShow($('frSize'), fr.ghost);
+    else for (const el of $('frSize').querySelectorAll('[data-bpv]')) el.textContent = '×1.00';
+  }
+  renderFrSize();
   $('frHollow').addEventListener('click', () => frLook({ hollow: !bpLook().hollow }));
   renderFrLook();
   $('frPick').addEventListener('click', () => setTool('frsel'));
