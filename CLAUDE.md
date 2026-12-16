@@ -32,8 +32,8 @@ often in the «Серый» look, and also on a Windows laptop.
   3–4 candles apart count — his BTC 4H 5 Dec example; 5 = TV), neighbouring RSI pivots lb–60 apart; bullish = RSI higher low
   while the candle low at the second pivot is lower, bearish the mirror. The line joins the RSI pivots (not RSI at a price
   swing: that looked random). Only near overbought / oversold (zone 0 / 5 default / 10 / 'all'). No hidden ones, no volume
-  divergences, no captions or BUY / SELL (all tried, dropped). `drawDivs` lights the RSI OB / OS zone between the pivots and
-  draws the line + dots (#16c784 / #ff3b5c). Test: test110.
+  divergences, no captions or BUY / SELL (all tried, dropped). `drawDivs` draws only the line + its two dots (#16c784 / #ff3b5c);
+  the lit OB / OS zone between the pivots was dropped too. Test: test110.
 - Indicators like TradingView (`INDS`): ⚙ «Индикаторы» opens `#indPop`, a searchable list by group; a tap adds / removes
   (`indAdd` / `indRemove`, added list `smc.ind`, synced). Added ones are listed top left under the OHLC legend (`#indLeg`), a bottom
   panel's at its panel top (`#bandLegs`, `placeBandLegs`; RSI's live value goes there instead of the canvas label): eye hides,

@@ -2663,8 +2663,6 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (!divs.length || !state.bands) return;
     const ts = chart.timeScale(), r = ts.getVisibleLogicalRange();
     if (!r) return;
-    const y100 = rsiCfg.on ? rsiSeries.priceToCoordinate(100) : null, y70 = rsiCfg.on ? rsiSeries.priceToCoordinate(70) : null;
-    const y30 = rsiCfg.on ? rsiSeries.priceToCoordinate(30) : null, y0 = rsiCfg.on ? rsiSeries.priceToCoordinate(0) : null;
     for (const d of divs) {
       if (d.i2 < r.from || d.i1 > r.to) continue;
       const onRsi = d.kind === 'rsi';
@@ -2674,11 +2672,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       const a = s.priceToCoordinate(d.v1), c = s.priceToCoordinate(d.v2);
       if (x1 == null || x2 == null || a == null || c == null) continue;
       const col = DIV_COL[d.kind][d.dir];
-      if (onRsi && y100 != null && y70 != null && y30 != null && y0 != null) {
-        const zt = d.dir < 0 ? y100 : y30, zb = d.dir < 0 ? y70 : y0;
-        ctx.globalAlpha = 0.24; ctx.fillStyle = col;
-        ctx.fillRect(Math.min(x1, x2), Math.min(zt, zb), Math.abs(x2 - x1), Math.abs(zb - zt));
-      }
+      // just the line and its two dots: Vlad dropped the lit OB / OS zone between the pivots
       ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2;
       ctx.setLineDash([]);
       ctx.beginPath(); ctx.moveTo(x1, a); ctx.lineTo(x2, c); ctx.stroke();
