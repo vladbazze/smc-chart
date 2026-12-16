@@ -13,7 +13,7 @@ def tag_px(y):
     im=Image.open(io.BytesIO(pg.screenshot(clip={'x':X+W+2,'y':y-12,'width':box['width']-W-4,'height':24}))).convert('RGB')
     return sum(1 for p in im.get_flattened_data() if abs(p[0]-0x13)<6 and abs(p[1]-0x17)<6 and abs(p[2]-0x22)<6)
 x,y=X+150,Y+300
-pg.evaluate("(() => { window.__lab=[]; const o=CanvasRenderingContext2D.prototype.fillRect; CanvasRenderingContext2D.prototype.fillRect=function(a,b,c,d){ if(this.fillStyle==='#131722') window.__lab.push(Math.round(b)); return o.apply(this,arguments); }; })()")
+pg.evaluate("(() => { window.__lab=[]; const o=CanvasRenderingContext2D.prototype.fillRect; CanvasRenderingContext2D.prototype.fillRect=function(a,b,c,d){ if(this.fillStyle==='#131722'||this.fillStyle==='#000000'||this.fillStyle==='#d1d4dc') window.__lab.push(Math.round(b)); return o.apply(this,arguments); }; })()")
 pg.touchscreen.tap(x,y); pg.wait_for_timeout(100)
 # the phone case: the chart keeps its last crosshair point after the finger is gone
 pg.evaluate("__s.hoverXY={x:150,y:300}; window.__lab=[]"); pg.wait_for_timeout(300)
