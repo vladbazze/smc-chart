@@ -826,7 +826,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
 .ind-row.off .nm, .ind-row.off .pr { opacity: .45; }
 .ind-row.off .ib.eye { display: inline-flex; }
 #bandLegs { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 4; }
-#bandLegs .ind-row { position: absolute; left: 13px; }
+#bandLegs .ind-row { position: absolute; left: 13px; background: color-mix(in srgb, var(--bg) 72%, transparent); }   /* readable over the panel's lines */
 @media (max-width: 560px) { .ind-row { font-size: 10.5px; min-height: 24px; } .ind-row .ib { width: 26px; height: 24px; } }
 .settings.ind-pop { left: 50%; right: auto; transform: translateX(-50%); width: min(440px, calc(100% - 16px)); display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
 .settings.ind-pop > * { flex: none; }
@@ -851,6 +851,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
 .settings .group > .label { flex-basis: 100%; }
 .settings { overflow-x: hidden; }
 /* «Стены»: settings as a tidy 3-column (phone: 2) grid of «name … value», exchanges in two columns */
+.md-note { flex-basis: 100%; font-size: 11.5px; line-height: 1.4; color: var(--muted); white-space: normal; }
+.md-note:empty { display: none; }
+.md-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 2px; vertical-align: -1px; }
+.ind-row .val i { font-style: normal; }
 .settings .group[data-ind="walls"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; }
 .group[data-ind="walls"] > label.check { justify-content: space-between; min-width: 0; }
 .group[data-ind="walls"] > label.check .num { width: 54px; }
@@ -1153,6 +1157,46 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       <div class="group" data-ind="sp">
         <label class="check" hidden><input type="checkbox" id="spOn" checked> всплески</label>
         <label class="check" title="Во сколько раз дельта должна быть больше средней за последние 50 свечей">порог × <input class="num" id="spK" type="number" min="1.2" max="10" step="0.1" value="2.5"></label>
+      </div>
+      <div class="group md-set" data-ind="cvd">
+        <label class="check" hidden><input type="checkbox" id="cvdOn"> показать</label>
+        <label class="check" title="С какого момента копить: со всей загруженной истории или заново с начала каждого дня / недели">сброс
+          <select id="cvdReset" aria-label="Сброс CVD"><option value="none">нет</option><option value="day">каждый день</option><option value="week">каждую неделю</option></select></label>
+        <label class="check">вид <select id="cvdView" aria-label="Вид CVD"><option value="line">линия</option><option value="bars">свечи</option></select></label>
+        <span class="md-note">Дельта каждой свечи (покупки минус продажи по рынку) складывается свеча за свечой. Считается по свечам Binance — вся история и в реальном времени.</span>
+      </div>
+      <div class="group md-set" data-ind="tk">
+        <label class="check" hidden><input type="checkbox" id="tkOn"> показать</label>
+        <label class="check" title="Сколько свечей брать вместе: их покупки и продажи складываются, потом делятся">сглаживание
+          <select id="tkSm" aria-label="Сглаживание"><option value="1">нет</option><option value="3">3 свечи</option><option value="5">5 свечей</option><option value="10">10 свечей</option></select></label>
+        <span class="md-note">Рыночные покупки ÷ рыночные продажи в свече: выше 1 — покупателей больше. То же, что «Taker Buy/Sell» на Binance, только по свечам графика — вся история.</span>
+      </div>
+      <div class="group md-set" data-ind="oi">
+        <label class="check" hidden><input type="checkbox" id="oiOn"> показать</label>
+        <label class="check">в <select id="oiUnit" aria-label="Единицы открытого интереса"><option value="coin">монетах</option><option value="usd">долларах</option></select></label>
+        <label class="check">вид <select id="oiView" aria-label="Вид открытого интереса"><option value="bars">свечи</option><option value="line">линия</option></select></label>
+        <span class="md-note" id="oiNote"></span>
+      </div>
+      <div class="group md-set" data-ind="ls">
+        <label class="check" hidden><input type="checkbox" id="lsOn"> показать</label>
+        <label class="check" title="Топ-трейдеры Binance (20% счетов с самыми большими позициями): объём лонгов ÷ объём шортов"><input type="checkbox" id="lsTop"> <i class="md-dot" style="background:#f0b90b"></i>топ-трейдеры, позиции</label>
+        <label class="check" title="Топ-трейдеры: сколько из них в лонге ÷ сколько в шорте (по числу счетов)"><input type="checkbox" id="lsTopA"> <i class="md-dot" style="background:#b37feb"></i>топ-трейдеры, счета</label>
+        <label class="check" title="Все трейдеры Binance (толпа): сколько счетов в лонге ÷ сколько в шорте"><input type="checkbox" id="lsGlob"> <i class="md-dot" style="background:#3d8bff"></i>все трейдеры (толпа)</label>
+        <span class="md-note" id="lsNote"></span>
+      </div>
+      <div class="group md-set" data-ind="fund">
+        <label class="check" hidden><input type="checkbox" id="fundOn"> показать</label>
+        <span class="md-note" id="fundNote"></span>
+      </div>
+      <div class="group md-set" data-ind="liq">
+        <label class="check" hidden><input type="checkbox" id="liqOn"> показать</label>
+        <span class="md-note" id="liqNote"></span>
+      </div>
+      <div class="group md-set" data-ind="book">
+        <label class="check" hidden><input type="checkbox" id="bookOn"> показать</label>
+        <label class="check" title="Насколько далеко от цены считать заявки. Binance отдаёт 1000 уровней стакана: у BTC это около ±0,3%, дальше заявок не видно">глубина ±
+          <select id="bookRange" aria-label="Глубина стакана"><option value="0.25">0,25%</option><option value="0.5">0,5%</option><option value="1">1%</option><option value="2">2%</option></select></label>
+        <span class="md-note" id="bookNote"></span>
       </div>
       <div class="group" data-ind="rsi">
         <label class="check" hidden><input type="checkbox" id="rsiOn" checked> показать</label>
@@ -1765,6 +1809,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
   const volCfg = Object.assign({ vol: ON, vp: false, fp: false, step: 0, delta: ON, fpMode: 'vol', dh: ON, sp: ON, spK: 2.5, vdiv: ON }, store.get('smc.vol', {}));
   const deltaSeries = chart.addHistogramSeries({ priceScaleId: 'delta', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
+  // futures market data panels (Vlad): all off by default; their order under the volume, top to bottom
+  const MD_BANDS = ['cvd', 'tk', 'oi', 'ls', 'fund', 'liq', 'book'];
+  const mdCfg = Object.assign({ cvd: false, cvdReset: 'none', cvdView: 'line', tk: false, tkSm: 1, oi: false, oiUnit: 'coin', oiView: 'bars',
+    ls: false, lsTop: true, lsTopA: false, lsGlob: true, fund: false, liq: false, book: false, bookRange: 0.5 }, store.get('smc.md', {}));
   const rsiCfg = Object.assign({ on: ON, len: 14, type: 'wilder', div: true }, store.get('smc.rsi', {}));
   // divergences are their own indicator now; those who had them on RSI or volume keep them
   // zone: how near RSI 70 / 30 a divergence must happen (0 = inside the zone, 5 = from 65 / 35, 'all' = anywhere)
@@ -1806,6 +1854,21 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   const vzDS = chart.addLineSeries({ ...vzOpts, lineWidth: 1, color: 'rgba(255,224,130,0.7)' });
   const vzKS = chart.addLineSeries({ ...vzOpts, lineWidth: 2 });
   const vzLevels = [];
+  // series of the market data panels, each on its panel's own scale (CVD and OI: a line or candles, whichever is chosen)
+  const mdOpts = { lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false };
+  const volFmt = { type: 'volume' }, ratioFmt = { type: 'price', precision: 2, minMove: 0.01 };
+  const cvdLineS = chart.addLineSeries({ ...mdOpts, priceScaleId: 'cvd', lineWidth: 1.5, priceFormat: volFmt });
+  const cvdBarS = chart.addCandlestickSeries({ ...mdOpts, priceScaleId: 'cvd', borderVisible: false, wickVisible: false, priceFormat: volFmt });
+  // a baseline series fills from its line to the base: the base must stay inside the panel, or the fill runs over the others
+  const withBase = base => orig => { const r = orig(); if (r && r.priceRange) { r.priceRange.minValue = Math.min(r.priceRange.minValue, base); r.priceRange.maxValue = Math.max(r.priceRange.maxValue, base); } return r; };
+  const tkS = chart.addBaselineSeries({ ...mdOpts, priceScaleId: 'tk', baseValue: { type: 'price', price: 1 }, lineWidth: 1.5, priceFormat: ratioFmt, autoscaleInfoProvider: withBase(1) });
+  const oiBarS = chart.addCandlestickSeries({ ...mdOpts, priceScaleId: 'oi', borderVisible: false, wickVisible: false, priceFormat: volFmt });
+  const oiLineS = chart.addLineSeries({ ...mdOpts, priceScaleId: 'oi', lineWidth: 1.5, priceFormat: volFmt });
+  const lsS = Object.fromEntries(['top', 'topA', 'glob'].map(k => [k, chart.addLineSeries({ ...mdOpts, priceScaleId: 'ls', lineWidth: 1.5, priceFormat: ratioFmt })]));
+  const fundS = chart.addHistogramSeries({ ...mdOpts, priceScaleId: 'fund', priceFormat: { type: 'price', precision: 4, minMove: 0.0001 } });
+  const liqUpS = chart.addHistogramSeries({ ...mdOpts, priceScaleId: 'liq', priceFormat: volFmt });
+  const liqDnS = chart.addHistogramSeries({ ...mdOpts, priceScaleId: 'liq', priceFormat: volFmt });
+  const bookS = chart.addBaselineSeries({ ...mdOpts, priceScaleId: 'book', baseValue: { type: 'price', price: 0 }, lineWidth: 1.5, priceFormat: { type: 'price', precision: 1, minMove: 0.1 }, autoscaleInfoProvider: withBase(0) });
 
   // chart background and grid (Оформление → Фон / Сетка): 'theme' keeps the look's own canvas
   const bgCfg = Object.assign({ mode: 'theme', c1: '#131722', c2: '#2a2e39', grid: 'both', gc: null }, store.get('smc.bg', {}));
@@ -1939,7 +2002,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // Drawings on a bottom panel (d.band = 'rsi' | 'vol' | 'delta' | 'vzo') keep that panel's value instead of a price:
   // while one is drawn, picked or moved, coordBand points yOf / pointFromXY at that panel's own scale.
   let coordBand = null;
-  const coordSer = () => (coordBand && ({ vol: volSeries, delta: deltaSeries, rsi: rsiSeries, vzo: vzKS })[coordBand]) || series;
+  const bandSeries = id => ({ vol: volSeries, delta: deltaSeries, rsi: rsiSeries, vzo: vzKS,
+    cvd: mdCfg.cvdView === 'bars' ? cvdBarS : cvdLineS, tk: tkS, oi: mdCfg.oiView === 'line' ? oiLineS : oiBarS,
+    ls: mdCfg.lsTop ? lsS.top : mdCfg.lsGlob ? lsS.glob : lsS.topA, fund: fundS, liq: liqUpS, book: bookS })[id];
+  const coordSer = () => (coordBand && bandSeries(coordBand)) || series;
   const yOf = p => coordSer().priceToCoordinate(p);
   const withBand = (b, fn) => { const sv = coordBand; coordBand = b || null; try { return fn(); } finally { coordBand = sv; } };
   // tools that can go on a panel (levels, lines, zones…; not positions, Fibonacci, profiles or alerts)
@@ -1971,7 +2037,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     return Date.now() < restHold;
   }
   async function getJson(url) {
-    const bin = url.startsWith(REST);
+    const bin = url.startsWith('https://fapi.binance.com');   // /fapi and /futures/data: the same IP limits
     if (bin && restHeld()) throw 'hold';
     const r = await fetch(url);
     if (bin && (r.status === 429 || r.status === 418)) {
@@ -2242,6 +2308,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       computeSpikes(); state.spikesN = state.bars.length - 1;
       refreshRsi();
       computeVZ(true);
+      mdLoad();
       updateQuote();
       legendIdx = null; renderLegend();
       if (rp.on) {
@@ -2298,6 +2365,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       computeSpikes(); state.spikesN = state.bars.length - 1;
       refreshRsi();
       computeVZ(true);
+      mdOlder();
     } catch {
       // try again on the next scroll
     } finally {
@@ -2327,8 +2395,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   function applyBar(bar) {
     const bars = state.bars, last = bars[bars.length - 1];
+    let fresh = false;
     if (last && bar.time === last.time) bars[bars.length - 1] = bar;
     else if (!last || bar.time > last.time) {
+      fresh = true;
       bars.push(bar); state.times.push(bar.time);
       if (--state.futureLeft < FUTURE_BARS / 2) setFuture();
       // with empty future candles the library no longer scrolls on a new candle by itself:
@@ -2342,6 +2412,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (volCfg.vol) volSeries.update(volPoint(bar));
     if (volCfg.dh) deltaSeries.update(deltaPoint(bar));
     if (rsiCfg.on) updateRsiLast();
+    if (fresh) mdRefresh(); else mdTickBar();
     updateQuote();
     if (legendIdx == null) renderLegend();
     scheduleFvg();
@@ -2505,21 +2576,28 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     volSeries.setData(volCfg.vol ? state.bars.map(volPoint) : []);
     deltaSeries.setData(volCfg.dh ? state.bars.map(deltaPoint) : []);
     layoutBands();
+    mdRefresh();
   }
   // bottom bands, top to bottom: volume, delta, RSI; the candles make room for whatever is on
   // heights of the bottom panels (share of the chart); the top edge of each panel can be dragged
-  const BAND_DEF = { vol: 0.12, delta: 0.10, rsi: 0.15, vzo: 0.15 };
+  const BAND_DEF = { vol: 0.12, delta: 0.10, cvd: 0.12, tk: 0.10, oi: 0.12, ls: 0.12, fund: 0.09, liq: 0.10, book: 0.10, rsi: 0.15, vzo: 0.15 };
+  // many panels at once would squeeze the candles away: together they take at most this share of the chart
+  const BAND_MAX = 0.62;
   const bandH = Object.assign({ ...BAND_DEF }, store.get('smc.bandh', {}));
   function layoutBands() {
     const bands = [];
     if (volCfg.vol) bands.push(['vol', bandH.vol]);
     if (volCfg.dh) bands.push(['delta', bandH.delta]);
+    for (const id of MD_BANDS) if (mdCfg[id]) bands.push([id, bandH[id]]);
     if (rsiCfg.on) bands.push(['rsi', bandH.rsi]);
     if (vzCfg.osc) bands.push(['vzo', bandH.vzo]);
-    const total = bands.reduce((a, b) => a + b[1], 0);
+    const raw = bands.reduce((a, b) => a + b[1], 0), k = raw > BAND_MAX ? BAND_MAX / raw : 1;
+    state.bandK = k;
+    const total = raw * k;
     let top = 1 - total;
     state.bands = {};
-    for (const [id, h] of bands) {
+    for (const [id, h0] of bands) {
+      const h = h0 * k;
       chart.priceScale(id).applyOptions({ scaleMargins: { top: top + 0.012, bottom: Math.max(0, 1 - top - h + 0.004) } });
       state.bands[id] = { top, h };
       top += h;
@@ -2682,6 +2760,445 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (state.bars.length) refreshRsi(); });
 
+
+  // ---------- futures market data under the chart (Vlad) ----------
+  // All from Binance's free API. CVD and taker buy / sell come from the candles themselves (all history, live). Open interest
+  // and the long / short ratios come from /futures/data: Binance keeps only the last 30 days, in steps from 5 minutes.
+  // Funding: the paid rates and the current estimate. Liquidations (the forceOrder stream: Binance sends at most one per second,
+  // the largest) and the balance of the order book exist only while the app is open: they are kept per minute on this device.
+  const FDATA = 'https://fapi.binance.com/futures/data';
+  const MD_PERIOD = { '1m': '5m', '5m': '5m', '15m': '15m', '1h': '1h', '4h': '4h', '1d': '1d' };
+  const MD_EP = { oi: 'openInterestHist', top: 'topLongShortPositionRatio', topA: 'topLongShortAccountRatio', glob: 'globalLongShortAccountRatio' };
+  const MD_LS = { top: { cfg: 'lsTop', name: 'топ', col: '#f0b90b' }, topA: { cfg: 'lsTopA', name: 'топ счета', col: '#b37feb' }, glob: { cfg: 'lsGlob', name: 'все', col: '#3d8bff' } };
+  const mdCache = new Map();   // `${kind}|${symbol}|${period}` (funding: `fund|${symbol}`) → { pts: [{ t (chart time), v, u }], at, err }
+  const md = { busy: new Set(), sym: '', oiNow: null, fundEst: null, fundNext: 0, vals: {}, cvdBase: 0, live: null, liqWs: null, liqRetry: 0,
+    bookCov: null, bookUsd: null, ticks: 0, soon: 0 };
+  const saveMd = () => store.set('smc.md', mdCfg);
+  const mdOk = () => !isDom(state.symbol) && state.bars.length > 0;
+  const mdKey = (k, sym = state.symbol) => k === 'fund' ? `fund|${sym}` : `${k}|${sym}|${MD_PERIOD[state.tf]}`;
+  const mdPts = k => (mdCache.get(mdKey(k)) || {}).pts || [];
+  const mdErr = k => (mdCache.get(mdKey(k)) || {}).err || null;
+  const mdPer = () => TF_SEC[MD_PERIOD[state.tf]] || 3600;
+  const mdNum = (v, d) => v.toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const mdBig = v => {
+    const a = Math.abs(v), s = v < 0 ? '−' : '';
+    return s + (a >= 1e9 ? mdNum(a / 1e9, 2) + 'B' : a >= 1e6 ? mdNum(a / 1e6, a >= 1e7 ? 1 : 2) + 'M' : a >= 1e3 ? mdNum(a / 1e3, 1) + 'K' : mdNum(a, a >= 100 ? 0 : 2));
+  };
+  const mdLeft = ms => { const s = Math.max(0, Math.round((ms - Date.now() - srvOffset) / 1000)), p = v => String(v).padStart(2, '0'); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s % 3600 / 60))}:${p(s % 60)}`; };
+  // which /futures/data series the panels need now
+  function mdNeed() {
+    const out = [];
+    if (mdCfg.oi) out.push('oi');
+    if (mdCfg.ls) for (const [k, x] of Object.entries(MD_LS)) if (mdCfg[x.cfg]) out.push(k);
+    return out;
+  }
+  function mdMerge(key, add, err) {
+    const e = mdCache.get(key) || { pts: [], at: 0, err: null };
+    if (add && add.length) {
+      const m = new Map(e.pts.map(p => [p.t, p]));
+      for (const p of add) m.set(p.t, p);
+      e.pts = [...m.values()].sort((a, b) => a.t - b.t);
+    }
+    e.at = Date.now(); e.err = e.pts.length ? null : err || null;
+    mdCache.set(key, e);
+  }
+  // a snapshot of Binance: OI and the ratios at `timestamp` (the latest is the start of the current period)
+  const mdPoint = (k, x) => ({ t: Math.round(x.timestamp / 1000) + TZ, v: +(k === 'oi' ? x.sumOpenInterest : x.longShortRatio), u: k === 'oi' ? +x.sumOpenInterestValue : undefined });
+  const mdUrl = (k, sym, extra) => `${FDATA}/${MD_EP[k]}?symbol=${sym}&period=${MD_PERIOD[state.tf]}&${extra}`;
+  // the history of one series: pages of 500 back from now (or from the oldest one kept), as far back as the candles go
+  async function mdHist(k, sym, pages) {
+    const key = mdKey(k, sym);
+    if (md.busy.has(key)) return;
+    md.busy.add(key);
+    try {
+      const have = mdCache.get(key), per = mdPer();
+      const want = Math.max(state.bars.length ? state.bars[0].time - TZ : 0, Date.now() / 1000 - 30 * 86400 + per);
+      let end = have && have.pts.length ? (have.pts[0].t - TZ) * 1000 - 1 : 0, got = [];
+      for (let p = 0; p < pages; p++) {
+        if (end && end / 1000 < want) break;
+        const j = await getJson(mdUrl(k, sym, 'limit=500' + (end ? '&endTime=' + end : '')));
+        if (!Array.isArray(j) || !j.length) break;
+        got = j.map(x => mdPoint(k, x)).concat(got);
+        if (j.length < 500 || j[0].timestamp / 1000 <= want) break;
+        end = j[0].timestamp - 1;
+      }
+      mdMerge(key, got, 'нет данных');
+    } catch (e) { mdMerge(key, null, e === 'hold' ? 'пауза Binance' : 'нет данных'); }
+    finally { md.busy.delete(key); }
+  }
+  // the newest snapshots of a series already loaded (a long gap loads it again)
+  async function mdLatest(k, sym) {
+    const key = mdKey(k, sym), e = mdCache.get(key);
+    if (!e || !e.pts.length) return mdHist(k, sym, 6);
+    if (md.busy.has(key)) return;
+    const miss = Math.ceil((Date.now() / 1000 + TZ - e.pts[e.pts.length - 1].t) / mdPer()) + 1;
+    if (miss > 450) { mdCache.delete(key); return mdHist(k, sym, 6); }
+    if (miss < 2 && Date.now() - e.at < 50e3) return;
+    md.busy.add(key);
+    try { const j = await getJson(mdUrl(k, sym, 'limit=' + Math.max(2, miss))); if (Array.isArray(j)) mdMerge(key, j.map(x => mdPoint(k, x))); }
+    catch {} finally { md.busy.delete(key); }
+  }
+  // funding: the rates Binance paid (every 8 hours, some coins 4 or 1), newest 1000 and older pages as far as the candles go
+  async function mdFundHist(sym, latest) {
+    const key = mdKey('fund', sym);
+    if (md.busy.has(key)) return;
+    md.busy.add(key);
+    try {
+      const first = state.bars.length ? (state.bars[0].time - TZ) * 1000 : 0;
+      let end = 0, got = [];
+      for (let p = 0; p < (latest ? 1 : 3); p++) {
+        const j = await getJson(`${REST}/fundingRate?symbol=${sym}&limit=${latest ? 5 : 1000}` + (end ? '&endTime=' + end : ''));
+        if (!Array.isArray(j) || !j.length || (end && j[j.length - 1].fundingTime > end)) break;
+        got = j.map(x => ({ t: Math.round(x.fundingTime / 1000) + TZ, v: +x.fundingRate })).concat(got);
+        if (j.length < 1000 || j[0].fundingTime <= first) break;
+        end = j[0].fundingTime - 1;
+      }
+      mdMerge(key, got, 'нет данных');
+    } catch (e) { mdMerge(key, null, e === 'hold' ? 'пауза Binance' : 'нет данных'); }
+    finally { md.busy.delete(key); }
+  }
+  async function mdPremium(sym) {
+    try {
+      const j = await getJson(`${REST}/premiumIndex?symbol=${sym}`);
+      if (sym === state.symbol && j && j.nextFundingTime) { md.fundEst = +j.lastFundingRate; md.fundNext = +j.nextFundingTime; }
+    } catch {}
+  }
+  async function mdOiNow(sym) {
+    try {
+      const j = await getJson(`${REST}/openInterest?symbol=${sym}`);
+      if (sym === state.symbol && j && j.openInterest != null) md.oiNow = { v: +j.openInterest, at: Date.now() };
+    } catch {}
+  }
+
+  // ----- live data of this device: liquidations and the book balance, per minute (chart time), the last 3 days -----
+  const LIVE_KEEP = 3 * 86400;
+  function mdLiveLoad(sym) {
+    const d = store.get('smc.live.' + sym, null) || {};
+    return { sym, liq: new Map(d.liq || []), book: new Map(d.book || []), cov: d.cov || [], dirty: false };
+  }
+  function mdLiveSave() {
+    const L = md.live;
+    if (!L || !L.dirty) return;
+    const old = Math.floor(Date.now() / 1000) + TZ - LIVE_KEEP;
+    for (const m of [L.liq, L.book]) for (const k of m.keys()) if (k < old) m.delete(k);
+    L.cov = L.cov.filter(c => c[1] >= old);
+    L.dirty = false;
+    try { localStorage.setItem('smc.live.' + L.sym, JSON.stringify({ liq: [...L.liq], book: [...L.book], cov: L.cov })); } catch {}
+  }
+  // the minutes the liquidation stream was listened to: outside them a panel shows nothing rather than a false zero
+  function mdCover() {
+    const L = md.live;
+    if (!L) return;
+    const now = Math.floor((Date.now() + srvOffset) / 1000) + TZ, last = L.cov[L.cov.length - 1];
+    if (last && now - last[1] <= 90) last[1] = now; else L.cov.push([now, now]);
+    L.dirty = true;
+  }
+  function mdLiqOpen() {
+    clearTimeout(md.liqRetry);
+    if (md.liqWs) { const w = md.liqWs; md.liqWs = null; w.onclose = null; w.onerror = null; try { w.close(); } catch {} }
+    if (!mdCfg.liq || !md.live || md.live.sym !== state.symbol || rp.on) return;
+    const sym = state.symbol, ws = new WebSocket(WS + sym.toLowerCase() + '@forceOrder');
+    md.liqWs = ws;
+    ws.onopen = () => { if (md.liqWs === ws) mdCover(); };
+    ws.onmessage = ev => {
+      let o; try { o = JSON.parse(ev.data).o; } catch { return; }
+      const L = md.live;
+      if (md.liqWs !== ws || !o || o.s !== sym || !L || L.sym !== sym) return;
+      const usd = (+o.z || +o.q || 0) * (+o.ap || +o.p || 0);
+      if (!(usd > 0)) return;
+      const m = Math.floor(o.T / 60000) * 60 + TZ, cur = L.liq.get(m) || [0, 0];
+      cur[o.S === 'SELL' ? 0 : 1] += usd;   // a forced SELL closes a long, a forced BUY a short
+      L.liq.set(m, cur); mdCover();
+      mdSoon();
+    };
+    ws.onclose = () => { if (md.liqWs === ws) { md.liqWs = null; md.liqRetry = setTimeout(mdLiqOpen, 5000); } };
+    ws.onerror = () => ws.close();
+  }
+  // the book within ±range % of the mid price: (bids − asks) / (bids + asks), in % of the money on both sides
+  async function mdBookTick(sym) {
+    if (!mdCfg.book || rp.on || !md.live || md.live.sym !== sym) return;
+    try {
+      const j = await getJson(`${REST}/depth?symbol=${sym}&limit=1000`);
+      const L = md.live;
+      if (sym !== state.symbol || !L || L.sym !== sym || !j || !j.bids || !j.bids.length || !j.asks.length) return;
+      const mid = (+j.bids[0][0] + +j.asks[0][0]) / 2;
+      const cov = Math.min(1 - +j.bids[j.bids.length - 1][0] / mid, +j.asks[j.asks.length - 1][0] / mid - 1) * 100;
+      const R = Math.max(0.01, Math.min(+mdCfg.bookRange || 0.5, cov)), lo = mid * (1 - R / 100), hi = mid * (1 + R / 100);
+      let b = 0, a = 0;
+      for (const [p, q] of j.bids) { if (+p < lo) break; b += +p * +q; }
+      for (const [p, q] of j.asks) { if (+p > hi) break; a += +p * +q; }
+      if (b + a <= 0) return;
+      const m = Math.floor((Date.now() + srvOffset) / 60000) * 60 + TZ, cur = L.book.get(m) || [0, 0];
+      cur[0] += (b - a) / (b + a) * 100; cur[1]++;
+      L.book.set(m, cur); L.dirty = true;
+      md.bookCov = R; md.bookUsd = [b, a];
+    } catch {}
+  }
+
+  // ----- onto the candles: one value per candle, aligned with state.bars -----
+  // a snapshot series: the value at each candle's close (the last snapshot at or before it); the open candle: `liveLast`
+  function mdSnap(pts, field, liveLast) {
+    const B = state.bars, n = B.length, sec = step(), per = mdPer(), out = new Array(n).fill(null);
+    let j = -1;
+    for (let i = 0; i < n; i++) {
+      const end = B[i].time + sec;
+      while (j + 1 < pts.length && pts[j + 1].t <= end) j++;
+      if (i === n - 1 && liveLast != null) out[i] = liveLast;
+      else if (j >= 0 && end - pts[j].t <= (i === n - 1 ? sec + 2 * per : Math.max(per, sec))) out[i] = pts[j][field];
+    }
+    return out;
+  }
+  // values as candles without wicks: open = the previous candle's value
+  function mdBars(vals) {
+    const B = state.bars;
+    let prev = null;
+    return vals.map((v, i) => {
+      if (v == null) { prev = null; return { time: B[i].time }; }
+      const o = prev ?? v; prev = v;
+      return { time: B[i].time, open: o, high: Math.max(o, v), low: Math.min(o, v), close: v };
+    });
+  }
+  function cvdData() {
+    const B = state.bars, out = new Array(B.length);
+    let cum = 0, per = null;
+    for (let i = 0; i < B.length; i++) {
+      const b = B[i], p = mdCfg.cvdReset === 'day' ? Math.floor(b.time / 86400) : mdCfg.cvdReset === 'week' ? Math.floor((b.time / 86400 + 3) / 7) : 0;
+      if (p !== per) { per = p; cum = 0; }
+      const o = cum;
+      cum += 2 * Math.min(b.tb, b.v) - b.v;
+      out[i] = { time: b.time, open: o, high: Math.max(o, cum), low: Math.min(o, cum), close: cum };
+      if (i === B.length - 1) md.cvdBase = o;
+    }
+    return out;
+  }
+  // market buys ÷ market sells, over `tkSm` candles together
+  function tkAt(B, i, N) {
+    let sb = 0, ss = 0;
+    for (let k = Math.max(0, i - N + 1); k <= i; k++) { const buy = Math.min(B[k].tb, B[k].v); sb += buy; ss += B[k].v - buy; }
+    return i >= N - 1 && ss > 0 ? sb / ss : null;
+  }
+  function tkData() {
+    const B = state.bars, N = Math.max(1, +mdCfg.tkSm || 1);
+    return B.map((b, i) => tkAt(B, i, N));
+  }
+  // a candle's funding: the rates paid at its end or inside it; else the next payment it builds up to;
+  // after the last payment, the current estimate (shown faded)
+  function fundData() {
+    const B = state.bars, sec = step(), F = mdPts('fund'), out = new Array(B.length).fill(null);
+    if (!F.length) return out;
+    const ival = F.length > 1 ? F[F.length - 1].t - F[F.length - 2].t : 28800, est = !rp.on && md.fundEst != null ? md.fundEst : null;
+    let j = 0;
+    for (let i = 0; i < B.length; i++) {
+      const t = B[i].time, end = t + sec;
+      while (j < F.length && F[j].t <= t) j++;
+      let k = j, sum = 0, cnt = 0;
+      while (k < F.length && F[k].t <= end) { sum += F[k].v; cnt++; k++; }
+      if (cnt) out[i] = { v: sum / cnt * 100, live: false };
+      else if (k < F.length) { if (F[k].t - end < ival) out[i] = { v: F[k].v * 100, live: false }; }
+      else if (est != null) out[i] = { v: est * 100, live: true };
+    }
+    return out;
+  }
+  // live minutes summed per candle (liquidations) or averaged (book); nothing where the app was not listening
+  function mdLiveBars(map, avg) {
+    const B = state.bars, n = B.length, sec = step(), out = new Array(n).fill(null), L = md.live;
+    if (!map || !L) return out;
+    const keys = [...map.keys()].sort((a, b) => a - b), cov = L.cov;
+    let j = 0, c = 0;
+    for (let i = 0; i < n; i++) {
+      const t = B[i].time, end = t + sec;
+      while (j < keys.length && keys[j] < t) j++;
+      let k = j, a = 0, b = 0;
+      while (k < keys.length && keys[k] < end) { const x = map.get(keys[k]); a += x[0]; b += x[1]; k++; }
+      if (avg) { if (b > 0) out[i] = a / b; continue; }
+      while (c < cov.length && cov[c][1] + 60 <= t) c++;
+      const listened = c < cov.length && cov[c][0] < end;
+      if (listened || a || b) out[i] = [a, b];
+    }
+    return out;
+  }
+
+  function mdColorize() {
+    const bull = css('--bull'), bear = css('--bear');
+    cvdLineS.applyOptions({ color: css('--accent') });
+    oiLineS.applyOptions({ color: css('--accent') });
+    for (const x of [cvdBarS, oiBarS]) x.applyOptions({ upColor: hexA(bull, 0.85), downColor: hexA(bear, 0.85) });
+    for (const [k, x] of Object.entries(MD_LS)) lsS[k].applyOptions({ color: x.col });
+    for (const x of [tkS, bookS]) x.applyOptions({ topLineColor: bull, topFillColor1: hexA(bull, 0.3), topFillColor2: hexA(bull, 0.04),
+      bottomLineColor: bear, bottomFillColor1: hexA(bear, 0.04), bottomFillColor2: hexA(bear, 0.3) });
+  }
+  const mdLine = (vals) => vals.map((v, i) => v == null ? { time: state.bars[i].time } : { time: state.bars[i].time, value: v });
+  // every panel's data from scratch (on load, a new candle, a new snapshot, a changed setting)
+  function mdRefresh() {
+    const B = state.bars, ok = mdOk(), bull = css('--bull'), bear = css('--bear');
+    mdColorize();
+    const cvd = ok && mdCfg.cvd ? cvdData() : null;
+    md.vals.cvd = cvd;
+    cvdLineS.setData(cvd && mdCfg.cvdView !== 'bars' ? cvd.map(p => ({ time: p.time, value: p.close })) : []);
+    cvdBarS.setData(cvd && mdCfg.cvdView === 'bars' ? cvd : []);
+    const tk = ok && mdCfg.tk ? tkData() : null;
+    md.vals.tk = tk;
+    tkS.setData(tk ? mdLine(tk) : []);
+    let oi = null;
+    if (ok && mdCfg.oi) {
+      const usd = mdCfg.oiUnit === 'usd', last = B[B.length - 1];
+      const live = !rp.on && md.oiNow && Date.now() - md.oiNow.at < 120e3 ? (usd ? md.oiNow.v * last.close : md.oiNow.v) : null;
+      oi = mdBars(mdSnap(mdPts('oi'), usd ? 'u' : 'v', live));
+    }
+    md.vals.oi = oi;
+    oiBarS.setData(oi && mdCfg.oiView !== 'line' ? oi : []);
+    oiLineS.setData(oi && mdCfg.oiView === 'line' ? oi.map(p => p.close == null ? { time: p.time } : { time: p.time, value: p.close }) : []);
+    md.vals.ls = {};
+    for (const [k, x] of Object.entries(MD_LS)) {
+      const v = ok && mdCfg.ls && mdCfg[x.cfg] ? mdSnap(mdPts(k), 'v', null) : null;
+      md.vals.ls[k] = v;
+      lsS[k].setData(v ? mdLine(v) : []);
+    }
+    const fund = ok && mdCfg.fund ? fundData() : null;
+    md.vals.fund = fund;
+    fundS.setData(fund ? fund.map((p, i) => p ? { time: B[i].time, value: p.v, color: hexA(p.v >= 0 ? bull : bear, p.live ? 0.4 : 0.85) } : { time: B[i].time }) : []);
+    const liq = ok && mdCfg.liq ? mdLiveBars(md.live && md.live.liq, false) : null;
+    md.vals.liq = liq;
+    liqUpS.setData(liq ? liq.map((p, i) => p ? { time: B[i].time, value: p[1], color: hexA(bull, 0.85) } : { time: B[i].time }) : []);
+    liqDnS.setData(liq ? liq.map((p, i) => p ? { time: B[i].time, value: -p[0], color: hexA(bear, 0.85) } : { time: B[i].time }) : []);
+    const book = ok && mdCfg.book ? mdLiveBars(md.live && md.live.book, true) : null;
+    md.vals.book = book;
+    bookS.setData(book ? mdLine(book) : []);
+    mdNotes();
+  }
+  // a tick of the open candle: only what moves with the price (CVD, takers, OI in $)
+  function mdTickBar() {
+    const B = state.bars, i = B.length - 1, b = B[i];
+    if (!mdOk()) return;
+    if (mdCfg.cvd && md.vals.cvd && md.vals.cvd.length === B.length) {
+      const o = md.cvdBase, c = o + 2 * Math.min(b.tb, b.v) - b.v, p = { time: b.time, open: o, high: Math.max(o, c), low: Math.min(o, c), close: c };
+      md.vals.cvd[i] = p;
+      if (mdCfg.cvdView === 'bars') cvdBarS.update(p); else cvdLineS.update({ time: b.time, value: c });
+    }
+    if (mdCfg.tk && md.vals.tk && md.vals.tk.length === B.length) {
+      const v = tkAt(B, i, Math.max(1, +mdCfg.tkSm || 1));
+      md.vals.tk[i] = v;
+      tkS.update(v == null ? { time: b.time } : { time: b.time, value: v });
+    }
+  }
+  // liquidations arrive up to once a second: redraw them at most twice a second
+  function mdSoon() {
+    if (md.soon) return;
+    md.soon = setTimeout(() => { md.soon = 0; if (mdCfg.liq) mdRefresh(); }, 500);
+  }
+  function mdNotes() {
+    const sym = state.symbol, base = isDom(sym) ? '' : baseAsset();
+    const err = k => { const e = mdErr(k); return e ? ` Сейчас: ${e}.` : md.busy.has(mdKey(k)) ? ' Загружается…' : ''; };
+    const set = (id, t) => { const el = $(id); if (el && el.textContent !== t) el.textContent = t; };
+    if (isDom(sym)) { for (const id of ['oiNote', 'lsNote', 'fundNote', 'liqNote', 'bookNote']) set(id, 'Для этого графика у Binance таких данных нет.'); return; }
+    set('oiNote', 'Сколько контрактов открыто на Binance. История — за последние 30 дней (Binance больше не хранит), шаг от 5 минут; текущая свеча — каждые 15 с.'
+      + (md.oiNow ? ` Сейчас ${mdBig(md.oiNow.v)} ${base}.` : '') + err('oi'));
+    set('lsNote', 'Лонги ÷ шорты: 2,08 — на каждый шорт 2,08 лонга. История — за 30 дней, шаг от 5 минут.' + err(mdCfg.lsTop ? 'top' : 'glob'));
+    set('fundNote', 'Ставка, которую лонги платят шортам (минус — наоборот), в % за период. Столбик свечи — выплата, к которой она копилась; после последней выплаты — бледная текущая оценка.'
+      + (md.fundEst != null ? ` Сейчас ${mdNum(md.fundEst * 100, 4)}%, выплата через ${mdLeft(md.fundNext)}.` : '') + err('fund'));
+    const L = md.live, since = L && L.cov.length ? new Date((L.cov[0][0] - TZ) * 1000).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    set('liqNote', 'Ликвидации лонгов (вниз, красные) и шортов (вверх, зелёные) из потока Binance — только пока приложение открыто, хранятся на этом устройстве 3 дня. Binance присылает самую крупную ликвидацию за секунду: это выборка, не весь объём.'
+      + (since ? ` Собрано с ${since}.` : '') + (mdCfg.liq && !md.liqWs ? ' Подключение…' : ''));
+    set('bookNote', 'Биды минус аски у цены, в % от суммы обеих сторон стакана Binance; раз в 30 с, только пока приложение открыто.'
+      + (md.bookCov != null ? ` Сейчас считается ±${mdNum(md.bookCov, 2)}%${md.bookCov < +mdCfg.bookRange - 0.005 ? ' — дальше Binance заявок не отдаёт' : ''}.` : ''));
+  }
+  // the panel's value in its legend row: under the crosshair, else the latest
+  function mdVal(id) {
+    const n = state.bars.length, i = legendIdx != null && legendIdx >= 0 && legendIdx < n ? legendIdx : n - 1;
+    const bull = css('--bull'), bear = css('--bear'), mut = css('--muted'), acc = css('--accent');
+    if (isDom(state.symbol)) return [['нет данных', mut]];
+    const a = md.vals[id];
+    if (id === 'cvd') { const p = a && a[i]; return p ? [[(p.close > 0 ? '+' : '') + mdBig(p.close), p.close >= p.open ? bull : bear]] : []; }
+    if (id === 'tk') { const v = a && a[i]; return v == null ? [] : [['×' + mdNum(v, 2), v >= 1 ? bull : bear], [' покупки ' + Math.round(100 * v / (1 + v)) + '%', mut]]; }
+    if (id === 'oi') {
+      const p = a && a[i];
+      if (!p || p.close == null) return [[mdErr('oi') || (md.busy.has(mdKey('oi')) ? 'загрузка…' : 'нет данных'), mut]];
+      const ch = p.open ? (p.close / p.open - 1) * 100 : 0, usd = mdCfg.oiUnit === 'usd';
+      return [[(usd ? '$' : '') + mdBig(p.close) + (usd ? '' : ' ' + baseAsset()), acc], [' ' + (ch >= 0 ? '+' : '−') + mdNum(Math.abs(ch), 2) + '%', ch >= 0 ? bull : bear]];
+    }
+    if (id === 'ls') {
+      const out = [];
+      for (const [k, x] of Object.entries(MD_LS)) if (mdCfg[x.cfg]) { const v = a && a[k] && a[k][i]; out.push([(out.length ? ' · ' : '') + x.name + ' ' + (v == null ? '—' : mdNum(v, 2)), x.col]); }
+      return out.length ? out : [['включите линию в настройках', mut]];
+    }
+    if (id === 'fund') {
+      const p = a && a[i];
+      if (!p) return [[mdErr('fund') || 'нет данных', mut]];
+      const out = [[(p.v < 0 ? '−' : '') + mdNum(Math.abs(p.v), 4) + '%', p.v >= 0 ? bull : bear]];
+      if (p.live && md.fundNext) out.push([' оценка · выплата через ' + mdLeft(md.fundNext), mut]);
+      return out;
+    }
+    if (id === 'liq') {
+      const p = a && a[i];
+      if (!p) return [['копятся, пока приложение открыто', mut]];
+      return [['лонги ' + (p[0] ? '−$' + mdBig(p[0]) : '0'), bear], [' · шорты ' + (p[1] ? '$' + mdBig(p[1]) : '0'), bull]];
+    }
+    if (id === 'book') {
+      const v = a && a[i];
+      if (v == null) return [['копится, раз в 30 с', mut]];
+      return [[(v >= 0 ? '+' : '−') + mdNum(Math.abs(v), 0) + '%', v >= 0 ? bull : bear], [' биды − аски', mut]];
+    }
+    return [];
+  }
+  function mdShowVal(row, id) {
+    const el = row.querySelector('.val');
+    if (!el) return;
+    const parts = mdVal(id), sig = JSON.stringify(parts);
+    if (el.dataset.sig === sig) return;
+    el.dataset.sig = sig;
+    el.replaceChildren(...parts.map(([t, c]) => { const x = document.createElement('i'); x.textContent = t; x.style.color = c; return x; }));
+  }
+
+  // load what the panels need for this coin and timeframe (cached per coin and Binance period)
+  async function mdLoad() {
+    const sym = state.symbol;
+    if (md.sym !== sym) {
+      mdLiveSave();
+      md.sym = sym; md.oiNow = null; md.fundEst = null; md.fundNext = 0; md.bookCov = null; md.bookUsd = null;
+      md.live = isDom(sym) ? null : mdLiveLoad(sym);
+    }
+    if (mdCfg.liq !== !!md.liqWs || (md.liqWs && !md.liqWs.url.includes(sym.toLowerCase() + '@'))) mdLiqOpen();
+    mdRefresh();
+    if (!mdOk()) return;
+    const jobs = mdNeed().map(k => mdLatest(k, sym));
+    if (mdCfg.fund) { if (!mdPts('fund').length) jobs.push(mdFundHist(sym)); if (!rp.on) jobs.push(mdPremium(sym)); }
+    if (mdCfg.oi && !rp.on) jobs.push(mdOiNow(sym));
+    if (mdCfg.book) jobs.push(mdBookTick(sym));
+    if (!jobs.length) return;
+    mdNotes();
+    await Promise.allSettled(jobs);
+    if (sym === state.symbol) mdRefresh();
+  }
+  // older candles came in: older history too, as far as Binance keeps it
+  async function mdOlder() {
+    if (!mdOk() || !state.bars.length) return;
+    const sym = state.symbol, first = state.bars[0].time, old = Math.floor(Date.now() / 1000) + TZ - 30 * 86400 + mdPer();
+    const jobs = [];
+    for (const k of mdNeed()) { const p = mdPts(k); if (p.length && p[0].t > first && p[0].t > old + mdPer()) jobs.push(mdHist(k, sym, 2)); }
+    if (mdCfg.fund) { const p = mdPts('fund'); if (p.length && p[0].t > first) jobs.push(mdFundHist(sym)); }
+    if (!jobs.length) return;
+    await Promise.allSettled(jobs);
+    if (sym === state.symbol) mdRefresh();
+  }
+  // every 15 s while visible: OI now; each 30 s the book and the funding estimate; each minute the newest snapshots
+  setInterval(() => {
+    if (md.liqWs && md.liqWs.readyState === 1) mdCover();
+    if (document.hidden || rp.on || !mdOk() || !MD_BANDS.some(id => mdCfg[id])) return;
+    const sym = state.symbol, jobs = [];
+    md.ticks++;
+    if (mdCfg.oi) jobs.push(mdOiNow(sym));
+    if (mdCfg.book && md.ticks % 2 === 0) jobs.push(mdBookTick(sym));
+    if (mdCfg.fund && (md.ticks % 2 === 0 || (md.fundNext && Date.now() + srvOffset > md.fundNext))) {
+      if (md.fundNext && Date.now() + srvOffset > md.fundNext + 20e3) jobs.push(mdFundHist(sym, true));
+      jobs.push(mdPremium(sym));
+    }
+    if (md.ticks % 4 === 0) for (const k of mdNeed()) jobs.push(mdLatest(k, sym));
+    if (jobs.length) Promise.allSettled(jobs).then(() => { if (sym === state.symbol) mdRefresh(); });
+    else if (mdCfg.liq) mdRefresh();
+  }, 15000);
+  setInterval(mdLiveSave, 20000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) mdLiveSave(); });
+  window.addEventListener('pagehide', mdLiveSave);
 
   // ---------- VZ Channel and VZ Oscillator (ported from the user's Pine scripts) ----------
   // Pine helpers: ema/rma start from the SMA of the first `len` values, like ta.ema / ta.rma
@@ -2975,16 +3492,25 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
 
   function drawBandLabels(paneW, paneH) {
     if (!state.bands) return;
-    const names = { vol: 'Объём', delta: 'Дельта', rsi: `RSI ${rsiCfg.len}`, vzo: 'VZ осциллятор' };
+    const names = { vol: 'Объём', delta: 'Дельта', rsi: `RSI ${rsiCfg.len}`, vzo: 'VZ осциллятор', cvd: 'CVD', tk: 'Тейкеры B/S', oi: 'OI', ls: 'Long/Short', fund: 'Фандинг', liq: 'Ликвидации', book: 'Дельта стакана' };
     ctx.font = `600 10px ${css('--font-num')}`;
     for (const [id, bnd] of Object.entries(state.bands)) {
       const y = paneH * bnd.top;
       ctx.strokeStyle = css('--line'); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(paneW, y); ctx.stroke();
+      if (id === 'ls') {
+        // longs = shorts: a dashed line at 1 when the ratios come near it
+        const y1 = bandSeries('ls').priceToCoordinate(1);
+        if (y1 != null && y1 > y + 4 && y1 < paneH * (bnd.top + bnd.h) - 2) {
+          ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = hexA(css('--muted'), 0.7);
+          ctx.beginPath(); ctx.moveTo(0, Math.round(y1) + 0.5); ctx.lineTo(paneW, Math.round(y1) + 0.5); ctx.stroke(); ctx.restore();
+        }
+      }
       let val = '';
       if (id === 'rsi') { const v = rsiVals[rsiVals.length - 1]; if (v != null) val = v.toFixed(1); }
       // the indicator's legend row (renderInd) carries the name; only its live value is updated here
       const row = indReady ? bandRow(id) : null;
+      if (row && MD_BANDS.includes(id)) { mdShowVal(row, id); continue; }
       if (row) { const el = row.querySelector('.val'); if (el && el.textContent !== val) el.textContent = val; continue; }
       ctx.fillStyle = css('--muted');
       ctx.fillText(names[id] + (val ? ' · ' + val : ''), 8, y + 12);
@@ -8075,6 +8601,20 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   $('sessOn').addEventListener('change', e => { sessCfg.on = e.target.checked; saveSess(); });
   $('sessMode').addEventListener('change', e => { sessCfg.mode = e.target.value; saveSess(); if (typeof renderInd === 'function') renderInd(); });
   $('sessBox').addEventListener('change', e => { sessCfg.box = e.target.value; saveSess(); });
+  // market data panels
+  for (const id of MD_BANDS) {
+    const c = $(id + 'On');
+    c.checked = !!mdCfg[id];
+    c.addEventListener('change', e => { mdCfg[id] = e.target.checked; saveMd(); layoutBands(); mdLoad(); });
+  }
+  for (const [id, num] of [['cvdReset'], ['cvdView'], ['tkSm', 1], ['oiUnit'], ['oiView'], ['bookRange', 1]]) {
+    $(id).value = String(mdCfg[id]);
+    $(id).addEventListener('change', e => { mdCfg[id] = num ? +e.target.value : e.target.value; saveMd(); mdRefresh(); if (id === 'bookRange') { md.bookCov = null; mdBookTick(state.symbol).then(mdRefresh); } });
+  }
+  for (const id of ['lsTop', 'lsTopA', 'lsGlob']) {
+    $(id).checked = !!mdCfg[id];
+    $(id).addEventListener('change', e => { mdCfg[id] = e.target.checked; saveMd(); mdLoad(); });
+  }
   // walls (big limit orders)
   const saveWall = () => store.set('smc.walls', wallCfg);
   $('wallOn').checked = wallCfg.on; $('wallK').value = wallCfg.k; $('wallRange').value = wallCfg.range; $('wallN').value = wallCfg.n;
@@ -8111,9 +8651,16 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     { id: 'dh', cat: 'Объём и дельта', name: 'Дельта — гистограмма', short: 'Дельта', desc: 'Покупки минус продажи по рынку, столбики внизу', keys: 'delta cvd дельта', chk: 'dhOn', on: () => volCfg.dh, band: 'delta' },
     { id: 'delta', cat: 'Объём и дельта', name: 'Дельта над свечами', desc: 'Число дельты над каждой свечой', keys: 'delta дельта', chk: 'deltaOn', on: () => volCfg.delta },
     { id: 'sp', cat: 'Объём и дельта', name: 'Всплески дельты', desc: 'Свечи с дельтой в разы больше обычной и их уровни', keys: 'delta spike absorption поглощение всплеск', chk: 'spOn', on: () => volCfg.sp, par: () => '× ' + volCfg.spK },
+    { id: 'cvd', cat: 'Объём и дельта', name: 'CVD — накопленная дельта', short: 'CVD', desc: 'Дельта по рынку (покупки минус продажи), сложенная свеча за свечой; сброс по дням или неделям', keys: 'cvd cumulative volume delta накопленная кумулятивная дельта', chk: 'cvdOn', on: () => mdCfg.cvd, band: 'cvd', par: () => ({ day: 'день', week: 'неделя' })[mdCfg.cvdReset] || '' },
+    { id: 'tk', cat: 'Объём и дельта', name: 'Покупки / продажи тейкеров', short: 'Тейкеры B/S', desc: 'Во сколько раз рыночные покупки больше продаж в каждой свече (1 — поровну)', keys: 'taker buy sell ratio тейкер тейкеры покупки продажи', chk: 'tkOn', on: () => mdCfg.tk, band: 'tk', par: () => (+mdCfg.tkSm > 1 ? 'сгл. ' + mdCfg.tkSm : '') },
     { id: 'rsi', cat: 'Осцилляторы', name: 'RSI', desc: 'Индекс относительной силы, дивергенции у перекупленности / перепроданности', keys: 'rsi relative strength осциллятор', chk: 'rsiOn', on: () => rsiCfg.on, band: 'rsi', par: () => String(rsiCfg.len) },
     { id: 'vzo', cat: 'Осцилляторы', name: 'VZ осциллятор', desc: 'Стохастик RSI с сигналами у полос канала', keys: 'vz stoch стохастик осциллятор', chk: 'vzOsc', on: () => vzCfg.osc, band: 'vzo', par: () => { const o = vzO(); return `${o.rsi} ${o.st} ${o.k} ${o.d}`; } },
+    { id: 'oi', cat: 'Фьючерсы', name: 'Открытый интерес', short: 'OI', desc: 'Сколько контрактов открыто на Binance, в монетах или $; история за 30 дней', keys: 'open interest oi открытый интерес', chk: 'oiOn', on: () => mdCfg.oi, band: 'oi', par: () => (mdCfg.oiUnit === 'usd' ? '$' : '') },
+    { id: 'ls', cat: 'Фьючерсы', name: 'Long / Short — топ-трейдеры и толпа', short: 'Long/Short', desc: 'Лонги к шортам: топ-трейдеры по позициям и по счетам, все трейдеры; история за 30 дней', keys: 'long short ratio лонг шорт соотношение топ трейдеры толпа', chk: 'lsOn', on: () => mdCfg.ls, band: 'ls' },
+    { id: 'fund', cat: 'Фьючерсы', name: 'Фандинг', desc: 'Ставка финансирования Binance: выплаченные и текущая оценка до следующей выплаты', keys: 'funding rate фандинг финансирование ставка', chk: 'fundOn', on: () => mdCfg.fund, band: 'fund' },
+    { id: 'liq', cat: 'Фьючерсы', name: 'Ликвидации (живые)', short: 'Ликвидации', desc: 'Ликвидации лонгов и шортов из потока Binance — копятся, пока приложение открыто', keys: 'liquidations liquidation ликвидации ликвидация', chk: 'liqOn', on: () => mdCfg.liq, band: 'liq' },
     { id: 'walls', cat: 'Стакан', name: 'Стены — крупные лимитки', short: 'Стены', desc: 'Крупные лимитные заявки в стаканах Binance, Bybit, OKX, Coinbase и Hyperliquid', keys: 'walls orderbook стакан лимитки стены заявки ликвидность', chk: 'wallOn', on: () => wallCfg.on, par: () => `× ${wallCfg.k} ±${wallCfg.range}%` },
+    { id: 'book', cat: 'Стакан', name: 'Дельта стакана (живая)', short: 'Дельта стакана', desc: 'Перевес бидов над асками у цены, в %; копится, пока приложение открыто', keys: 'orderbook order book imbalance стакан биды аски перевес дельта', chk: 'bookOn', on: () => mdCfg.book, band: 'book', par: () => '±' + String(mdCfg.bookRange).replace('.', ',') + '%' },
     { id: 'vz', cat: 'Каналы', name: 'VZ канал', desc: 'Канал волатильности: средняя ± ATR', keys: 'vz channel atr канал', chk: 'vzChan', on: () => vzCfg.chan, par: () => { const p = vzP(); return `${p.base} ${p.atr}`; } },
   ];
   const indById = Object.fromEntries(INDS.map(x => [x.id, x]));
@@ -8219,7 +8766,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     r.append(nm);
     const p = on && x.par ? x.par() : '';
     if (p) { const s = document.createElement('span'); s.className = 'pr'; s.textContent = p; r.append(s); }
-    if (x.id === 'rsi' && on) { const v = document.createElement('span'); v.className = 'val'; r.append(v); }
+    if ((x.id === 'rsi' || MD_BANDS.includes(x.id)) && on) { const v = document.createElement('span'); v.className = 'val'; r.append(v); }
     for (const [k, icon, title] of [['eye', on ? IND_ICONS.eye : IND_ICONS.eyeOff, on ? 'Скрыть' : 'Показать'], ['set', IND_ICONS.gear, 'Настройки'], ['del', IND_ICONS.del, 'Убрать с графика']]) {
       const b = document.createElement('button');
       b.className = 'ib ' + k; b.dataset.k = k; b.title = title; b.setAttribute('aria-label', `${title}: ${x.name}`);
@@ -8958,7 +9505,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const r = chartEl.getBoundingClientRect();
     const top = (cy - r.top) / bandDrag.paneH;
     const h = Math.max(0.04, Math.min(0.45, bandDrag.bottom - top));
-    bandH[bandDrag.id] = +h.toFixed(3);
+    bandH[bandDrag.id] = +(h / (state.bandK || 1)).toFixed(3);   // panels squeezed together (BAND_MAX) are stored unsqueezed
     layoutBands();
   }
   window.addEventListener('pointerdown', e => {
@@ -9848,7 +10395,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // Synced: drawings of every symbol, indicator settings, drawing style, calculator, footprint steps.
   // Kept per device: symbol and timeframe on screen, panel layout, the Claude API key.
   const SYNC_FILE = 'smc-chart-sync.json';
-  const SYNC_KEYS = ['smc.drawTpl', 'smc.div', 'smc.alertLog', 'smc.fibTpl', 'smc.ind', 'smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.flags', 'smc.flagNames', 'smc.sheets', 'smc.alertKey', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc', 'smc.walls', 'smc.sess'];
+  const SYNC_KEYS = ['smc.drawTpl', 'smc.div', 'smc.alertLog', 'smc.fibTpl', 'smc.ind', 'smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.flags', 'smc.flagNames', 'smc.sheets', 'smc.alertKey', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc', 'smc.walls', 'smc.sess', 'smc.md'];
   const isSyncKey = k => SYNC_KEYS.includes(k) || k.startsWith('smc.draw.') || k.startsWith('smc.fpq.');
   const sync = Object.assign({ token: '', login: '', gist: '', rev: 0, dirty: false, at: 0 }, store.get('smc.sync', {}));
   const saveSync = () => { try { localStorage.setItem('smc.sync', JSON.stringify(sync)); } catch {} };
@@ -10093,7 +10640,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       else if (m.smc === 'maxed') $('layMax').textContent = m.i === PANE.i ? 'Вернуть все графики' : 'Развернуть этот график';
     });
     // changes made on another chart: drawings of the same coin and the look apply in place, indicator settings reload the chart
-    const RELOAD_KEYS = ['smc.drawTpl', 'smc.fibTpl', 'smc.div', 'smc.ind', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.style', 'smc.bg', 'smc.walls', 'smc.sess'];
+    const RELOAD_KEYS = ['smc.drawTpl', 'smc.fibTpl', 'smc.div', 'smc.ind', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.style', 'smc.bg', 'smc.walls', 'smc.sess', 'smc.md'];
     let reloadTimer = null;
     const takeDrawings = () => {
       if (drag.on || brush.on || state.pending) { setTimeout(takeDrawings, 600); return; }

@@ -241,6 +241,31 @@ often in the «Серый» look, and also on a Windows laptop.
   at that panel's series; `bandOfY`, `toolBand`; creation runs in `onToolClick` inside `withBand(state.drawBand)`; `hitTest` /
   `findGrab` / `moveDrag` / `drawingBox` switch per drawing and pick a drawing only in its own area. `drawUserBands` draws them
   clipped to their panel (hidden with it); no magnet, no scale tags, no alerts on them. Test: test112.
+- Futures market data panels (Vlad; all off by default, `mdCfg` = `smc.md`, synced; bands `MD_BANDS` cvd / tk / oi / ls / fund / liq /
+  book between delta and RSI; INDS groups «Объём и дельта», «Фьючерсы», «Стакан»). Many panels at once are squeezed to `BAND_MAX`
+  (0.62 of the chart, `state.bandK`; `bandMove` stores heights unsqueezed). Everything from Binance's free API (Vlad's other
+  chat compared it with CoinGlass):
+  - CVD (`cvdData`): candle delta (2·tb − v) summed; reset none / day / week (`cvdReset`), line or wickless candles (`cvdView`).
+  - Taker buy / sell (`tkData`, `tkAt`): tb ÷ (v − tb) per candle (= Binance's takerlongshortRatio, checked live), smoothing
+    `tkSm` candles as a ratio of sums; a baseline series at 1.
+  - Open interest and long / short: `/futures/data` (`FDATA`, `MD_EP`: openInterestHist, topLongShortPositionRatio (the «2,08»),
+    topLongShortAccountRatio, globalLongShortAccountRatio = the crowd). Binance keeps 30 days only (older `startTime` = error 400),
+    period per TF `MD_PERIOD` (1m → 5m). A snapshot's `timestamp` is its moment (the newest = start of the current period), so a
+    candle gets the last snapshot at or before its close (`mdSnap`); the open candle's OI = `/fapi/v1/openInterest` every 15 s
+    (`md.oiNow`). `mdCache` per kind|coin|period; `mdHist` pages of 500 back (6 at most, `mdOlder` after older candles),
+    `mdLatest` each minute. OI as wickless candles (open = previous close) or a line, in coins or $ (`sumOpenInterestValue`).
+  - Funding (`fundData`): `/fapi/v1/fundingRate` (paid rates, up to 3 pages of 1000) + `/premiumIndex` (`lastFundingRate` =
+    current estimate, `nextFundingTime`, every 30 s): a candle shows the payment it builds up to (or the average of payments
+    inside it); after the last payment the estimate, faded; in % per period.
+  - Liquidations (live): the `@forceOrder` stream on `/market/ws` (Binance sends the largest one per second), summed per minute in
+    `md.live` (`smc.live.<SYM>`, this device, 3 days, `mdLiveSave` every 20 s); `cov` = minutes the stream was listened to, so
+    candles outside them stay empty instead of a false 0. Shorts up green, longs down red.
+  - Book delta (live): `/fapi/v1/depth?limit=1000` every 30 s (weight 20): (bids − asks) ÷ (bids + asks) within ±`bookRange` %
+    of the mid, capped by what 1000 levels reach (BTC ≈ ±0,28%, `md.bookCov`), averaged per minute.
+  Baseline series keep their base inside the panel (`withBase` autoscale), or the fill runs over the other panels; the long /
+  short «1» guide is drawn only inside its panel. Legend rows show the value under the crosshair (`mdVal`, `mdShowVal`; `#bandLegs`
+  rows have a translucent backing); notes in each settings card (`mdNotes`). `getJson` treats every fapi.binance.com URL as
+  Binance for the IP-ban pause. Test: test125 (mocked /futures/data).
 - VZ: the signal dots (candle beyond the inner band, closed back inside) are drawn on the oscillator's K line (`drawVZO`),
   not on the price; their «точки» checkbox is in the oscillator's settings.
 - «Магнит» checkbox is off by default and remembered per device (`smc.magnet`); Ctrl still snaps once.
@@ -258,5 +283,5 @@ often in the «Серый» look, and also on a Windows laptop.
 
 ## Ideas not built yet
 
-- Fractal time-stretch, a "copy and open Claude" button, OI / funding / liquidations panels.
+- Fractal time-stretch, a "copy and open Claude" button; liquidation heatmap (CoinGlass's own model, no free source).
 - Walls: Binance/Bybit futures books deeper than the REST snapshot via a WebSocket diff stream; walls as alert targets.
