@@ -2771,7 +2771,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   const MD_EP = { oi: 'openInterestHist', top: 'topLongShortPositionRatio', topA: 'topLongShortAccountRatio', glob: 'globalLongShortAccountRatio' };
   const MD_LS = { top: { cfg: 'lsTop', name: 'топ', col: '#f0b90b' }, topA: { cfg: 'lsTopA', name: 'топ счета', col: '#b37feb' }, glob: { cfg: 'lsGlob', name: 'все', col: '#3d8bff' } };
   const mdCache = new Map();   // `${kind}|${symbol}|${period}` (funding: `fund|${symbol}`) → { pts: [{ t (chart time), v, u }], at, err }
-  const md = { busy: new Set(), sym: '', oiNow: null, fundEst: null, fundNext: 0, vals: {}, cvdBase: 0, live: null, liqWs: null, liqRetry: 0,
+  const md = { busy: new Set(), fundDone: new Set(), sym: '', oiNow: null, fundEst: null, fundNext: 0, vals: {}, cvdBase: 0, live: null, liqWs: null, liqRetry: 0,
     bookCov: null, bookUsd: null, ticks: 0, soon: 0 };
   const saveMd = () => store.set('smc.md', mdCfg);
   const mdOk = () => !isDom(state.symbol) && state.bars.length > 0;
@@ -2844,13 +2844,16 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (md.busy.has(key)) return;
     md.busy.add(key);
     try {
-      const first = state.bars.length ? (state.bars[0].time - TZ) * 1000 : 0;
-      let end = 0, got = [];
-      for (let p = 0; p < (latest ? 1 : 3); p++) {
+      const have = mdCache.get(key), first = state.bars.length ? (state.bars[0].time - TZ) * 1000 : 0;
+      // Binance gives at most 500 a request (asked for 1000); pages back until the first candle, 8 at most (~5 years of 8 h)
+      let end = !latest && have && have.pts.length ? (have.pts[0].t - TZ) * 1000 - 1 : 0, got = [];
+      for (let p = 0; p < (latest ? 1 : 8); p++) {
+        if (end && end < first) break;
         const j = await getJson(`${REST}/fundingRate?symbol=${sym}&limit=${latest ? 5 : 1000}` + (end ? '&endTime=' + end : ''));
         if (!Array.isArray(j) || !j.length || (end && j[j.length - 1].fundingTime > end)) break;
         got = j.map(x => ({ t: Math.round(x.fundingTime / 1000) + TZ, v: +x.fundingRate })).concat(got);
-        if (j.length < 1000 || j[0].fundingTime <= first) break;
+        if (!latest && j.length < 500) md.fundDone.add(key);   // the contract's very first payments: nothing older
+        if (latest || j.length < 500 || j[0].fundingTime <= first) break;
         end = j[0].fundingTime - 1;
       }
       mdMerge(key, got, 'нет данных');
@@ -3175,7 +3178,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const sym = state.symbol, first = state.bars[0].time, old = Math.floor(Date.now() / 1000) + TZ - 30 * 86400 + mdPer();
     const jobs = [];
     for (const k of mdNeed()) { const p = mdPts(k); if (p.length && p[0].t > first && p[0].t > old + mdPer()) jobs.push(mdHist(k, sym, 2)); }
-    if (mdCfg.fund) { const p = mdPts('fund'); if (p.length && p[0].t > first) jobs.push(mdFundHist(sym)); }
+    if (mdCfg.fund) { const p = mdPts('fund'); if (p.length && p[0].t > first && !md.fundDone.has(mdKey('fund'))) jobs.push(mdFundHist(sym)); }
     if (!jobs.length) return;
     await Promise.allSettled(jobs);
     if (sym === state.symbol) mdRefresh();

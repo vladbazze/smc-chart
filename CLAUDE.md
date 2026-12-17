@@ -254,7 +254,8 @@ often in the «Серый» look, and also on a Windows laptop.
     candle gets the last snapshot at or before its close (`mdSnap`); the open candle's OI = `/fapi/v1/openInterest` every 15 s
     (`md.oiNow`). `mdCache` per kind|coin|period; `mdHist` pages of 500 back (6 at most, `mdOlder` after older candles),
     `mdLatest` each minute. OI as wickless candles (open = previous close) or a line, in coins or $ (`sumOpenInterestValue`).
-  - Funding (`fundData`): `/fapi/v1/fundingRate` (paid rates, up to 3 pages of 1000) + `/premiumIndex` (`lastFundingRate` =
+  - Funding (`fundData`): `/fapi/v1/fundingRate` (paid rates; Binance gives 500 a request even when asked for 1000, so up to 8 pages
+    back with `endTime`, `md.fundDone` once the contract's first payment is reached) + `/premiumIndex` (`lastFundingRate` =
     current estimate, `nextFundingTime`, every 30 s): a candle shows the payment it builds up to (or the average of payments
     inside it); after the last payment the estimate, faded; in % per period.
   - Liquidations (live): the `@forceOrder` stream on `/market/ws` (Binance sends the largest one per second), summed per minute in
@@ -265,7 +266,8 @@ often in the «Серый» look, and also on a Windows laptop.
   Baseline series keep their base inside the panel (`withBase` autoscale), or the fill runs over the other panels; the long /
   short «1» guide is drawn only inside its panel. Legend rows show the value under the crosshair (`mdVal`, `mdShowVal`; `#bandLegs`
   rows have a translucent backing); notes in each settings card (`mdNotes`). `getJson` treats every fapi.binance.com URL as
-  Binance for the IP-ban pause. Test: test125 (mocked /futures/data).
+  Binance for the IP-ban pause. Test: test125 (mocked /futures/data); shot126 = the panels on real BTCUSDT 4H data saved on
+  17 Dec 2026 (`tests/fixtures/btc_4h_real.json`: closed candle 04–08 UTC → OI 113 401, top 2,08, crowd 2,66, funding 0,0070%).
 - VZ: the signal dots (candle beyond the inner band, closed back inside) are drawn on the oscillator's K line (`drawVZO`),
   not on the price; their «точки» checkbox is in the oscillator's settings.
 - «Магнит» checkbox is off by default and remembered per device (`smc.magnet`); Ctrl still snaps once.
