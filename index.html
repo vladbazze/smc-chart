@@ -1433,7 +1433,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
           <button class="btn sm" id="frPin" disabled title="Оставить выбранный фрактал на графике свечами: двигать, растягивать, менять размах">Закрепить</button>
         </div>
         <div class="fr-note" id="frPickInfo" hidden><span id="frPickText"></span> <button class="btn sm" id="frPickClear">Сбросить</button></div>
-        <details class="fr-help"><summary>Как это работает</summary><p class="fr-note" id="frNote">Берёт последние N свечей текущего таймфрейма и ищет в истории фьючерса участки, где была та же картина: каждая свеча (хай, лой, закрытие) на том же месте между самым низким лоем и самым высоким хаем участка, и сам участок той же высоты в % (±25%). Аналог мог идти быстрее или медленнее (×0,67–1,5) — он показывается растянутым под наш участок, при равной картине выше тот, что шёл в нашем темпе. Процент — насколько совпала картина. «Подогнать» делает высоту ровно как сейчас, «в % как тогда» — как было. Справа свечами показано, как пошла цена после выбранного совпадения (бледные — само совпадение). «Свой фрактал» — выделите участок сами (первую и последнюю свечу), и его копия встанет после последней свечи. «Закрепить на графике» оставляет его как рисунок: его можно двигать, тянуть за последнюю свечу (растянуть по времени) и за крайний хай/лой (размах, дальше цены — зеркально).</p></details>
+        <details class="fr-help"><summary>Как это работает</summary><p class="fr-note" id="frNote">Берёт последние N свечей текущего таймфрейма и ищет в истории фьючерса участки, где была та же картина: если наложить найденный участок на наш так, чтобы последние цены совпали, а высоты были равны, его свечи (хаи, лои, закрытия) ложатся на наши. Сам участок той же высоты в % (±25%). Аналог мог идти быстрее или медленнее (×0,67–1,5) — он показывается растянутым под наш участок, при равной картине выше тот, что шёл в нашем темпе. Процент — насколько совпала картина. «Подогнать» делает высоту ровно как сейчас, «в % как тогда» — как было. Справа свечами показано, как пошла цена после выбранного совпадения (бледные — само совпадение). «Свой фрактал» — выделите участок сами (первую и последнюю свечу), и его копия встанет после последней свечи. «Закрепить на графике» оставляет его как рисунок: его можно двигать, тянуть за последнюю свечу (растянуть по времени) и за крайний хай/лой (размах, дальше цены — зеркально).</p></details>
       </div>
       <div class="fr-pad fr-sum" id="frSum" hidden></div>
       <div class="fr-list" id="frList"></div>
@@ -4528,9 +4528,11 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
 
   // template = candles s0..e0 (the last N by default, or a stretch picked on the chart)
   // Vlad: the analog must repeat the same picture, the left part too, not «roughly the same»: a flat range is not a V.
-  // Every candle's high, low and close is placed in its stretch's box (0 = the lowest low, 1 = the highest high) and the
-  // two boxes are compared candle by candle (`shape` = 1 − 3 × weighted RMS, so 0,1 of the box off on average → 70 %).
-  // The box's height in % must match too (`amp` = analog ÷ now, kept within ×0,75–1,33, and it costs: exp(−1,2·|ln amp|)).
+  // Compared the way it is shown: laid over our stretch from the last close, at the same height. Every candle's high, low
+  // and close is measured from its stretch's last close in units of that stretch's height (highest high − lowest low),
+  // and the two are compared candle by candle (`shape` = 1 − 3 × weighted RMS, so 0,1 of the height off on average → 70 %).
+  // (Box against box without the last close matched the shape too, but on the chart the analog then sat a few % off ours.)
+  // The height in % must match too (`amp` = analog ÷ now, kept within ×0,75–1,33, and it costs: exp(−1,2·|ln amp|)).
   // The analog may have run faster or slower (`FR_SPEEDS`: its M candles are resampled into our N), shown stretched to
   // our time; on real BTC 4H the closest pictures were often ×1,25–1,5 slower. Score = shape × height × a mild pace
   // factor exp(−0,2·|ln pace|), so of two equal pictures the one at our pace wins.
@@ -4552,13 +4554,13 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const lh = Float64Array.from(bars, b => Math.log(b.high)), ll = Float64Array.from(bars, b => Math.log(b.low)), lc = Float64Array.from(bars, b => Math.log(b.close));
     let tMin = Infinity, tMax = -Infinity;
     for (let i = s0; i <= e0; i++) { if (ll[i] < tMin) tMin = ll[i]; if (lh[i] > tMax) tMax = lh[i]; }
-    const tR = tMax - tMin;
+    const tR = tMax - tMin, tA = lc[e0];
     if (!(tR > 1e-9)) return [];
     const T = new Float64Array(3 * N), W = new Float64Array(3 * N);
     let wsum = 0;
     for (let j = 0; j < N; j++) {
       const i = s0 + j, w = 0.8 + 0.4 * j / Math.max(1, N - 1);   // the whole stretch counts, its end a little more
-      T[3 * j] = (lh[i] - tMin) / tR; T[3 * j + 1] = (ll[i] - tMin) / tR; T[3 * j + 2] = (lc[i] - tMin) / tR;
+      T[3 * j] = (lh[i] - tA) / tR; T[3 * j + 1] = (ll[i] - tA) / tR; T[3 * j + 2] = (lc[i] - tA) / tR;
       W[3 * j] = W[3 * j + 1] = 0.7 * w; W[3 * j + 2] = w;
       wsum += 2.4 * w;
     }
@@ -4575,13 +4577,13 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
         if (!(cR > 1e-9)) continue;
         const la = Math.log(cR / tR);
         if (Math.abs(la) > AMP) continue;           // another height: another picture
-        const cMin = wMin[e];
+        const cA = lc[e];
         let err = 0;
         for (let j = 0; j < N; j++) {
           const a = st + Math.floor(j * M / N), z = Math.max(a, st + Math.ceil((j + 1) * M / N) - 1);
           let h = lh[a], l = ll[a];
           for (let i = a + 1; i <= z; i++) { if (lh[i] > h) h = lh[i]; if (ll[i] < l) l = ll[i]; }
-          const dh = T[3 * j] - (h - cMin) / cR, dl = T[3 * j + 1] - (l - cMin) / cR, dc = T[3 * j + 2] - (lc[z] - cMin) / cR;
+          const dh = T[3 * j] - (h - cA) / cR, dl = T[3 * j + 1] - (l - cA) / cR, dc = T[3 * j + 2] - (lc[z] - cA) / cR;
           err += W[3 * j] * (dh * dh + dl * dl) + W[3 * j + 2] * dc * dc;
           if (err > 0.112 * wsum) break;             // RMS above 1/3 of the box: no match, skip the rest
         }
@@ -4668,7 +4670,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       const b2 = document.createElement('b'); b2.textContent = pct(med); b2.className = med >= 0 ? 'up' : 'down'; line1.append(b2);
       const line2 = document.createElement('div');
       line2.style.color = 'var(--muted)';
-      line2.textContent = `История с ${from}, ${bars.length.toLocaleString('ru-RU')} свечей. Совпадение — те же свечи в той же коробке (хаи, лои, закрытия) и та же высота участка (±25%), темп ×0,67–1,5.`;
+      line2.textContent = `История с ${from}, ${bars.length.toLocaleString('ru-RU')} свечей. Совпадение — та же картина: наложенный от текущей цены, участок ложится свечами (хаи, лои, закрытия) на наш; высота та же (±25%), темп ×0,67–1,5.`;
       const lineH = document.createElement('div');
       lineH.append(`Горизонт ${H} свечей: до `);
       const bH = document.createElement('b'); bH.textContent = fmtDate(bars[e0].time + H * step()); lineH.append(bH);
