@@ -173,7 +173,10 @@ often in the «Серый» look, and also on a Windows laptop.
 - Fill of a zone, circle, channel and the hs / tri patterns: amount `fill` (slider `#swFill`) and its own colour `fillColor`
   (`#swFillCol` → `#swFillPal`, «Как линия» = '' = the stroke colour of the moment), drawn by `shapeFill`; remembered per tool
   in `styleCfg.byType`. `patFill(d)`: Elliott / ABC patterns have no area, so no fill controls. Test: test100.
-- Fractal search (⊞ «Фрактал», `findFractals`): the chosen analog is shown as its own candles (`fr.ghost`, drawn by
+- Fractal search (⊞ «Фрактал», `findFractals`; Vlad: «the same situation», not a similar close line) — every candle's high, low and
+  close as log distance from the stretch's last close, scaled to fit within ×0.4–2.5 (`sc`, depth may differ, he stretches it),
+  score = 1 − weighted error / spread (later candles weigh more), minus a penalty when the places of the stretch's highest high /
+  lowest low differ. Checked: a hidden 0.6-deep copy is found first at 99.8 %, sc 1.61. the chosen analog is shown as its own candles (`fr.ghost`, drawn by
   `strokeBarPat`, faded hollow over the matched stretch, filled after it), «в % как тогда» by default (`frCfg.scale` 'pct'
   unless «подогнать» was picked, `scaleSet`). «Закрепить» makes it a drawing `type 'barpat'`: `bars` [[o,h,l,c]] as
   log(price / anchor close), anchor candle `a`, `p1` = anchor time + price, `step` = seconds per candle, `k` = move scale
