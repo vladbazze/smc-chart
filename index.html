@@ -347,6 +347,7 @@ select.num { width: auto; }
 .fr-dates { font-family: var(--font-num); font-size: 12px; font-variant-numeric: tabular-nums; }
 .fr-out { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .fr-out b { font-family: var(--font-num); font-weight: 600; }
+.fr-fit { grid-column: 2; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .fr-empty { color: var(--muted); font-size: 12.5px; }
 .ai-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 10px; align-content: start; }
 .ai-body textarea, .ai-body input, .ai-body select {
@@ -1432,7 +1433,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
           <button class="btn sm" id="frPin" disabled title="Оставить выбранный фрактал на графике свечами: двигать, растягивать, менять размах">Закрепить</button>
         </div>
         <div class="fr-note" id="frPickInfo" hidden><span id="frPickText"></span> <button class="btn sm" id="frPickClear">Сбросить</button></div>
-        <details class="fr-help"><summary>Как это работает</summary><p class="fr-note" id="frNote">Берёт последние N свечей текущего таймфрейма и ищет в истории фьючерса участки с такими же свечами: сравниваются хаи, лои (проколы ликвидности) и закрытия, размах может отличаться (×0,4–2,5 — растяните сами) и места главного хая и лоя участка; последние свечи весят больше. Уровень цены не важен. Процент — насколько совпали свечи. Справа свечами показано, как пошла цена после выбранного совпадения (бледные — само совпадение). «Свой фрактал» — выделите участок сами (первую и последнюю свечу), и его копия встанет после последней свечи. «Закрепить на графике» оставляет его как рисунок: его можно двигать, тянуть за последнюю свечу (растянуть по времени) и за крайний хай/лой (размах, дальше цены — зеркально).</p></details>
+        <details class="fr-help"><summary>Как это работает</summary><p class="fr-note" id="frNote">Берёт последние N свечей текущего таймфрейма и ищет в истории фьючерса участки, где была та же картина: каждая свеча (хай, лой, закрытие) на том же месте между самым низким лоем и самым высоким хаем участка, и сам участок той же высоты в % (±25%). Аналог мог идти быстрее или медленнее (×0,67–1,5) — он показывается растянутым под наш участок, при равной картине выше тот, что шёл в нашем темпе. Процент — насколько совпала картина. «Подогнать» делает высоту ровно как сейчас, «в % как тогда» — как было. Справа свечами показано, как пошла цена после выбранного совпадения (бледные — само совпадение). «Свой фрактал» — выделите участок сами (первую и последнюю свечу), и его копия встанет после последней свечи. «Закрепить на графике» оставляет его как рисунок: его можно двигать, тянуть за последнюю свечу (растянуть по времени) и за крайний хай/лой (размах, дальше цены — зеркально).</p></details>
       </div>
       <div class="fr-pad fr-sum" id="frSum" hidden></div>
       <div class="fr-list" id="frList"></div>
@@ -2001,6 +2002,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // A drawing's time from a smaller timeframe falls inside a candle here: it goes onto that candle, like TradingView
   // (Vlad: a level drawn from a 15m wick floated beside the 4H candle instead of starting at its wick).
   const xOfTime = t => { const l = timeToLogical(t); return l == null ? null : xOfLogical(Math.floor(l + 1e-6)); };
+  const xOfTimeExact = t => { const l = timeToLogical(t); return l == null ? null : xOfLogical(l); };
   // Drawings on a bottom panel (d.band = 'rsi' | 'vol' | 'delta' | 'vzo') keep that panel's value instead of a price:
   // while one is drawn, picked or moved, coordBand points yOf / pointFromXY at that panel's own scale.
   let coordBand = null;
@@ -4525,71 +4527,87 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
 
   // template = candles s0..e0 (the last N by default, or a stretch picked on the chart)
-  // Vlad: a fractal must repeat the same situation, not just a similar close line. Each candle is compared by its
-  // high, low and close (wicks = liquidity sweeps), all as log distance from the stretch's last close, so the size of
-  // the moves counts too: the analog may be shallower or deeper within ×0.4–2.5 (`sc`; Vlad stretches it himself), the shape of its candles must match. Score = 1 − weighted squared error /
-  // the template's own spread (1 = the same candles), later candles weigh more (what happened just now matters most),
-  // and the places of the stretch's highest high and lowest low must match, or the score drops.
+  // Vlad: the analog must repeat the same picture, the left part too, not «roughly the same»: a flat range is not a V.
+  // Every candle's high, low and close is placed in its stretch's box (0 = the lowest low, 1 = the highest high) and the
+  // two boxes are compared candle by candle (`shape` = 1 − 3 × weighted RMS, so 0,1 of the box off on average → 70 %).
+  // The box's height in % must match too (`amp` = analog ÷ now, kept within ×0,75–1,33, and it costs: exp(−1,2·|ln amp|)).
+  // The analog may have run faster or slower (`FR_SPEEDS`: its M candles are resampled into our N), shown stretched to
+  // our time; on real BTC 4H the closest pictures were often ×1,25–1,5 slower. Score = shape × height × a mild pace
+  // factor exp(−0,2·|ln pace|), so of two equal pictures the one at our pace wins.
+  const FR_SPEEDS = [0.67, 0.75, 0.8, 0.9, 1, 1.12, 1.25, 1.33, 1.5];
+  // the highest high / lowest low of every window of M candles ending at i (monotonic queue)
+  function winExt(arr, M, max) {
+    const n = arr.length, out = new Float64Array(n), q = new Int32Array(n);
+    let h = 0, t = 0;
+    for (let i = 0; i < n; i++) {
+      while (t > h && (max ? arr[q[t - 1]] <= arr[i] : arr[q[t - 1]] >= arr[i])) t--;
+      q[t++] = i;
+      if (q[h] <= i - M) h++;
+      out[i] = arr[q[h]];
+    }
+    return out;
+  }
   function findFractals(bars, s0, e0, H, K) {
     const n = bars.length, N = e0 - s0 + 1;
-    const lh = bars.map(b => Math.log(b.high)), ll = bars.map(b => Math.log(b.low)), lc = bars.map(b => Math.log(b.close));
-    const W = new Float64Array(N);
-    for (let j = 0; j < N; j++) W[j] = 0.6 + 0.8 * j / Math.max(1, N - 1);
-    const T = new Float64Array(3 * N), WT = new Float64Array(3 * N);
-    const ce = lc[e0];
-    let tt = 0, tHi = 0, tLo = 0;
+    const lh = Float64Array.from(bars, b => Math.log(b.high)), ll = Float64Array.from(bars, b => Math.log(b.low)), lc = Float64Array.from(bars, b => Math.log(b.close));
+    let tMin = Infinity, tMax = -Infinity;
+    for (let i = s0; i <= e0; i++) { if (ll[i] < tMin) tMin = ll[i]; if (lh[i] > tMax) tMax = lh[i]; }
+    const tR = tMax - tMin;
+    if (!(tR > 1e-9)) return [];
+    const T = new Float64Array(3 * N), W = new Float64Array(3 * N);
+    let wsum = 0;
     for (let j = 0; j < N; j++) {
-      const i = s0 + j;
-      T[3 * j] = lh[i] - ce; T[3 * j + 1] = ll[i] - ce; T[3 * j + 2] = lc[i] - ce;
-      WT[3 * j] = WT[3 * j + 1] = 0.7 * W[j]; WT[3 * j + 2] = W[j];
-      if (lh[i] > lh[s0 + tHi]) tHi = j;
-      if (ll[i] < ll[s0 + tLo]) tLo = j;
+      const i = s0 + j, w = 0.8 + 0.4 * j / Math.max(1, N - 1);   // the whole stretch counts, its end a little more
+      T[3 * j] = (lh[i] - tMin) / tR; T[3 * j + 1] = (ll[i] - tMin) / tR; T[3 * j + 2] = (lc[i] - tMin) / tR;
+      W[3 * j] = W[3 * j + 1] = 0.7 * w; W[3 * j + 2] = w;
+      wsum += 2.4 * w;
     }
-    for (let k = 0; k < 3 * N; k++) tt += WT[k] * T[k] * T[k];
-    if (tt <= 1e-12) return [];
-    const C = new Float64Array(3 * N), cands = [];
-    for (let e = N - 1; e <= n - 1 - H; e++) {
-      if (Math.abs(e - e0) < N) continue;          // never the template itself or anything overlapping it
-      const st = e - N + 1, c0 = lc[e];
-      let tc = 0, cc = 0, hi = 0, lo = 0;
-      for (let j = 0; j < N; j++) {
-        const i = st + j;
-        C[3 * j] = lh[i] - c0; C[3 * j + 1] = ll[i] - c0; C[3 * j + 2] = lc[i] - c0;
-        if (lh[i] > lh[st + hi]) hi = j;
-        if (ll[i] < ll[st + lo]) lo = j;
+    const AMP = Math.log(1.34), cands = [];
+    for (const sp of FR_SPEEDS) {
+      const M = Math.round(N * sp), Hc = Math.round(H * sp);
+      if (M < 10 || M + Hc > n) continue;
+      const pace = Math.exp(-0.2 * Math.abs(Math.log(M / N)));
+      const wMax = winExt(lh, M, true), wMin = winExt(ll, M, false);
+      for (let e = M - 1; e <= n - 1 - Hc; e++) {
+        const st = e - M + 1;
+        if (e >= s0 && st <= e0) continue;           // never the template itself or anything overlapping it
+        const cR = wMax[e] - wMin[e];
+        if (!(cR > 1e-9)) continue;
+        const la = Math.log(cR / tR);
+        if (Math.abs(la) > AMP) continue;           // another height: another picture
+        const cMin = wMin[e];
+        let err = 0;
+        for (let j = 0; j < N; j++) {
+          const a = st + Math.floor(j * M / N), z = Math.max(a, st + Math.ceil((j + 1) * M / N) - 1);
+          let h = lh[a], l = ll[a];
+          for (let i = a + 1; i <= z; i++) { if (lh[i] > h) h = lh[i]; if (ll[i] < l) l = ll[i]; }
+          const dh = T[3 * j] - (h - cMin) / cR, dl = T[3 * j + 1] - (l - cMin) / cR, dc = T[3 * j + 2] - (lc[z] - cMin) / cR;
+          err += W[3 * j] * (dh * dh + dl * dl) + W[3 * j + 2] * dc * dc;
+          if (err > 0.112 * wsum) break;             // RMS above 1/3 of the box: no match, skip the rest
+        }
+        const shape = 1 - 3 * Math.sqrt(err / wsum);
+        if (shape <= 0) continue;
+        cands.push([shape * Math.exp(-1.2 * Math.abs(la)) * pace, e, M, Hc, cR / tR]);
       }
-      for (let k = 0; k < 3 * N; k++) { tc += WT[k] * T[k] * C[k]; cc += WT[k] * C[k] * C[k]; }
-      if (cc <= 1e-12) continue;
-      const sc = Math.min(2.5, Math.max(0.4, tc / cc));
-      let err = 0;
-      for (let k = 0; k < 3 * N; k++) { const d = T[k] - sc * C[k]; err += WT[k] * d * d; }
-      let r = 1 - err / tt;
-      // the sweeps: where the stretch made its extreme high and low (in candles), relative to its length
-      const off = (Math.abs(hi - tHi) + Math.abs(lo - tLo)) / N;
-      r -= Math.max(0, off - 0.06) * 0.8;
-      if (r > 0) cands.push([r, e, sc]);
     }
-    cands.sort((a, b) => b[0] - a[0]);
+    cands.sort((x, y) => y[0] - x[0]);
     const picked = [];
-    for (const [r, e, sc] of cands) {
-      if (picked.length >= K) break;
-      if (picked.every(p => Math.abs(p.e - e) >= N / 2)) picked.push({ r, e, sc });
+    for (const [r, e, M, Hc, amp] of cands) {
+      if (picked.length >= K || r < 0.2) break;          // below 20 % it is another picture: better none than a wrong one
+      // one place in history once, whatever pace it was found at: at most half of the shorter stretch may overlap
+      if (picked.every(p => Math.min(p.e, e) - Math.max(p.e - p.M, e - M) < 0.5 * Math.min(p.M, M))) picked.push({ r, e, M, Hc, amp });
     }
-    const L = lc;
-    return picked.map(({ r, e, sc }) => {
-      const s = e - N + 1;
-      const base = bars[e].close;
-      const fut = bars.slice(e + 1, e + 1 + H);
+    return picked.map(({ r, e, M, Hc, amp }) => {
+      const s = e - M + 1, base = bars[e].close;
+      const fut = bars.slice(e + 1, e + 1 + Hc);
       let hi = -Infinity, lo = Infinity;
       for (const b of fut) { hi = Math.max(hi, b.high); lo = Math.min(lo, b.low); }
-      const { m, sd } = meanSd(L.slice(s, e + 1));
       const lb = Math.log(base), q = v => +(Math.log(v) - lb).toFixed(5);
       return {
-        ohlc: bars.slice(s, e + 1 + H).map(b => [q(b.open), q(b.high), q(b.low), q(b.close)]),
-        r, s, e, sc, from: bars[s].time, to: bars[e].time,
+        ohlc: bars.slice(s, e + 1 + Hc).map(b => [q(b.open), q(b.high), q(b.low), q(b.close)]),
+        r, s, e, M, amp, sp: M / N, from: bars[s].time, to: bars[e].time,
         chg: (fut[fut.length - 1].close / base - 1) * 100,
         up: (hi / base - 1) * 100, dn: (lo / base - 1) * 100,
-        path: L.slice(s, e + 1 + H), m, sd
       };
     });
   }
@@ -4633,7 +4651,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       setFrSum('Сравниваю форму…');
       await new Promise(r => setTimeout(r, 20));
       const res = findFractals(bars, s0, e0, H, 6);
-      if (!res.length) { setFrSum('Похожих участков не нашлось.'); return; }
+      if (!res.length) { setFrSum('Такой же картины в истории не нашлось. Возьмите окно короче или «Участок» — только главное движение.'); return; }
       const curL = bars.slice(s0, e0 + 1).map(b => Math.log(b.close));
       fr.cur = { ...meanSd(curL), L: curL, lastL: curL[curL.length - 1], times: bars.slice(s0, e0 + 1).map(b => b.time), N, H };
       fr.results = res;
@@ -4650,7 +4668,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       const b2 = document.createElement('b'); b2.textContent = pct(med); b2.className = med >= 0 ? 'up' : 'down'; line1.append(b2);
       const line2 = document.createElement('div');
       line2.style.color = 'var(--muted)';
-      line2.textContent = `История с ${from}, ${bars.length.toLocaleString('ru-RU')} свечей. Совпадение — те же свечи: хаи, лои и закрытия; глубина может отличаться.`;
+      line2.textContent = `История с ${from}, ${bars.length.toLocaleString('ru-RU')} свечей. Совпадение — те же свечи в той же коробке (хаи, лои, закрытия) и та же высота участка (±25%), темп ×0,67–1,5.`;
       const lineH = document.createElement('div');
       lineH.append(`Горизонт ${H} свечей: до `);
       const bH = document.createElement('b'); bH.textContent = fmtDate(bars[e0].time + H * step()); lineH.append(bH);
@@ -4697,7 +4715,10 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       out.append(`дальше ${fr.cur.H}: `);
       const b = document.createElement('b'); b.textContent = pct(x.chg); b.className = x.chg >= 0 ? 'up' : 'down';
       out.append(b, ` · макс ${pct(x.up)} / ${pct(x.dn)}`);
-      btn.append(sc, dt, out);
+      const fit = document.createElement('span'); fit.className = 'fr-fit';
+      const f2 = v => v.toFixed(2).replace('.', ',');
+      fit.textContent = `высота тогда ×${f2(x.amp || 1)} · время ×${f2(x.sp || 1)}`;
+      btn.append(sc, dt, out, fit);
       btn.addEventListener('click', () => selectResult(i));
       list.append(btn);
     });
@@ -4708,26 +4729,15 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     renderList();
     const x = fr.results[i], c = fr.cur;
     if (!x || !c) return;
-    // Lay the analog over the current stretch: price = a + b·analog (in log terms), by weighted least squares,
-    // the last candles weighing up to 3× more so the line sits on the end of the stretch.
-    // «в % как тогда» keeps b = 1: every move later on is the same size in % as it was back then.
-    const N = c.N, w = j => 1 + 2 * (j / Math.max(1, N - 1)) ** 2;
-    let sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
-    for (let j = 0; j < N; j++) {
-      const wj = w(j), xj = x.path[j], yj = c.L[j];
-      sw += wj; sx += wj * xj; sy += wj * yj; sxx += wj * xj * xj; sxy += wj * xj * yj;
-    }
-    let bk = 1;
-    if (frCfg.scale !== 'pct') {
-      const den = sw * sxx - sx * sx;
-      bk = den > 1e-12 ? (sw * sxy - sx * sy) / den : c.sd / x.sd;
-      bk = Math.max(0.25, Math.min(4, bk || 1));
-    }
+    // «в % как тогда»: every move the same size in % as it was then (its height is within ×0,75–1,33 of ours);
+    // «подогнать»: scaled so its box is exactly as high as ours, so the matched candles lie on ours.
+    const bk = frCfg.scale === 'pct' ? 1 : Math.max(0.25, Math.min(4, 1 / (x.amp || 1)));
     // The analog is shown as its own candles (like TradingView's bars pattern), its last matched candle on the last candle
     // of the stretch at today's price; after «Закрепить» it can be moved, stretched in time and scaled up / down.
     const lastT = c.times[c.N - 1];
     fr.ghost = {
-      type: 'barpat', bars: x.ohlc, a: c.N - 1, p1: { t: lastT, p: Math.exp(c.lastL) }, step: step(), k: +bk.toFixed(4), k0: +bk.toFixed(4),
+      type: 'barpat', bars: x.ohlc, a: (x.M || c.N) - 1, p1: { t: lastT, p: Math.exp(c.lastL) },
+      step: Math.round(step() * c.N / (x.M || c.N)), step0: Math.round(step() * c.N / (x.M || c.N)), k: +bk.toFixed(4), k0: +bk.toFixed(4),
       score: Math.round(x.r * 100), tf: state.tf, from: x.from, to: x.to, style: bpLook(),
     };
     $('frPin').disabled = false;
@@ -4774,7 +4784,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // (time, price), d.step = seconds between its candles (stretch), d.k = scale of its moves (1 = in % as then; < 0 = mirrored).
   function barPatGeom(d) {
     const n = d.bars.length, out = [];
-    const xa = xOfTime(d.p1.t), x1 = xOfTime(d.p1.t + d.step);
+    const xa = xOfTimeExact(d.p1.t), x1 = xOfTimeExact(d.p1.t + d.step);   // its stretched candles fall between ours
     if (xa == null || x1 == null) return null;
     const dx = x1 - xa, P = v => yOf(d.p1.p * Math.exp(d.k * v));
     for (let i = 0; i < n; i++) {

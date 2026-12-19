@@ -173,12 +173,18 @@ often in the «Серый» look, and also on a Windows laptop.
 - Fill of a zone, circle, channel and the hs / tri patterns: amount `fill` (slider `#swFill`) and its own colour `fillColor`
   (`#swFillCol` → `#swFillPal`, «Как линия» = '' = the stroke colour of the moment), drawn by `shapeFill`; remembered per tool
   in `styleCfg.byType`. `patFill(d)`: Elliott / ABC patterns have no area, so no fill controls. Test: test100.
-- Fractal search (⊞ «Фрактал», `findFractals`; Vlad: «the same situation», not a similar close line) — every candle's high, low and
-  close as log distance from the stretch's last close, scaled to fit within ×0.4–2.5 (`sc`, depth may differ, he stretches it),
-  score = 1 − weighted error / spread (later candles weigh more), minus a penalty when the places of the stretch's highest high /
-  lowest low differ. Checked: a hidden 0.6-deep copy is found first at 99.8 %, sc 1.61. the chosen analog is shown as its own candles (`fr.ghost`, drawn by
-  `strokeBarPat`, faded hollow over the matched stretch, filled after it), «в % как тогда» by default (`frCfg.scale` 'pct'
-  unless «подогнать» was picked, `scaleSet`). «Закрепить» makes it a drawing `type 'barpat'`: `bars` [[o,h,l,c]] as
+- Fractal search (⊞ «Фрактал», `findFractals`; Vlad: the same picture, its left part too, and the same height — «у них был боковик,
+  а у нас V»): every candle's high, low and close is placed in its stretch's box (0 = lowest low, 1 = highest high) and the two boxes
+  are compared candle by candle (`shape` = 1 − 3 × weighted RMS; weights 0.8 → 1.2 left to right, closes 1, wicks 0.7). The box
+  height in % must be within ×0.75–1.34 of ours (`amp`, score × exp(−1.2·|ln amp|)); the analog may have run at another pace
+  (`FR_SPEEDS` ×0.67–1.5: its M candles resampled into our N, score × exp(−0.2·|ln pace|)). Below 20 % nothing is shown («Такой же
+  картины… не нашлось»); one place in history once (≤ half overlap, any pace). The list says «высота тогда ×a · время ×p» (`.fr-fit`).
+  Real BTC 4H, 120 candles (Dec 2026): best ~60–67 %, often ×1.25–1.5 slower, height ×1.0 (the old search needed ×1.4 stretching).
+  Node checks: a hidden 0.9-high ×1.12-slow copy is found at 83 %; a flat range of the same height (one spike) is not found.
+  The chosen analog is shown as its own candles stretched to our time (`fr.ghost`: `a` = M − 1, `step` = `step0` = TF × N / M; drawn
+  by `strokeBarPat`, faded hollow over the matched stretch, filled after it; `barPatGeom` uses `xOfTimeExact`, its candles fall
+  between ours), «в % как тогда» by default (`frCfg.scale` 'pct'; «подогнать» = `k` 1 / amp, our height, `scaleSet`). Test: test128.
+  «Закрепить» makes it a drawing `type 'barpat'`: `bars` [[o,h,l,c]] as
   log(price / anchor close), anchor candle `a`, `p1` = anchor time + price, `step` = seconds per candle, `k` = move scale
   (< 0 mirrored). Four handles like a box (`barPatGeom` → `hs`, chips just outside the edges; `tx` / `ty` = the real edge, set as the
   drag offset): ↔ `bpStart` / `bpEnd` stretch `step` with the other edge kept, ↕ `bpTop` / `bpBot` scale `k` with the other extreme
