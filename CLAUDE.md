@@ -23,6 +23,8 @@ often in the «Серый» look, and also on a Windows laptop.
   - `let ctx` is swapped to `uctx` while under-candle things are drawn; `underFill(paint)` paints fills there.
 - `render()` runs every animation frame and redraws the overlay.
 - Future dates on the time axis: whitespace `futureSeries` (`FUTURE_BARS`).
+- A drawing's time that falls inside a candle (drawn on a smaller TF) is placed on that candle (`xOfTime` floors the logical
+  index, like TradingView): a level from a 15m wick starts at the 4H candle's wick, not between candles. Test: test127.
 - Dates carry the weekday (Vlad): `tickFmt` on the time axis («Пн 15», month «дек», year), `crossTimeFmt` under the crosshair
   («Ср 16 дек ’26 14:00», no time from 1D). Bar times are shifted to local time (`TZ`), so both read them as UTC.
 - Trading sessions (indicator `sess` in `INDS`, group SMC, off by default, `sessCfg` = `smc.sess`, synced): `SESS.sess` = Азия

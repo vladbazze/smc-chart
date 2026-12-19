@@ -1998,7 +1998,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const x1 = ts.logicalToCoordinate(i + 1);
     return x1 == null ? x0 : x0 + (x1 - x0) * f;
   }
-  const xOfTime = t => { const l = timeToLogical(t); return l == null ? null : xOfLogical(l); };
+  // A drawing's time from a smaller timeframe falls inside a candle here: it goes onto that candle, like TradingView
+  // (Vlad: a level drawn from a 15m wick floated beside the 4H candle instead of starting at its wick).
+  const xOfTime = t => { const l = timeToLogical(t); return l == null ? null : xOfLogical(Math.floor(l + 1e-6)); };
   // Drawings on a bottom panel (d.band = 'rsi' | 'vol' | 'delta' | 'vzo') keep that panel's value instead of a price:
   // while one is drawn, picked or moved, coordBand points yOf / pointFromXY at that panel's own scale.
   let coordBand = null;
