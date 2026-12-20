@@ -83,6 +83,17 @@ often in the «Серый» look, and also on a Windows laptop.
   logos from Binance's CDN (`coinIcon`, letter fallback). On screens ≥760px the list docks right of the chart (`.dock`, moved into
   `.stage`, remembered in `smc.coinDock`): stays open on pick, ↑/↓ step through the rows (`markCoinRows`), prices refresh every 30 s;
   narrow screens keep the floating popup that closes on pick. Second tab: Binance TradFi perpetuals (metals, oil, stocks, index funds) found in `/exchangeInfo`, names in `TRADFI_NAMES`.
+- Quick access (Vlad: not only BTC / ETH / SOL — gold, a metal, an index, in his order): up to 5 assets (`PRESET_MAX`) as buttons
+  `#symSeg`, from `smc.presets` (synced; default `PRESET_DEF` BTC, ETH, SOL), any symbol the chart opens: coins, Binance TradFi
+  (gold, silver, oil, stocks, index funds), BTC.D / USDT.D / TOTAL / DXY. Captions (`presetLabel`): the ticker (PEPE, not 1000PEPE),
+  or a TradFi name of ≤ 9 letters («Золото», «Нефть WTI»); the title has the full name. ⋮ at the end (not ✎: that one is the drawing tools) opens
+  `#presetPop`: rows with ↑ ↓ (order in the header) and ✕; a tap on a row picks it to be replaced (`presetSel`); the search
+  (`#presetFind`: tickers and Russian names, «зол» → XAU, «доминация btc» → BTC.D, from `presetCands` = indices + `tradfi` +
+  `allCrypto`, `loadTradfi` on open) or the chips (the chart on screen first, then gold, silver, oil, S&P, DXY, BTC.D, USDT.D, TOTAL,
+  big coins) add or replace; one already there swaps places with the picked row; a sixth is refused with a note (`presetMsg`).
+  In a pane it opens in the middle of the whole screen (lift + `#coinShade`, like the coin list); another pane redraws on the
+  `storage` event. `placePresets`: in the header when it fits, else (desktop) at the right end of `#sheetBar`; re-checked on
+  resize, fonts and when the price's width changes (a ResizeObserver on `.quote`, the ticking countdown ignored). Test: test129.
 - BOS / CHoCH (`computeStructure`, `drawStructure`): besides the breaks, `state.msNext` = where the next one is confirmed —
   a close beyond the last unbroken swing high / low (BOS with the trend, CHoCH against it); if that swing is already broken,
   the extreme since the last break stands in (≈). Faint dotted line from the swing to the scale, caption right of the last
@@ -122,8 +133,10 @@ often in the «Серый» look, and also on a Windows laptop.
   Price scale (`priceScaleTap`): a tap first drops the selection; else on a finger it opens `#pxMenu` after 300 ms;
   a double tap = `resetView` (price scale back to auto + `scrollToRealTime`), like TradingView. Test: test103.
 - Shell like TradingView (Vlad chose it): laptop/desktop (`min-width 561px and min-height 541px`, not panes) = body grid: one
-  header row (coin, price, timeframes, presets; `.hdr-btns` sticky at the right, icons only but «Индикаторы» / «Алёрты»; presets and
-  the alerts caption go below 1280px), the drawing tools as a column on the left (`.tools-bar`, flyouts open to the right), the
+  header row (coin, price, timeframes, quick access; `.hdr-btns` sticky at the right, icons only but «Индикаторы» / «Алёрты»; the
+  alerts caption goes below 1280px; ≤1440px the header is a little tighter: gaps 6px, no «· 24ч» `.chg-24`, narrower timeframe and
+  quick-access buttons; quick access moves to the right end of `#sheetBar` when the header has no room, `placePresets`), the
+  drawing tools as a column on the left (`.tools-bar`, flyouts open to the right), the
   drawing tabs in `#sheetBar` under the chart (`placeSheets` moves `#sheetSeg` there; on phones and in panes it sits in `#hdrMid`).
   Phone portrait (≤560px): header = coin + price, then a scrolling row `#hdrMid` (timeframes, presets, tabs); `.hdr-btns` becomes a
   bottom tab bar (`.tab-main`: Рисование / Индикаторы / Алёрты / «Ещё» `#moreBtn`); «Ещё» (`html.more-open`) shows the `.more-item`

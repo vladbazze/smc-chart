@@ -462,7 +462,14 @@ select.num { width: auto; }
   html:not(.pane) .hdr-btns .btn[aria-pressed="true"] { border-color: var(--accent); }
   html:not(.pane) .hdr-btns .btn-t { display: none; }
   html:not(.pane) .hdr-btns #setToggle .btn-t, html:not(.pane) .hdr-btns #alertBtn .btn-t { display: inline; font-size: 12px; }
-  @media (max-width: 1280px) { html:not(.pane) .hdr-btns #alertBtn .btn-t { display: none; } html:not(.pane) header #symSeg { display: none; } }
+  @media (max-width: 1280px) { html:not(.pane) .hdr-btns #alertBtn .btn-t { display: none; } }
+  /* a laptop: a little tighter, so quick access keeps its place in the header (else it goes under the chart, placePresets) */
+  @media (max-width: 1440px) {
+    html:not(.pane) header.strip { gap: 6px; }
+    html:not(.pane) header .chg-24 { display: none; }
+    html:not(.pane) header #tf button, html:not(.pane) header #symSeg button { padding-left: 6px; padding-right: 6px; }
+    html:not(.pane) header #symSeg .pre-edit { padding-left: 6px; padding-right: 6px; }
+  }
   html:not(.pane) .tools-bar {
     grid-column: 1; grid-row: 2; flex-direction: column; flex-wrap: nowrap; align-items: center;
     overflow-y: auto; overflow-x: hidden; gap: 4px; padding: 6px 4px;
@@ -484,6 +491,7 @@ select.num { width: auto; }
   html:not(.pane) .sheet-bar[hidden] { display: none; }
   html:not(.pane) .sheet-bar .seg { background: transparent; border: 0; padding: 0; }
   html:not(.pane) .sheet-bar .seg button { padding: 3px 10px; font-size: 11.5px; }
+  html:not(.pane) .sheet-bar #symSeg { margin-left: auto; }   /* quick access at the right end when the header has no room */
 }
 /* phone (portrait): two header rows — coin + price, then timeframes; the main buttons in a bar at the bottom under the thumb */
 @media (max-width: 560px) {
@@ -672,6 +680,37 @@ select.num { width: auto; }
 .sheet-name { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .sheet-name input { font: inherit; font-size: 14px; color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; }
 #sheetDel.armed { color: #fff; background: #d33; border-color: #d33; }
+/* quick access: up to 5 assets as buttons in the header, set in #presetPop (⋮ at the end of the buttons) */
+#symSeg .pre-edit { color: var(--muted); font-size: 15px; line-height: 1; padding-left: 8px; padding-right: 8px; }
+.settings.preset-pop { left: 8px; right: auto; width: min(360px, calc(100% - 16px)); gap: 10px; }
+.settings.preset-pop.mid { position: fixed; z-index: 41; left: 50%; top: 50%; right: auto; transform: translate(-50%, -50%);
+  width: min(400px, calc(100% - 24px)); max-height: calc(100% - 40px); }
+.pre-hint.warn { color: var(--bear); }
+.pre-list { display: grid; gap: 6px; }
+.pre-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 3px 4px 3px 4px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--raise); }
+.pre-row.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.pre-pick { display: grid; grid-template-columns: 14px 22px minmax(0, 1fr); align-items: center; gap: 8px; min-width: 0; padding: 3px 2px;
+  border: 0; background: none; color: var(--fg); text-align: left; cursor: pointer; font: 600 13px var(--font-ui); }
+.pre-pick .n { color: var(--muted); font: 600 11px var(--font-num); text-align: center; }
+.pre-pick b { display: grid; min-width: 0; font-weight: 600; }
+.pre-pick b, .pre-pick small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pre-pick small { font-weight: 500; font-size: 11px; color: var(--muted); }
+.pre-act { display: flex; gap: 2px; }
+.pre-act .btn { width: 32px; height: 30px; padding: 0; justify-content: center; }
+.pre-act .btn:disabled { opacity: .3; }
+#presetFind { font: inherit; font-size: 14px; color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 7px;
+  padding: 7px 9px; width: 100%; box-sizing: border-box; }
+.pre-sugg { display: flex; flex-wrap: wrap; gap: 6px; }
+.pre-sugg .lay-note { width: 100%; }
+.pre-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px 3px 4px; border: 1px solid var(--line);
+  border-radius: 16px; background: var(--raise); color: var(--fg); font: 600 12px var(--font-ui); cursor: pointer; white-space: nowrap; }
+.pre-chip .coin-ico { width: 18px; height: 18px; font-size: 9px; flex: none; }
+.pre-chip small { font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.pre-chip.now { border-color: var(--accent); }
+.pre-chip.in { opacity: .6; }
+.pre-chip:hover, .pre-pick:hover { color: var(--accent); }
+.pre-reset { justify-self: start; }
 .lay-note { margin: 0; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
 html.host, html.host body { height: 100%; overflow: hidden; background: var(--line); }
 html.host body > :not(#host) { display: none !important; }
@@ -982,6 +1021,14 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       <label class="sheet-name">Название<input id="sheetName" maxlength="24" spellcheck="false" autocomplete="off"></label>
       <button class="btn" id="sheetDel">Удалить вкладку</button>
       <p class="lay-note">У каждой вкладки свои рисунки на каждой монете — например, разные сценарии. Удаление убирает рисунки этой вкладки на всех монетах.</p>
+    </div>
+    <div class="settings theme-pop preset-pop" id="presetPop" hidden role="dialog" aria-label="Быстрый доступ">
+      <div class="set-head"><span>Быстрый доступ</span><button class="btn sm" id="presetClose" aria-label="Закрыть">✕</button></div>
+      <p class="lay-note pre-hint" id="presetHint"></p>
+      <div class="pre-list" id="presetList" role="list" aria-label="Кнопки в шапке"></div>
+      <input id="presetFind" type="search" placeholder="Добавить: золото, XAU, DXY, BTC.D…" autocomplete="off" spellcheck="false" aria-label="Найти актив">
+      <div class="pre-sugg" id="presetSugg" aria-label="Подсказки"></div>
+      <button class="btn sm pre-reset" id="presetReset">Вернуть BTC, ETH, SOL</button>
     </div>
     <div class="settings theme-pop" id="layoutPop" hidden role="dialog" aria-label="Несколько графиков">
       <div class="set-head"><span>Графики на экране</span><button class="btn sm" id="layoutClose" aria-label="Закрыть">✕</button></div>
@@ -2459,7 +2506,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     const chg = $('chg');
     if (state.open24) {
       const p = (last.close - state.open24) / state.open24 * 100;
-      chg.textContent = (p >= 0 ? '+' : '') + p.toFixed(2).replace('.', ',') + '% · 24ч';
+      chg.textContent = (p >= 0 ? '+' : '') + p.toFixed(2).replace('.', ',') + '%';
+      const l = document.createElement('span'); l.className = 'chg-24'; l.textContent = ' · 24ч'; chg.append(l);
+      chg.title = 'Изменение за 24 часа';
       chg.className = 'chg ' + (p >= 0 ? 'up' : 'down');
     } else chg.textContent = '';
   }
@@ -8081,7 +8130,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   function setSettings(open) {
     $('settings').hidden = !open;
-    if (open) { $('indPop').hidden = true; setSyncPop(false); setThemePop(false); setLayoutPop(false); floatCoinClose(); }
+    if (open) { $('indPop').hidden = true; setSyncPop(false); setThemePop(false); setLayoutPop(false); floatCoinClose(); presetPopOff(); }
     else { $('indPop').hidden = true; setFor = null; }
     applyUi();
   }
@@ -8171,7 +8220,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
 
   const symInput = $('symbol');
   function markSymbol() {
-    for (const b of $('symSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.sym === state.symbol);
+    for (const b of $('symSeg').querySelectorAll('button[data-sym]')) b.setAttribute('aria-pressed', b.dataset.sym === state.symbol);
   }
   function setSymbol(v) {
     symInput.value = v;
@@ -8189,7 +8238,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (!isDom(v) && !/^[A-Z0-9]{5,20}$/.test(v)) { symInput.value = state.symbol; return; }
     setSymbol(v);
   }
-  $('symSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSymbol(b.dataset.sym); });
+  $('symSeg').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.edit) setPresetPop($('presetPop').hidden);   // ✎: the quick-access editor
+    else setSymbol(b.dataset.sym);
+  });
 
   // ---------- the bots' coins: a list with price and 24h change ----------
   // The trading bots' list (top-100 by market cap, futures on Binance and Bybit), in Binance names; editable in the popup.
@@ -8498,7 +8552,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (user) store.set('smc.coinDock', dock);
     else if (!open && wasDock) store.set('smc.coinDock', false);
     if (!open) return;
-    if (!dock) { $('settings').hidden = true; $('indPop').hidden = true; setThemePop(false); setSyncPop(false); setLayoutPop(false); }
+    if (!dock) { $('settings').hidden = true; $('indPop').hidden = true; setThemePop(false); setSyncPop(false); setLayoutPop(false); presetPopOff(); }
     applyUi();
     renderCoins();
     Promise.all([loadTickers(), loadTradfi()]).then(() => { if (!$('coinPop').hidden) renderCoins(); });
@@ -8563,7 +8617,205 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (coinDocked()) markCoinRows(); else setCoinPop(false);
   });
   $('coinList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('coin-row')) e.target.click(); });
-  $('coinShade').addEventListener('click', () => setCoinPop(false, true));
+  $('coinShade').addEventListener('click', () => { if (!$('presetPop').hidden) setPresetPop(false); else setCoinPop(false, true); });
+
+  // ---------- quick access: up to 5 assets as buttons in the header ----------
+  // Vlad: not only BTC / ETH / SOL — any coin, gold or another metal, an index, in his own order. Saved in smc.presets (synced);
+  // ⋮ at the end of the buttons opens the editor.
+  const PRESET_MAX = 5, PRESET_DEF = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'];
+  const presetOk = s => typeof s === 'string' && (isDom(s) || /^[A-Z0-9]{2,20}USDT$/.test(s));
+  function presetList() {
+    const v = store.get('smc.presets', null);
+    return Array.isArray(v) ? [...new Set(v.filter(presetOk))].slice(0, PRESET_MAX) : PRESET_DEF.slice();
+  }
+  const presetBase = s => isDom(s) ? s : s.replace(/USDT$/, '');
+  const presetName = s => { const b = presetBase(s); return TRADFI_NAMES[b] || (isDom(s) ? DOM_SYMS[s].name : b === 'BTCDOM' ? 'Индекс Binance' : ''); };
+  // a button's caption: the ticker for a coin (PEPE, not 1000PEPE), the name of a metal or oil when it is short («Золото»)
+  const presetLabel = s => { const b = presetBase(s), n = TRADFI_NAMES[b]; return n && n.length <= 9 ? n : b.replace(/^1000+(?=.)/, ''); };
+  const presetSmall = s => { const n = presetName(s), l = presetLabel(s); return isDom(s) ? n : (n && n !== l ? n + ' · ' : '') + s; };
+  function renderPresets() {
+    const seg = $('symSeg');
+    seg.replaceChildren();
+    for (const s of presetList()) {
+      const b = document.createElement('button');
+      b.dataset.sym = s; b.textContent = presetLabel(s); b.title = presetSmall(s);
+      seg.append(b);
+    }
+    const ed = document.createElement('button');
+    ed.className = 'pre-edit'; ed.dataset.edit = '1'; ed.textContent = '⋮';   // not ✎: that one shows the drawing tools
+    ed.title = 'Быстрый доступ: добавить, заменить, переставить — до 5 активов (монеты, золото, индексы)';
+    ed.setAttribute('aria-label', 'Настроить быстрый доступ');
+    ed.setAttribute('aria-pressed', !$('presetPop').hidden);
+    seg.append(ed);
+    markSymbol();
+    placePresets();
+  }
+  // In the header when it fits; on a laptop window too narrow for it (the header would scroll it under the buttons on the
+  // right) it goes under the chart, at the right end of the drawing tabs' bar.
+  const hdrEl = document.querySelector('header.strip');
+  function placePresets() {
+    const seg = $('symSeg'), mid = $('hdrMid');
+    if (seg.parentElement !== mid) mid.insertBefore(seg, mid.firstChild);
+    if (!PANE && deskQ.matches && hdrEl.scrollWidth > hdrEl.clientWidth + 1) $('sheetBar').append(seg);
+  }
+  {
+    let raf = 0, quoteW = 0;
+    const soon = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(placePresets); };
+    window.addEventListener('resize', soon);
+    deskQ.addEventListener('change', soon);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(soon);
+    // a new coin's price can be wider or narrower (the countdown ticking inside it is not a reason)
+    new ResizeObserver(es => { const w = Math.round(es[0].contentRect.width); if (Math.abs(w - quoteW) > 3) { quoteW = w; soon(); } })
+      .observe(document.querySelector('header .quote'));
+  }
+  let presetSel = -1, presetMsg = '';   // the row picked to be replaced; a note after a tap that could not be done
+  function savePresets(list) { store.set('smc.presets', list); renderPresets(); renderPresetPop(); }
+  function presetPopOff() { if (!$('presetPop').hidden) setPresetPop(false); }
+  function setPresetPop(open) {
+    const pop = $('presetPop'), was = !pop.hidden;
+    if (open) { floatCoinClose(); setSheetPop(false); setThemePop(false); setSyncPop(false); setLayoutPop(false); setAlertPop(false); $('settings').hidden = true; $('indPop').hidden = true; applyUi(); }
+    pop.hidden = !open;
+    // one of several charts: in the middle of the whole screen, like the coin list (the page lifts this frame)
+    const mid = open && !!PANE;
+    pop.classList.toggle('mid', mid);
+    const home = mid ? document.body : document.querySelector('.plot');
+    if (pop.parentElement !== home) home.appendChild(pop);
+    if (PANE && (open || was)) { $('coinShade').hidden = !mid; toHost({ smc: 'lift', on: mid }); }
+    const ed = $('symSeg').querySelector('.pre-edit');
+    if (ed) ed.setAttribute('aria-pressed', open);
+    presetSel = -1; presetMsg = ''; $('presetFind').value = '';
+    if (!open) return;
+    renderPresetPop();
+    loadTradfi().then(() => { if (!pop.hidden) renderPresetSugg(); });   // gold, oil, indices and every coin of Binance
+  }
+  function renderPresetPop() {
+    if ($('presetPop').hidden) return;
+    const list = presetList(), box = $('presetList');
+    if (presetSel >= list.length) presetSel = -1;
+    box.replaceChildren();
+    list.forEach((s, i) => {
+      const row = document.createElement('div');
+      row.className = 'pre-row' + (i === presetSel ? ' sel' : ''); row.setAttribute('role', 'listitem');
+      const pick = document.createElement('button');
+      pick.type = 'button'; pick.className = 'pre-pick'; pick.dataset.act = 'sel'; pick.dataset.i = i;
+      pick.title = i === presetSel ? 'Не заменять' : 'Заменить на другой актив';
+      const n = document.createElement('span'); n.className = 'n'; n.textContent = i + 1;
+      const b = document.createElement('b'); b.textContent = presetLabel(s);
+      const sm = document.createElement('small'); sm.textContent = presetSmall(s); b.append(sm);
+      pick.append(n, coinIcon(presetBase(s)), b);
+      const act = document.createElement('span'); act.className = 'pre-act';
+      for (const [a, t, tip, off] of [['up', '↑', 'Левее в шапке', i === 0], ['down', '↓', 'Правее в шапке', i === list.length - 1], ['del', '✕', 'Убрать', false]]) {
+        const x = document.createElement('button');
+        x.type = 'button'; x.className = 'btn sm'; x.dataset.act = a; x.dataset.i = i; x.textContent = t; x.disabled = off;
+        x.title = tip; x.setAttribute('aria-label', tip + ': ' + presetLabel(s));
+        act.append(x);
+      }
+      row.append(pick, act);
+      box.append(row);
+    });
+    const sel = presetSel >= 0 ? presetLabel(list[presetSel]) : '';
+    $('presetHint').textContent = presetMsg || (sel ? `На что заменить «${sel}»? Найдите ниже или нажмите на подсказку.`
+      : list.length >= PRESET_MAX ? 'Уже 5. Чтобы поставить другой актив, нажмите на тот, который заменить, или уберите ✕.'
+      : !list.length ? 'Пусто — добавьте до 5 активов: монеты, золото, нефть, индексы.'
+      : 'До 5 активов — кнопки в шапке, в этом порядке. Нажмите на актив, чтобы заменить его.');
+    $('presetHint').classList.toggle('warn', !!presetMsg);
+    $('presetFind').placeholder = sel ? `Заменить «${sel}» на: золото, XAU, DXY…` : 'Добавить: золото, XAU, DXY, BTC.D…';
+    renderPresetSugg();
+  }
+  // everything the chart can open: the indices, Binance's TradFi (metals, oil, stocks, index funds) and every coin
+  function presetCands() {
+    const out = Object.keys(DOM_SYMS).concat('BTCDOMUSDT');
+    for (const c of tradfi || []) out.push(c + 'USDT');
+    for (const c of allCrypto || coins) out.push(c + 'USDT');
+    return [...new Set(out)];
+  }
+  const PRESET_TIPS = ['XAU', 'XAG', 'CL', 'BZ', 'SPX', 'SPY', 'QQQ', 'NDX'];   // offered when Binance has them
+  function renderPresetSugg() {
+    const box = $('presetSugg'), list = presetList(), q = $('presetFind').value.trim();
+    box.replaceChildren();
+    let res;
+    if (q) {
+      const Q = q.toUpperCase().replace(/\.P$/, '').replace(/USDT$/, ''), ql = q.toLowerCase();
+      const rank = s => {
+        const b = presetBase(s), b2 = b.replace(/^1000+/, ''), n = presetName(s).toLowerCase();
+        if (b === Q || b2 === Q || s === Q) return 0;
+        if (b.startsWith(Q) || b2.startsWith(Q)) return 1;
+        if (n && n.split(/[\s().]+/).some(w => w.startsWith(ql))) return 2;   // «зол» → Золото, «нефть» → both oils
+        if (ql.length >= 3 && (n.includes(ql) || b.includes(Q))) return 3;
+        return 9;
+      };
+      res = presetCands().map(s => [rank(s), s]).filter(x => x[0] < 9)
+        .sort((x, y) => x[0] - y[0] || x[1].length - y[1].length || x[1].localeCompare(y[1])).slice(0, 12).map(x => x[1]);
+    } else {
+      // the chart on screen first (open an asset from the coin list, then add it here), then gold, oil, indices, big coins
+      res = [state.symbol];
+      for (const c of PRESET_TIPS) if (tradfi && tradfi.includes(c)) res.push(c + 'USDT');
+      res.push('DXY', 'BTC.D', 'USDT.D', 'TOTAL', 'XRPUSDT', 'BNBUSDT', 'DOGEUSDT', 'HYPEUSDT');
+      res = [...new Set(res)].filter(s => !list.includes(s)).slice(0, 14);
+    }
+    for (const s of res) {
+      const c = document.createElement('button');
+      const now = !q && s === state.symbol;
+      c.type = 'button'; c.className = 'pre-chip' + (now ? ' now' : '') + (list.includes(s) ? ' in' : ''); c.dataset.sym = s;
+      const t = document.createElement('span'); t.textContent = presetLabel(s);
+      c.append(coinIcon(presetBase(s)), t);
+      const nm = now ? 'на графике' : list.includes(s) ? 'уже есть' : presetName(s) !== presetLabel(s) ? presetName(s) : '';
+      if (nm) { const sm = document.createElement('small'); sm.textContent = nm; c.append(sm); }
+      c.title = presetSmall(s);
+      box.append(c);
+    }
+    if (!res.length) {
+      const p = document.createElement('p'); p.className = 'lay-note';
+      p.textContent = q ? (allCrypto ? 'Ничего не нашлось.' : 'Ищу в списке Binance…') : '';
+      if (p.textContent) box.append(p);
+    }
+  }
+  function presetPick(s) {
+    const list = presetList();
+    if (presetSel >= 0 && presetSel < list.length) {
+      const j = list.indexOf(s);
+      if (j >= 0) list[j] = list[presetSel];   // already there: the two swap places
+      list[presetSel] = s;
+      presetSel = -1;
+    } else if (list.includes(s)) {
+      presetMsg = `«${presetLabel(s)}» уже есть. Стрелками ↑ ↓ его можно переставить.`;
+      renderPresetPop(); return;
+    } else if (list.length >= PRESET_MAX) {
+      presetMsg = 'Уже 5 — нажмите на актив, который заменить, или уберите один ✕.';
+      renderPresetPop(); return;
+    } else list.push(s);
+    presetMsg = ''; $('presetFind').value = '';
+    savePresets(list);
+  }
+  $('presetList').addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    const i = +b.dataset.i, list = presetList();
+    presetMsg = '';
+    if (b.dataset.act === 'sel') {
+      presetSel = presetSel === i ? -1 : i;
+      renderPresetPop();
+      if (presetSel >= 0 && !matchMedia('(pointer: coarse)').matches) $('presetFind').focus();
+      return;
+    }
+    if (b.dataset.act === 'del') { list.splice(i, 1); presetSel = -1; }
+    else {
+      const j = b.dataset.act === 'up' ? i - 1 : i + 1;
+      if (j < 0 || j >= list.length) return;
+      [list[i], list[j]] = [list[j], list[i]];
+      if (presetSel === i) presetSel = j; else if (presetSel === j) presetSel = i;
+    }
+    savePresets(list);
+  });
+  $('presetSugg').addEventListener('click', e => { const c = e.target.closest('.pre-chip'); if (c) presetPick(c.dataset.sym); });
+  $('presetFind').addEventListener('input', () => { presetMsg = ''; renderPresetSugg(); $('presetHint').classList.remove('warn'); });
+  $('presetFind').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { const c = $('presetSugg').querySelector('.pre-chip'); if (c) presetPick(c.dataset.sym); }
+    else if (e.key === 'Escape') setPresetPop(false);
+  });
+  $('presetClose').addEventListener('click', () => setPresetPop(false));
+  $('presetReset').addEventListener('click', () => { presetSel = -1; presetMsg = ''; savePresets(PRESET_DEF.slice()); });
+  renderPresets();
   symInput.addEventListener('keydown', e => { if (e.key === 'Enter') { symInput.blur(); } });
   symInput.addEventListener('change', commitSymbol);
 
@@ -8908,7 +9160,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     if (rp.on && e.code === 'ArrowRight' && !ctrl) { e.preventDefault(); rpPause(); rpStep(); return; }
     // Enter or Esc finish a path being drawn (with two points or more)
     if ((e.key === 'Enter' || e.key === 'Escape') && state.tool === 'path' && state.pathPts && state.pathPts.length >= 2) { e.preventDefault(); finishPath(); return; }
-    if (e.key === 'Escape') { setSettings(false); setSyncPop(false); setThemePop(false); setTool('cursor'); state.ruler = null; state.selected = null; state.multi = null; updateSelUI(); renderHint(); return; }
+    if (e.key === 'Escape') { setSettings(false); setSyncPop(false); setThemePop(false); presetPopOff(); setTool('cursor'); state.ruler = null; state.selected = null; state.multi = null; updateSelUI(); renderHint(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
     const map = { KeyH: 'h', KeyT: 'trend', KeyC: 'channel', KeyF: 'fib', KeyR: 'rect', KeyP: 'vprof', KeyL: 'long', KeyS: 'short', KeyM: 'ruler', KeyA: 'ai', KeyB: 'brush', KeyJ: 'hray', KeyW: 'path', KeyO: 'circle' };
     if (e.altKey && e.code === 'KeyA' && !ctrl) { e.preventDefault(); const d = selectedDrawing(); if (d && ALERT_UI.includes(d.type) && !d.band) toggleAlert(d); else setTool('alert'); return; }
@@ -9349,7 +9601,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function setAlertPop(open) {
     $('alertPop').hidden = !open;
     $('alertBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; $('indPop').hidden = true; setThemePop(false); setSyncPop(false); setLayoutPop(false); floatCoinClose(); applyUi(); renderAlertPop(); alertPull(); alertNewFill(0); }
+    if (open) { $('settings').hidden = true; $('indPop').hidden = true; setThemePop(false); setSyncPop(false); setLayoutPop(false); floatCoinClose(); presetPopOff(); applyUi(); renderAlertPop(); alertPull(); alertNewFill(0); }
   }
   // Alerts that rang while the app was not on screen stay in a strip at the top until looked at (a toast would be gone)
   function alertMissed(e) {
@@ -9632,7 +9884,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function setThemePop(open) {
     $('themePop').hidden = !open;
     $('themeBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; $('indPop').hidden = true; setSyncPop(false); setLayoutPop(false); floatCoinClose(); applyUi(); }
+    if (open) { $('settings').hidden = true; $('indPop').hidden = true; setSyncPop(false); setLayoutPop(false); floatCoinClose(); presetPopOff(); applyUi(); }
     else if (bgPick) { bgPick = null; renderBg(); }
   }
   $('themeBtn').addEventListener('click', () => setThemePop($('themePop').hidden));
@@ -10436,7 +10688,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   // Synced: drawings of every symbol, indicator settings, drawing style, calculator, footprint steps.
   // Kept per device: symbol and timeframe on screen, panel layout, the Claude API key.
   const SYNC_FILE = 'smc-chart-sync.json';
-  const SYNC_KEYS = ['smc.drawTpl', 'smc.div', 'smc.alertLog', 'smc.fibTpl', 'smc.ind', 'smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.flags', 'smc.flagNames', 'smc.sheets', 'smc.alertKey', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc', 'smc.walls', 'smc.sess', 'smc.md'];
+  const SYNC_KEYS = ['smc.drawTpl', 'smc.div', 'smc.alertLog', 'smc.fibTpl', 'smc.ind', 'smc.paper', 'smc.theme', 'smc.bg', 'smc.coins', 'smc.fav', 'smc.flags', 'smc.flagNames', 'smc.sheets', 'smc.alertKey', 'smc.fvg', 'smc.ms', 'smc.vol', 'smc.rsi', 'smc.vz', 'smc.fr', 'smc.style', 'smc.calc', 'smc.walls', 'smc.sess', 'smc.md', 'smc.presets'];
   const isSyncKey = k => SYNC_KEYS.includes(k) || k.startsWith('smc.draw.') || k.startsWith('smc.fpq.');
   const sync = Object.assign({ token: '', login: '', gist: '', rev: 0, dirty: false, at: 0 }, store.get('smc.sync', {}));
   const saveSync = () => { try { localStorage.setItem('smc.sync', JSON.stringify(sync)); } catch {} };
@@ -10461,7 +10713,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function setSyncPop(open) {
     $('syncPop').hidden = !open;
     $('syncBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; $('indPop').hidden = true; setThemePop(false); setLayoutPop(false); floatCoinClose(); applyUi(); renderSyncPop(); }
+    if (open) { $('settings').hidden = true; $('indPop').hidden = true; setThemePop(false); setLayoutPop(false); floatCoinClose(); presetPopOff(); applyUi(); renderSyncPop(); }
   }
 
   async function gh(path, opts = {}) {
@@ -10650,7 +10902,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   function setLayoutPop(open) {
     $('layoutPop').hidden = !open;
     $('layoutBtn').setAttribute('aria-pressed', open);
-    if (open) { $('settings').hidden = true; $('indPop').hidden = true; setThemePop(false); setSyncPop(false); floatCoinClose(); applyUi(); renderLayoutPop(); }
+    if (open) { $('settings').hidden = true; $('indPop').hidden = true; setThemePop(false); setSyncPop(false); floatCoinClose(); presetPopOff(); applyUi(); renderLayoutPop(); }
   }
   function renderLayoutPop() {
     const L = store.get('smc.layout', null);
@@ -10695,6 +10947,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       if (k.startsWith('smc.draw.')) { alertPushSoon(); renderAlertBtn(); }
       if (k === drawKey(state.symbol) && !rp.on) takeDrawings();
       else if (k === 'smc.sheets') { const m = sheetMeta(); if (sheet > m.n) setSheet(m.n); else renderSheet(); }
+      else if (k === 'smc.presets') { renderPresets(); renderPresetPop(); }
       else if (k === 'smc.theme') {
         const t = store.get(k, 'std');
         if (THEMES.includes(t) && t !== themeName) { themeName = t; setThemeAttr(); applyTheme(); if (state.bars.length) { refreshVolume(); refreshRsi(); } }
