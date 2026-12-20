@@ -1066,6 +1066,9 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
           <div class="seg" id="gridMode" role="group" aria-label="Линии сетки"><button data-g="both">Вся</button><button data-g="v">Верт.</button><button data-g="h">Гориз.</button><button data-g="none">Нет</button></div>
           <button class="sw-pick" id="gridC" data-k="gc" aria-expanded="false" title="Цвет сетки"><i></i></button>
         </div>
+        <div class="bg-row" title="Самая высокая и самая низкая цена среди свечей на экране — бледная подпись у фитиля, а не на шкале"><span>Макс / мин</span>
+          <div class="seg" id="hiloMode" role="group" aria-label="Самая высокая и самая низкая цена на экране"><button data-h="1">Показывать</button><button data-h="0">Нет</button></div>
+        </div>
         <div class="palette" id="bgPal" hidden>
           <div class="pal-grid" id="bgGrid" role="group" aria-label="Палитра"></div>
           <div class="pal-row">
@@ -1919,7 +1922,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   const bookS = chart.addBaselineSeries({ ...mdOpts, priceScaleId: 'book', baseValue: { type: 'price', price: 0 }, lineWidth: 1.5, priceFormat: { type: 'price', precision: 1, minMove: 0.1 }, autoscaleInfoProvider: withBase(0) });
 
   // chart background and grid (Оформление → Фон / Сетка): 'theme' keeps the look's own canvas
-  const bgCfg = Object.assign({ mode: 'theme', c1: '#131722', c2: '#2a2e39', grid: 'both', gc: null }, store.get('smc.bg', {}));
+  const bgCfg = Object.assign({ mode: 'theme', c1: '#131722', c2: '#2a2e39', grid: 'both', gc: null, hl: true }, store.get('smc.bg', {}));
   function bgBackground() {
     if (bgCfg.mode === 'solid') return { type: 'solid', color: bgCfg.c1 };
     if (bgCfg.mode === 'grad') return { type: 'gradient', topColor: bgCfg.c1, bottomColor: bgCfg.c2 };
@@ -1945,7 +1948,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     return l < 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.09)';
   }
   // colours of the crosshair by how light the chart's background really is (the look, or Vlad's own background)
-  const cross = { line: '#758696', tag: '#131722', ink: '#fff' };
+  const cross = { line: '#758696', tag: '#131722', ink: '#fff', hl: 'rgba(255,255,255,0.5)', hlLine: 'rgba(255,255,255,0.3)' };
   function rgbLum(c) {
     const m = /rgba?\(([^)]+)\)/.exec(String(c));
     if (!m) return lum(c);
@@ -1954,8 +1957,8 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   function setCross() {
     const l = bgCfg.mode === 'solid' ? lum(bgCfg.c1) : bgCfg.mode === 'grad' ? (lum(bgCfg.c1) + lum(bgCfg.c2)) / 2 : rgbLum(pageBg());
-    if (l >= 0.5) Object.assign(cross, { line: 'rgba(0,0,0,0.85)', tag: '#000000', ink: '#fff' });
-    else Object.assign(cross, { line: 'rgba(255,255,255,0.75)', tag: '#d1d4dc', ink: '#000' });
+    if (l >= 0.5) Object.assign(cross, { line: 'rgba(0,0,0,0.85)', tag: '#000000', ink: '#fff', hl: 'rgba(0,0,0,0.5)', hlLine: 'rgba(0,0,0,0.3)' });
+    else Object.assign(cross, { line: 'rgba(255,255,255,0.75)', tag: '#d1d4dc', ink: '#000', hl: 'rgba(255,255,255,0.5)', hlLine: 'rgba(255,255,255,0.3)' });
   }
   function applyTheme() {
     setCross();
@@ -5735,6 +5738,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       if (vzCfg.chan) drawVZ(paneW, priceH);
       if (volCfg.vp) drawProfile(paneW, priceH);
       drawWalls(paneW, priceH);
+      drawHiLo(paneW, priceH);
       if (volCfg.fp) drawFootprint(paneW, priceH); else fp.tops = null;
       if (volCfg.delta) drawCandleDeltas(priceH);
       drawUser(paneW);
@@ -5788,6 +5792,40 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     ctx.fillStyle = cross.ink;
     ctx.font = `12px ${css('--font-num')}`;
     ctx.fillText(p.toFixed(chartPrec(last ? last.close : p)), paneW + 6, y + 4.5);
+  }
+  // The highest high and the lowest low among the candles on screen, like the exchanges' apps (Vlad: faint, on the chart by
+  // the wick, not on the price scale): a short leader from the wick's tip and the price over it (the high) or under it
+  // (the low), toward the side with room. Nothing is above the highest high, so the caption never sits on candles.
+  function drawHiLo(paneW, priceH) {
+    state.hilo = null;
+    const b = state.bars, n = b.length, r = chart.timeScale().getVisibleLogicalRange();
+    if (!bgCfg.hl || !r || n < 2) return;
+    const i0 = Math.max(0, Math.ceil(r.from)), i1 = Math.min(n - 1, Math.floor(r.to));   // candles whose middle is on screen
+    if (i1 <= i0) return;
+    let hi = i0, lo = i0;
+    for (let i = i0 + 1; i <= i1; i++) { if (b[i].high > b[hi].high) hi = i; if (b[i].low < b[lo].low) lo = i; }
+    const prec = chartPrec(b[n - 1].close);
+    state.hilo = {};
+    ctx.save();
+    ctx.font = `10px ${css('--font-num')}`;
+    ctx.lineWidth = 1;
+    for (const [i, p, up] of [[hi, b[hi].high, true], [lo, b[lo].low, false]]) {
+      const x = xOfLogical(i), y = series.priceToCoordinate(p);
+      if (x == null || y == null || x < 0 || x > paneW || y < 0 || y > priceH) continue;
+      const t = fmt(p, prec), L = ctx.measureText(t).width + 10;
+      const right = x + 3 + L <= paneW - 4 || x - 3 - L < 0;   // toward the price scale only while it fits
+      const sx = right ? 1 : -1, yl = Math.round(y) + 0.5;
+      // over the leader for the high, under it for the low; the other way when the edge of the price area is too close
+      const above = up ? y - 14 >= 0 : y + 14 > priceH;
+      ctx.strokeStyle = cross.hlLine;
+      ctx.beginPath(); ctx.moveTo(x + sx * 2, yl); ctx.lineTo(x + sx * (3 + L), yl); ctx.stroke();
+      ctx.fillStyle = cross.hl;
+      ctx.textAlign = right ? 'left' : 'right';
+      ctx.textBaseline = above ? 'bottom' : 'top';
+      ctx.fillText(t, x + sx * 7, above ? yl - 2 : yl + 2);
+      state.hilo[up ? 'hi' : 'lo'] = { i, p, x, y, right, above, text: t, w: L };
+    }
+    ctx.restore();
   }
   function drawFractalBand(paneH) {
     const c = fr.cur;
@@ -9904,6 +9942,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     $('bgC2').firstChild.style.background = bgCfg.c2;
     $('gridC').firstChild.style.background = gridColor();
     $('gridC').hidden = bgCfg.grid === 'none';
+    for (const b of $('hiloMode').querySelectorAll('button')) b.setAttribute('aria-pressed', (b.dataset.h === '1') === !!bgCfg.hl);
     for (const id of ['bgC1', 'bgC2', 'gridC']) $(id).setAttribute('aria-expanded', bgPick === $(id).dataset.k);
     $('bgPal').hidden = !bgPick;
     $('bgReset').hidden = bgPick !== 'gc';
@@ -9916,6 +9955,7 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
   }
   $('bgMode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { bgPick = null; setBg({ mode: b.dataset.m }); } });
   $('gridMode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { if (b.dataset.g === 'none' && bgPick === 'gc') bgPick = null; setBg({ grid: b.dataset.g }); } });
+  $('hiloMode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setBg({ hl: b.dataset.h === '1' }); });
   for (const id of ['bgC1', 'bgC2', 'gridC']) $(id).addEventListener('click', () => { const k = $(id).dataset.k; bgPick = bgPick === k ? null : k; renderBg(); });
   $('bgGrid').addEventListener('click', e => { const b = e.target.closest('.swatch'); if (b && bgPick) setBg({ [bgPick]: b.dataset.color }); });
   $('bgCustom').addEventListener('input', e => { if (bgPick) setBg({ [bgPick]: e.target.value }); });

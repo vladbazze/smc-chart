@@ -102,6 +102,12 @@ often in the «Серый» look, and also on a Windows laptop.
   so they never cover the current price + countdown (`drawCountdown`) or each other; the crosshair price (`drawCrossLabel`) goes over all;
   on a phone it shows only while a finger is down (`fingersDown`), so a lifted finger leaves no stray price tag (test105).
   Tag text is black or white by the tag colour's brightness (`inkOn`), so white/yellow levels stay readable.
+- High / low of the screen (Vlad: like the exchanges' apps, faint, by the wick, not on the price scale): `drawHiLo` finds the highest
+  high and the lowest low among the candles whose middle is on screen and draws a short leader from the wick's tip with the price
+  over it (the high) or under it (the low): nothing is above the highest high, so the caption never sits on candles. It turns away
+  from the price scale when it would not fit; over / under flips near the edge of the price area. Ink `cross.hl` / `cross.hlLine`
+  (black or white at 50 % / 30 % by the background, `setCross`). Switch «Макс / мин» in «Оформление» (`#hiloMode`, `bgCfg.hl` in
+  `smc.bg`, synced, on by default). In replay it sees only the revealed candles (`state.bars`). `state.hilo` = what was drawn. Test: test130.
 - Crosshair colour follows how light the chart's background really is (`setCross` in `applyTheme`: the look, a dark system,
   or Vlad's own background `bgCfg`): black lines and black scale labels on light charts, light (white 75 %) lines and light-grey
   labels on dark ones (`cross` {line, tag, ink}, also used by `drawCrossLabel` and other panes' `drawRemoteCross`). Screens: tests/shot122.py.
