@@ -3578,24 +3578,82 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
 
   // ---------- volume profile on a chosen stretch (drawing tool) ----------
   // The profile stands on the left edge of the stretch and grows to the right, like a fixed-range profile.
+  // Vlad: on 4H and on 15m the same profile showed different zones. Each timeframe spread its own candles' volume over
+  // their whole high–low (a 4H candle smears it), the rows followed the pixels, and a 15m chart had no candles for the
+  // older part of a long stretch. Now a stretch [its first, its last moment] is counted from the same small Binance
+  // candles on every timeframe: the finest timeframe with at most VP_MAX candles for its length (two requests at most),
+  // in VP_ROWS rows of price, so the POC and the value area are the same on 15m, 4H and 1D and at any zoom.
   const vpGeom = new WeakMap();
+  const VP_TFS = [['1m', 60], ['3m', 180], ['5m', 300], ['15m', 900], ['30m', 1800], ['1h', 3600], ['2h', 7200], ['4h', 14400], ['6h', 21600], ['12h', 43200], ['1d', 86400]];
+  const VP_MAX = 3000, VP_ROWS = 50;
+  const vpData = new Map();   // symbol|tf|start|end → the stretch's small candles (most recently used last)
+  function vpBase(tA, tB) {
+    for (const x of VP_TFS) if ((tB - tA) / x[1] <= VP_MAX) return x;
+    return VP_TFS[VP_TFS.length - 1];
+  }
+  function vpGet(tA, tB) {
+    const sym = state.symbol;
+    if (isDom(sym)) return null;   // indices and dominance have no Binance candles: the chart's own are the data
+    const [tf, sec] = vpBase(tA, tB), key = `${sym}|${tf}|${tA}|${tB}`, now = Date.now();
+    let e = vpData.get(key);
+    if (e) vpData.delete(key);
+    else {
+      e = { sym, tf, sec, tA, tB, bars: null, at: 0, seen: now, busy: false, err: false };
+      if (vpData.size >= 60) vpData.delete(vpData.keys().next().value);   // places a dragged profile passed through
+    }
+    vpData.set(key, e);
+    if (e.busy) return e;
+    // a profile being dragged is somewhere new every frame: its candles are asked for once it has stood still a moment
+    if (!e.bars && (e.err ? now - e.at > 30e3 : now - e.seen > 300)) vpLoad(e);
+    // one that reaches the forming candle: the newest small candles once a minute
+    else if (e.bars && now - e.at > 60e3 && tB - TZ > now / 1000 - 2 * sec) vpLoad(e);
+    return e;
+  }
+  async function vpLoad(e) {
+    e.busy = true;
+    try {
+      const s = e.sec, end = e.tB - TZ;   // Binance's own seconds (bar times carry the local offset TZ)
+      const out = e.bars ? e.bars.slice(0, -1) : [];   // a refresh asks again from the last candle, it was still forming
+      let start = out.length ? out[out.length - 1].time - TZ + s : Math.floor((e.tA - TZ) / s) * s;
+      for (let page = 0; page < 3 && start <= end; page++) {
+        const want = Math.max(2, Math.min(1500, Math.floor((Math.min(end, Date.now() / 1000) - start) / s) + 2));
+        const got = await getJson(`${REST}/klines?symbol=${e.sym}&interval=${e.tf}&startTime=${start * 1000}&endTime=${end * 1000}&limit=${want}`);
+        for (const k of got) out.push(toBar(k));
+        if (got.length < want) break;
+        start = got[got.length - 1][0] / 1000 + s;
+      }
+      // every small candle the stretch touches: from the one its first moment falls in to the one its last opens
+      e.bars = out.filter(x => x.time + s > e.tA && x.time <= e.tB);
+      e.err = false;
+    } catch (err) { e.err = true; }
+    e.at = Date.now(); e.busy = false;
+  }
   function drawRangeProfile(d) {
     const b = state.bars, n = b.length;
     const tA = Math.min(d.p1.t, d.p2.t), tB = Math.max(d.p1.t, d.p2.t);
     const lA = timeToLogical(tA), lB = timeToLogical(tB);
     if (lA == null || lB == null) return [];
-    const from = Math.max(0, Math.ceil(lA - 1e-6)), to = Math.min(n - 1, Math.floor(lB + 1e-6));
     const x1 = xOfTime(tA), x2 = xOfTime(tB);
-    if (x1 == null || x2 == null || to - from < 1) return [];
+    if (x1 == null || x2 == null) return [];
+    // the stretch's small candles; while they load (or one is still being placed / dragged) the chart's own, faded
+    const live = d.id != null && !(drag.on && drag.d === d);
+    const e = live ? vpGet(tA, tB) : null;
+    let src = e && e.bars && e.bars.length ? e.bars : null, from = 0, to;
+    const exact = !!src || (live && !e);   // an index chart: its own candles are all there is
+    if (src) to = src.length - 1;
+    else {
+      src = b; from = Math.max(0, Math.ceil(lA - 1e-6)); to = Math.min(n - 1, Math.floor(lB + 1e-6));
+      if (to - from < 1) return [];
+    }
     let lo = Infinity, hi = -Infinity;
-    for (let i = from; i <= to; i++) { lo = Math.min(lo, b[i].low); hi = Math.max(hi, b[i].high); }
+    for (let i = from; i <= to; i++) { lo = Math.min(lo, src[i].low); hi = Math.max(hi, src[i].high); }
     const yTop = yOf(hi), yBot = yOf(lo);
     if (yTop == null || yBot == null) return [];
-    const rows = Math.max(16, Math.min(80, Math.round((yBot - yTop) / 6)));
+    const rows = VP_ROWS;
     const size = (hi - lo) / rows || 1;
     const buy = new Float64Array(rows), sell = new Float64Array(rows);
     for (let i = from; i <= to; i++) {
-      const bar = b[i], v = bar.v || 0;
+      const bar = src[i], v = bar.v || 0;
       if (!v) continue;
       const tb = Math.min(bar.tb || 0, v), range = bar.high - bar.low;
       const i0 = Math.min(rows - 1, Math.floor((bar.low - lo) / size)), i1 = Math.min(rows - 1, Math.floor((bar.high - lo) / size));
@@ -3607,15 +3665,17 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     }
     let sum = 0, max = 0, poc = 0;
     for (let k = 0; k < rows; k++) { const t = buy[k] + sell[k]; sum += t; if (t > max) { max = t; poc = k; } }
-    vpGeom.set(d, { x1, x2, yTop, yBot });
+    const g = { x1, x2, yTop, yBot, exact, tf: e ? e.tf : null, n: to - from + 1 };
+    vpGeom.set(d, g);
     if (!max) return [];
     let vaLo = poc, vaHi = poc, acc = buy[poc] + sell[poc];
     while (acc < sum * 0.7 && (vaLo > 0 || vaHi < rows - 1)) {
       const up = vaHi < rows - 1 ? buy[vaHi + 1] + sell[vaHi + 1] : -1, dn = vaLo > 0 ? buy[vaLo - 1] + sell[vaLo - 1] : -1;
       if (up >= dn) { vaHi++; acc += up; } else { vaLo--; acc += dn; }
     }
+    Object.assign(g, { poc: lo + (poc + 0.5) * size, vah: lo + (vaHi + 1) * size, val: lo + vaLo * size });
     const color = ctx.strokeStyle, lw = ctx.lineWidth, dash = ctx.getLineDash();
-    const maxW = Math.max(30, (x2 - x1) * 0.5), bull = css('--bull'), bear = css('--bear');
+    const maxW = Math.max(30, (x2 - x1) * 0.5), bull = css('--bull'), bear = css('--bear'), fade = exact ? 1 : 0.45;
     ctx.setLineDash([]);
     ctx.globalAlpha = 0.05; ctx.fillStyle = color; ctx.fillRect(x1, yTop, x2 - x1, yBot - yTop); ctx.globalAlpha = 1;
     for (let k = 0; k < rows; k++) {
@@ -3623,21 +3683,23 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
       if (!t) continue;
       const ya = yOf(lo + (k + 1) * size), yb = yOf(lo + k * size);
       const h = Math.max(1, yb - ya - 1), w = t / max * maxW, wb = buy[k] / max * maxW;
-      ctx.globalAlpha = k >= vaLo && k <= vaHi ? 0.55 : 0.25;
+      ctx.globalAlpha = (k >= vaLo && k <= vaHi ? 0.55 : 0.25) * fade;
       ctx.fillStyle = bull; ctx.fillRect(x1, ya, wb, h);
       ctx.fillStyle = bear; ctx.fillRect(x1 + wb, ya, w - wb, h);
     }
     ctx.globalAlpha = 1;
-    const prec = chartPrec(hi);
+    const prec = chartPrec(hi), sel = d.id != null && d.id === state.selected;
     const line = (price, dashed) => {
       const y = yOf(price);
       if (y == null) return;
       ctx.strokeStyle = color; ctx.lineWidth = dashed ? 1 : Math.max(1.2, lw);
+      ctx.globalAlpha = fade;
       ctx.setLineDash(dashed ? [4, 3] : []);
       ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
       ctx.setLineDash([]);
       ctx.font = `600 10px ${css('--font-num')}`; ctx.fillStyle = color;
-      if (d.id != null && d.id === state.selected) ctx.fillText(fmt(price, prec), x2 + 4, y + 3.5);   // prices only when selected
+      if (sel && exact) ctx.fillText(fmt(price, prec), x2 + 4, y + 3.5);   // prices only when selected, and only exact ones
+      ctx.globalAlpha = 1;
     };
     line(lo + (poc + 0.5) * size, false);
     line(lo + (vaHi + 1) * size, true);
@@ -3645,6 +3707,12 @@ html.pane header.strip { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }  
     // edges of the stretch
     ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.globalAlpha = 0.5;
     ctx.beginPath(); ctx.moveTo(x1, yTop); ctx.lineTo(x1, yBot); ctx.moveTo(x2, yTop); ctx.lineTo(x2, yBot); ctx.stroke();
+    // what it is counted from, when picked: the same small candles on every timeframe (or a note while they load)
+    if (sel || (live && e && !exact)) {
+      ctx.globalAlpha = 0.75; ctx.fillStyle = color; ctx.font = `10px ${css('--font-num')}`;
+      const note = exact ? (e ? `по свечам ${e.tf} · одинаково на всех ТФ` : '') : e && e.err ? '≈ по свечам графика: Binance не ответил' : 'считаю…';
+      if (note) ctx.fillText(note, x1 + 3, yTop - 4);
+    }
     ctx.globalAlpha = 1; ctx.setLineDash(dash); ctx.lineWidth = lw;
     return [[xOfTime(d.p1.t), yOf(d.p1.p)], [xOfTime(d.p2.t), yOf(d.p2.p)]];
   }

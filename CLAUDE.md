@@ -188,6 +188,17 @@ often in the «Серый» look, and also on a Windows laptop.
   wicks; 1D back to 2013), scaled to `domNow()` at the end; CoinCodex `domBars` is the fallback. No 1m.
 - `DXY` (US dollar index) = an `ext` entry of `DOM_SYMS`: candles from Yahoo Finance through the alert server's `/mkt` proxy
   (whitelisted tickers, short cache), `EXT_TF` per timeframe (4H built from 1H), `startExtPoll` every 30 s, list price `extQuote`.
+- Volume profile of a stretch (tool «Профиль», `vprof`, key P; `drawRangeProfile`): Vlad saw different zones on 4H and 15m (each
+  timeframe spread its own candles' volume over their whole high–low, the rows followed the pixels, and a 15m chart lacked the older
+  part of a long stretch). Now the stretch [first moment, last moment] is counted from the same small Binance candles on every
+  timeframe: `vpBase` = the finest of `VP_TFS` with ≤ `VP_MAX` 3000 candles for its length (10 days → 5m; two requests at most),
+  fetched by `vpLoad` (startTime / endTime of the stretch, bar times minus `TZ`), kept in `vpData` (symbol|tf|start|end, most recent
+  last, 60 at most); asked for only after the stretch stood still 300 ms (a dragged profile changes every frame) and never for one
+  being placed or dragged; a stretch reaching the forming candle gets its newest candles once a minute; an error retries after 30 s.
+  `VP_ROWS` = 50 rows whatever the zoom; value area 70 %. Until the candles come (or when Binance does not answer) the chart's own
+  candles are drawn faded with «считаю…» / «≈ по свечам графика»; picked: «по свечам 5m · одинаково на всех ТФ». Index and
+  dominance charts use their own candles. `vpGeom` keeps the box and the result (poc / vah / val, tf, n, exact). The screen
+  profile (`drawProfile`, indicator `vp`) still counts what is on screen, so it differs by timeframe by nature. Test: test131.
 - Circle tool (`circle`, key O): centre `p1`, rim through `p2`, round on screen; fill/border like a zone.
 - Fill of a zone, circle, channel and the hs / tri patterns: amount `fill` (slider `#swFill`) and its own colour `fillColor`
   (`#swFillCol` → `#swFillPal`, «Как линия» = '' = the stroke colour of the moment), drawn by `shapeFill`; remembered per tool
